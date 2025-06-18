@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - AI幻灯片助手</title>
+    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <div class="auth-image">
+            <img src="static/images/home/intro.png" alt="AI幻灯片助手" class="auth-background">
+            <div class="overlay">
+                <div class="logo-large">
+                    <img src="static/images/logo.svg" alt="AI幻灯片助手">
+                </div>
+                <h2>AI驱动的智能幻灯片制作</h2>
+                <p>为教育工作者打造的智能课件解决方案</p>
+            </div>
+        </div>
+        
+        <div class="auth-form-container">
+            <div class="auth-form">
+                <h1>创建账户</h1>
+                <p class="auth-subtitle">加入我们，开始智能幻灯片之旅</p>
+                
+                <form class="register-form">
+                    <div class="form-group">
+                        <label for="fullname">姓名</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-user"></i>
+                            <input type="text" id="fullname" placeholder="请输入您的姓名">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="reg-email">邮箱</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-envelope"></i>
+                            <input type="email" id="reg-email" placeholder="请输入您的邮箱">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="reg-password">密码</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-lock"></i>
+                            <input type="password" id="reg-password" placeholder="请设置密码 (至少8位)">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirm-password">确认密码</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-lock"></i>
+                            <input type="password" id="confirm-password" placeholder="请再次输入密码">
+                        </div>
+                    </div>
+                    
+                    <div class="form-agreement">
+                        <input type="checkbox" id="agreement">
+                        <label for="agreement">我已阅读并同意 <a href="#">服务条款</a> 和 <a href="#">隐私政策</a></label>
+                    </div>
+                    
+                    <button type="submit" class="btn primary full-width">注册</button>
+                </form>
+                
+                <div class="auth-footer">
+                    <p>已有账户? <a href="login.html">登录</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

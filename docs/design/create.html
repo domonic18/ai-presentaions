@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>创建幻灯片 - AI幻灯片助手</title>
+    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="create-page">
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <img src="static/images/logo.svg" alt="AI幻灯片助手">
+            </div>
+            <nav class="main-nav">
+                <a href="dashboard.html" class="nav-link">工作台</a>
+                <a href="#" class="nav-link">模板库</a>
+                <a href="#" class="nav-link">帮助中心</a>
+            </nav>
+            <div class="user-profile-menu">
+                <div class="user-avatar" id="userMenuTrigger">
+                    <img src="static/images/avatar.svg" alt="用户头像">
+                </div>
+                <div class="dropdown-menu" id="userMenu">
+                    <div class="dropdown-header">
+                        <p class="user-name">张老师</p>
+                        <p class="user-email">teacher@school.edu</p>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <a href="#" class="dropdown-item">
+                        <i class="fas fa-user-cog"></i> 个人设置
+                    </a>
+                    <a href="#" class="dropdown-item">
+                        <i class="fas fa-bell"></i> 消息通知
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <a href="index.html" class="dropdown-item">
+                        <i class="fas fa-sign-out-alt"></i> 退出登录
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="create-container">
+        <h1 class="create-title">创建演示文稿</h1>
+        
+        <!-- 步骤指示器 -->
+        <div class="steps-indicator">
+            <div class="step active" data-step="1">1. 内容输入</div>
+            <div class="step" data-step="2">2. 大纲确认</div>
+            <div class="step" data-step="3">3. 主题选择</div>
+            <div class="step" data-step="4">4. 生成幻灯片</div>
+        </div>
+
+        <!-- 步骤1：内容输入 -->
+        <div class="step-content active" id="step1">
+            <div class="options-row">
+                <div class="option-group">
+                    <label>幻灯片数量</label>
+                    <select id="slideCount">
+                        <option value="8">8 张</option>
+                        <option value="10">10 张</option>
+                        <option value="12">12 张</option>
+                        <option value="16">16 张</option>
+                    </select>
+                </div>
+                <div class="option-group">
+                    <label>语言</label>
+                    <select id="language">
+                        <option value="zh">中文</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="input-container">
+                <textarea id="contentInput" placeholder="请输入您的演示文稿内容，或描述您想要创建的幻灯片主题..."></textarea>
+            </div>
+
+            <div class="supporting-docs">
+                <h3>支持文档</h3>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                    </div>
+                    <p>拖放您的文件到这里或点击下方按钮</p>
+                    <p class="file-types">支持 PDF、文本文件、PPTX、DOCX</p>
+                    <button class="btn primary" id="chooseFiles">选择文件</button>
+                </div>
+            </div>
+
+            <div class="navigation-buttons">
+                <button class="btn primary next-btn" id="toStep2">下一步</button>
+            </div>
+        </div>
+
+        <!-- 步骤2：大纲确认 -->
+        <div class="step-content" id="step2">
+            <div class="outline-container">
+                <div class="outline-sidebar">
+                    <div class="outline-tabs">
+                        <div class="tab active">
+                            <i class="fas fa-cog"></i> 设置
+                        </div>
+                        <div class="tab">
+                            <i class="fas fa-align-left"></i> 内容
+                        </div>
+                    </div>
+                    <div class="outline-options">
+                        <h4>文本内容</h4>
+                        <div class="option-buttons">
+                            <button class="option-btn active">生成</button>
+                            <button class="option-btn">压缩</button>
+                            <button class="option-btn">保留</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="outline-preview">
+                    <div class="slide-outline active">
+                        <div class="slide-number">1</div>
+                        <div class="slide-content">
+                            <h3>五维导学案：亚洲地图技能及空间认知——你的"地理侦探"必修课</h3>
+                            <p>模块主题：地图技能及空间认知</p>
+                        </div>
+                    </div>
+                    
+                    <div class="slide-outline">
+                        <div class="slide-number">2</div>
+                        <div class="slide-content">
+                            <h3>一、目标与任务导学设计</h3>
+                            <p>引导问题</p>
+                            <p>引导词：看一看 设疑问题：北京的暴雨灾难、新疆的葡萄丰收...这些极端天气背后，藏着亚洲怎样的地理密码？</p>
+                            <p>学习目标</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 更多幻灯片大纲 -->
+                </div>
+                
+                <div class="outline-sidebar right">
+                    <div class="sidebar-content">
+                        <h4>提示</h4>
+                        <div class="card-option">
+                            <i class="fas fa-clone"></i> 逐张卡片
+                            <p class="hint-text">逐张卡片可让您编辑指定卡片分隔符的位置，这样您就可以逐张卡片展示内容。</p>
+                        </div>
+                        
+                        <div class="card-option">
+                            <i class="fas fa-edit"></i> 编辑卡片
+                            <p class="hint-text">插动以重新排列，或键入一二三添加新卡片。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="navigation-buttons">
+                <button class="btn" id="backToStep1">上一步</button>
+                <button class="btn primary next-btn" id="toStep3">下一步</button>
+            </div>
+        </div>
+
+        <!-- 步骤3：主题选择 -->
+        <div class="step-content" id="step3">
+            <div class="themes-container">
+                <h2>选择主题</h2>
+                
+                <div class="themes-grid">
+                    <div class="theme-card">
+                        <div class="theme-preview dark-theme">
+                            <h3>Dark Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                    
+                    <div class="theme-card">
+                        <div class="theme-preview royal-blue-theme">
+                            <h3>Royal Blue Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                    
+                    <div class="theme-card">
+                        <div class="theme-preview creme-theme">
+                            <h3>Creme Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                    
+                    <div class="theme-card">
+                        <div class="theme-preview light-red-theme">
+                            <h3>Light Red Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                    
+                    <div class="theme-card">
+                        <div class="theme-preview dark-pink-theme">
+                            <h3>Dark Pink Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                    
+                    <div class="theme-card">
+                        <div class="theme-preview light-theme">
+                            <h3>Light Theme</h3>
+                            <p>This is the body paragraph</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="navigation-buttons">
+                <button class="btn" id="backToStep2">上一步</button>
+                <button class="btn primary next-btn" id="toStep4">下一步</button>
+            </div>
+        </div>
+
+        <!-- 步骤4：生成中 -->
+        <div class="step-content" id="step4">
+            <div class="generating-container">
+                <div class="loading-animation">
+                    <div class="spinner"></div>
+                </div>
+                <h2>正在生成您的幻灯片...</h2>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress" id="generationProgress"></div>
+                    </div>
+                    <div class="progress-text">处理中 <span id="progressPercent">0%</span></div>
+                </div>
+                <div class="typing-effect">
+                    <p id="typingText">分析内容并构建幻灯片结构...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="static/js/main.js"></script>
+    <script src="static/js/create.js"></script>
+</body>
+</html> 

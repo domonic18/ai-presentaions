@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI幻灯片助手 - 首页</title>
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <img src="static/images/logo.svg" alt="AI幻灯片助手">
+            </div>
+            <nav class="main-nav">
+                <a href="dashboard.html" class="nav-link">工作台</a>
+                <a href="#" class="nav-link">模板库</a>
+                <a href="#" class="nav-link">帮助中心</a>
+            </nav>
+            <div class="auth-buttons">
+                <button class="btn outline" id="loginBtn" onclick="window.location.href='login.html'">登录</button>
+                <button class="btn primary" id="registerBtn" onclick="window.location.href='register.html'">注册</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="hero-section">
+        <div class="hero-content">
+            <h1>AI驱动的智能幻灯片制作</h1>
+            <p>输入内容，3秒生成专业教学课件</p>
+            <div class="cta-container">
+                <button class="btn primary large" id="startBtn">开始创作</button>
+            </div>
+        </div>
+        <div class="hero-preview">
+            <img src="static/images/home/intro2.png" alt="幻灯片预览" class="preview-image">
+        </div>
+    </main>
+
+    <section class="features-section">
+        <div class="feature-card">
+            <div class="icon">✨</div>
+            <h3>AI智能生成</h3>
+            <p>自动排版分页，智能匹配布局</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">🎨</div>
+            <h3>主题切换</h3>
+            <p>5+专业主题一键应用</p>
+        </div>
+        <div class="feature-card">
+            <div class="icon">📤</div>
+            <h3>导出分享</h3>
+            <p>支持PPTX/PDF导出和链接分享</p>
+        </div>
+    </section>
+
+    <script src="static/js/main.js"></script>
+</body>
+</html> 

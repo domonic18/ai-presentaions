@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>我的工作台 - AI幻灯片助手</title>
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <img src="static/images/logo.svg" alt="AI幻灯片助手">
+            </div>
+            <nav class="main-nav">
+                <a href="dashboard.html" class="nav-link active">工作台</a>
+                <a href="#" class="nav-link">模板库</a>
+                <a href="#" class="nav-link">帮助中心</a>
+            </nav>
+            <div class="user-profile-menu">
+                <div class="user-avatar" id="userMenuTrigger">
+                    <img src="static/images/avatar.svg" alt="用户头像">
+                </div>
+                <div class="dropdown-menu" id="userMenu">
+                    <div class="dropdown-header">
+                        <p class="user-name">张老师</p>
+                        <p class="user-email">teacher@school.edu</p>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <a href="#" class="dropdown-item">
+                        <i class="fas fa-user-cog"></i> 个人设置
+                    </a>
+                    <a href="#" class="dropdown-item">
+                        <i class="fas fa-bell"></i> 消息通知
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <a href="index.html" class="dropdown-item">
+                        <i class="fas fa-sign-out-alt"></i> 退出登录
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="user-profile">
+                <div class="avatar">👤</div>
+                <span>teacher@school.edu</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#" class="active">我的幻灯片</a>
+                <a href="#">回收站</a>
+                <a href="#">团队项目</a>
+                <a href="#">账户设置</a>
+            </nav>
+        </aside>
+
+        <main class="content-area">
+            <div class="toolbar">
+                <button class="btn primary" id="createNewBtn" onclick="window.location.href='create.html'">
+                    <i class="fas fa-plus"></i> 新建幻灯片
+                </button>
+                <div class="search-box">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" placeholder="搜索幻灯片..." class="search-input">
+                </div>
+                <div class="filter-options">
+                    <button class="btn outline dropdown-trigger">
+                        <span>全部</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="projects-grid">
+                <div class="project-card">
+                    <div class="preview">
+                        <img src="static/images/home/intro.png" alt="数学课件" class="project-thumbnail">
+                    </div>
+                    <div class="project-info">
+                        <h3>初中数学课件</h3>
+                        <div class="meta">
+                            <span>昨天修改</span>
+                            <span>12页</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="project-card new-project" onclick="window.location.href='create.html'">
+                    <div class="add-icon">+</div>
+                    <h3>新建幻灯片</h3>
+                </div>
+                <!-- 更多项目卡片 -->
+            </div>
+        </main>
+    </div>
+
+    <script src="static/js/main.js"></script>
+</body>
+</html>
