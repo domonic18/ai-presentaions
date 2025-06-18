@@ -8,6 +8,12 @@ AI幻灯片助手提供RESTful API接口，支持用户认证、幻灯片管理�
 
 **认证方式**: Bearer Token (JWT)
 
+**API版本管理**:
+- 当前版本: v1
+- 支持的版本: v1
+- 弃用通知: 当接口即将弃用时，响应头将包含 `Deprecation: true; sunset="YYYY-MM-DD"`
+- 版本兼容: 向后兼容至少12个月
+
 ## 认证相关接口
 
 ### 用户注册
@@ -27,14 +33,10 @@ POST /auth/register
 **响应**:
 ```json
 {
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com",
-    "full_name": "张三",
-    "is_active": true
-  },
   "access_token": "jwt_token_here",
-  "token_type": "bearer"
+  "token_type": "bearer",
+  "expires_in": 3600,
+  "user_id": "uuid"
 }
 ```
 
@@ -57,6 +59,31 @@ POST /auth/login
   "access_token": "jwt_token_here",
   "token_type": "bearer",
   "expires_in": 3600
+}
+```
+
+### 获取当前用户信息
+```http
+GET /users/me
+```
+
+**响应**:
+```json
+{
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "full_name": "张三",
+    "is_active": true,
+    "preferences": {
+      "default_theme": "professional",
+      "ai_models": {
+        "text_model": "GPT-4o",
+        "image_model": "DALL-E-3"
+      }
+    },
+    "created_at": "2024-01-01T00:00:00Z"
+  }
 }
 ```
 
@@ -133,11 +160,46 @@ GET /presentations/{presentation_id}
 }
 ```
 
+## AI模型配置接口
+
+### 获取可用AI模型
+```http
+GET /models
+```
+
+**查询参数**:
+- `type`: 模型类型 (text, image)
+
+**响应**:
+```json
+{
+  "models": [
+    {
+      "name": "GPT-4o",
+      "type": "text",
+      "provider": "OpenAI",
+      "capabilities": ["generation", "analysis"],
+      "cost_per_token": 0.00003,
+      "max_tokens": 128000,
+      "is_available": true
+    },
+    {
+      "name": "DALL-E-3",
+      "type": "image",
+      "provider": "OpenAI",
+      "supported_sizes": ["1024x1024", "1792x1024"],
+      "cost_per_image": 0.040,
+      "is_available": true
+    }
+  ]
+}
+```
+
 ## 幻灯片生成接口
 
 ### 创建生成任务
 ```http
-POST /presentations/generate/create
+POST /presentations/generate
 ```
 
 **请求体**:
@@ -153,10 +215,20 @@ POST /presentations/generate/create
     "include_images": true,
     "include_charts": false,
     "text_model": "GPT-4o",
-    "image_model": "DALL-E-3"
+    "image_model": "DALL-E-3",
+    "custom_model_endpoint": "https://api.custom-llm.com/v1",
+    "temperature": 0.7
   }
 }
 ```
+
+**参数约束**:
+- `slide_count`: 整数，范围 3-20
+- `title`: 字符串，最长 200 字符
+- `description`: 字符串，最长 1000 字符
+- `input_content`: 字符串，最长 50000 字符
+- `language`: 枚举值 ["zh-CN", "en-US", "ja-JP"]
+- `temperature`: 浮点数，范围 0.0-2.0
 
 **响应**:
 ```json
@@ -174,11 +246,18 @@ GET /presentations/generate/stream?presentation_id={id}&session_token={token}
 
 **说明**: 该接口使用Server-Sent Events (SSE) 协议进行流式输出
 
+**请求头**:
+```
+Last-Event-ID: 12345  # 可选，用于断点续传
+```
+
 **响应头**:
 ```
 Content-Type: text/event-stream
 Cache-Control: no-cache
 Connection: keep-alive
+Retry: 10000
+Access-Control-Allow-Origin: *
 ```
 
 **SSE消息格式**:
@@ -297,6 +376,12 @@ POST /files/upload
 **请求**: multipart/form-data
 - `file`: 上传的文件
 - `type`: 文件类型 (image, document)
+- `allowed_types`: 允许的MIME类型数组 (可选)
+
+**参数约束**:
+- 图片文件: 最大 10MB，支持类型 ["image/jpeg", "image/png", "image/webp", "image/gif"]
+- 文档文件: 最大 50MB，支持类型 ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"]
+- 所有文件都会进行病毒扫描检查
 
 **响应**:
 ```json
@@ -305,7 +390,9 @@ POST /files/upload
   "file_url": "https://example.com/uploads/file.jpg",
   "file_name": "original_name.jpg",
   "file_size": 1024000,
-  "mime_type": "image/jpeg"
+  "mime_type": "image/jpeg",
+  "scan_status": "clean",
+  "upload_timestamp": "2024-01-01T00:00:00Z"
 }
 ```
 
@@ -333,6 +420,83 @@ POST /images/generate
   "generation_time": 15.5
 }
 ```
+
+## 图标管理接口
+
+### 搜索图标
+```http
+POST /icons/search
+```
+
+**请求体**:
+```json
+{
+  "queries": ["文档", "报告", "数据分析"],
+  "limit": 5,
+  "categories": ["office", "business"]
+}
+```
+
+**参数说明**:
+- `queries`: 图标搜索关键词列表，支持自然语言描述
+- `limit`: 每个查询返回的最大结果数 (默认: 5)
+- `categories`: 限制搜索的图标分类 (可选)
+
+**响应**:
+```json
+{
+  "icons": [
+    {
+      "path": "/assets/icons/document.svg",
+      "name": "document",
+      "category": "office",
+      "similarity_score": 0.92,
+      "keywords": ["文档", "文件", "纸张", "报告"]
+    },
+    {
+      "path": "/assets/icons/chart.svg",
+      "name": "chart",
+      "category": "business",
+      "similarity_score": 0.85,
+      "keywords": ["图表", "数据", "分析", "统计"]
+    }
+  ]
+}
+```
+
+### 获取图标分类
+```http
+GET /icons/categories
+```
+
+**响应**:
+```json
+{
+  "categories": [
+    "office",
+    "business",
+    "education",
+    "technology",
+    "healthcare",
+    "social"
+  ]
+}
+```
+
+### 获取图标预览
+```http
+GET /icons/preview/{icon_path}
+```
+
+**参数说明**:
+- `icon_path`: 图标路径，URL编码
+
+**查询参数**:
+- `color`: 图标颜色 (十六进制，默认: 原始颜色)
+- `size`: 图标大小 (像素，默认: 64)
+
+**响应**: 
+图标文件 (SVG/PNG)
 
 ## 主题管理接口
 
@@ -369,18 +533,26 @@ POST /presentations/{presentation_id}/theme
 ```json
 {
   "theme_id": "uuid",
+  "scope": "global",
+  "target_slides": [1, 3, 5],
   "custom_colors": {
     "primary": "#ff6b6b",
     "secondary": "#4ecdc4"
-  }
+  },
+  "override_elements": ["title", "content"]
 }
 ```
 
+**参数说明**:
+- `scope`: 应用范围 ["global", "slides", "elements"]
+- `target_slides`: 当scope为"slides"时指定目标幻灯片索引
+- `override_elements`: 当scope为"elements"时指定要覆盖的元素类型
+
 ## 导出接口
 
-### 导出为PowerPoint
+### 创建导出任务
 ```http
-POST /presentations/{presentation_id}/export/pptx
+POST /presentations/{presentation_id}/exports
 ```
 
 **请求体**:
@@ -388,23 +560,45 @@ POST /presentations/{presentation_id}/export/pptx
 {
   "format": "pptx",
   "quality": "high",
-  "include_animations": true
+  "include_animations": true,
+  "watermark": false
 }
 ```
 
 **响应**:
 ```json
 {
-  "export_id": "uuid",
-  "download_url": "https://example.com/exports/presentation.pptx",
-  "expires_at": "2024-01-02T00:00:00Z"
+  "task_id": "uuid",
+  "status": "pending",
+  "created_at": "2024-01-01T00:00:00Z",
+  "estimated_completion": "2024-01-01T00:02:00Z"
 }
 ```
 
-### 导出为PDF
+### 查询导出进度
 ```http
-POST /presentations/{presentation_id}/export/pdf
+GET /exports/{task_id}
 ```
+
+**响应**:
+```json
+{
+  "task_id": "uuid",
+  "status": "completed",
+  "progress": 100,
+  "download_url": "https://example.com/exports/presentation.pptx",
+  "file_size": 2048000,
+  "expires_at": "2024-01-02T00:00:00Z",
+  "created_at": "2024-01-01T00:00:00Z",
+  "completed_at": "2024-01-01T00:01:45Z"
+}
+```
+
+**状态值**:
+- `pending`: 等待处理
+- `processing`: 处理中
+- `completed`: 已完成
+- `failed`: 处理失败
 
 ## 分享接口
 
@@ -434,7 +628,7 @@ POST /presentations/{presentation_id}/share
 
 ## 错误响应格式
 
-所有API错误都遵循统一格式：
+所有API错误都遵循统一格式，同时提供HTTP状态码和业务错误码：
 
 ```json
 {
@@ -443,22 +637,33 @@ POST /presentations/{presentation_id}/share
     "message": "请求参数验证失败",
     "details": {
       "field": "email",
-      "reason": "邮箱格式不正确"
+      "reason": "邮箱格式不正确",
+      "validation_rules": {
+        "format": "email",
+        "required": true
+      }
     }
   },
-  "request_id": "req_uuid"
+  "request_id": "req_uuid",
+  "timestamp": "2024-01-01T00:00:00Z"
 }
 ```
 
-**常见错误码**:
-- `UNAUTHORIZED`: 未授权访问
-- `FORBIDDEN`: 权限不足
-- `VALIDATION_ERROR`: 参数验证失败
-- `RESOURCE_NOT_FOUND`: 资源不存在
-- `RATE_LIMIT_EXCEEDED`: 请求频率超限
-- `INTERNAL_ERROR`: 服务器内部错误
-- `AI_SERVICE_ERROR`: AI服务调用失败
-- `GENERATION_TIMEOUT`: 生成超时
+**HTTP状态码与业务错误码映射**:
+- `400 Bad Request` + `VALIDATION_ERROR`: 参数验证失败
+- `401 Unauthorized` + `UNAUTHORIZED`: 未授权访问
+- `403 Forbidden` + `FORBIDDEN`: 权限不足
+- `404 Not Found` + `RESOURCE_NOT_FOUND`: 资源不存在
+- `422 Unprocessable Entity` + `BUSINESS_LOGIC_ERROR`: 业务逻辑错误
+- `429 Too Many Requests` + `RATE_LIMIT_EXCEEDED`: 请求频率超限
+- `500 Internal Server Error` + `INTERNAL_ERROR`: 服务器内部错误
+- `502 Bad Gateway` + `AI_SERVICE_ERROR`: AI服务调用失败
+- `504 Gateway Timeout` + `GENERATION_TIMEOUT`: 生成超时
+
+**错误详情字段**:
+- `field`: 具体的错误字段
+- `reason`: 错误原因描述
+- `validation_rules`: 验证规则信息（仅验证错误时包含）
 
 ## 请求限制
 
