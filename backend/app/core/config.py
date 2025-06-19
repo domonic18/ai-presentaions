@@ -31,10 +31,18 @@ class Settings(BaseSettings):
     db_password: str = "ai_ppt_dev_password"
     db_name: str = "ai_ppt_db"
     
+    # 测试数据库配置
+    test_db_name: str = "ai_ppt_test_db"
+    
     @property
     def database_url(self) -> str:
         """构建数据库连接URL"""
         return f"postgresql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+    
+    @property
+    def test_database_url(self) -> str:
+        """构建测试数据库连接URL"""
+        return f"postgresql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.test_db_name}"
     
     # Redis配置
     redis_host: str = "localhost"

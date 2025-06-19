@@ -6,6 +6,7 @@
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User
@@ -28,6 +29,11 @@ class UserService:
     
     def create(self, user_create: UserCreate) -> User:
         """创建用户"""
+        # 再次检查邮箱是否已存在（防止并发问题）
+        existing_user = self.get_by_email(user_create.email)
+        if existing_user:
+            raise ValueError("邮箱已被注册")
+        
         hashed_password = get_password_hash(user_create.password)
         
         db_user = User(
@@ -37,10 +43,17 @@ class UserService:
             is_active=user_create.is_active
         )
         
-        self.db.add(db_user)
-        self.db.commit()
-        self.db.refresh(db_user)
-        return db_user
+        try:
+            self.db.add(db_user)
+            self.db.commit()
+            self.db.refresh(db_user)
+            return db_user
+        except IntegrityError as e:
+            self.db.rollback()
+            raise ValueError("邮箱已被注册")
+        except Exception as e:
+            self.db.rollback()
+            raise
     
     def authenticate(self, email: str, password: str) -> Optional[User]:
         """用户认证"""

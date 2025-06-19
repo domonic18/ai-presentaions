@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 
 
 class UserBase(BaseModel):
@@ -20,6 +20,22 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     """创建用户请求"""
     password: str
+    
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        """验证密码强度"""
+        if len(v) < 8:
+            raise ValueError('密码长度至少为8个字符')
+        return v
+    
+    @field_validator('email')
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        """验证邮箱格式"""
+        if not v or '@' not in v:
+            raise ValueError('请输入有效的邮箱地址')
+        return v.lower()
 
 
 class UserUpdate(BaseModel):
@@ -30,7 +46,7 @@ class UserUpdate(BaseModel):
 
 class User(UserBase):
     """用户响应模型"""
-    id: str
+    id: UUID
     preferences: Dict[str, Any]
     created_at: datetime
     updated_at: datetime
@@ -47,7 +63,7 @@ class UserLogin(BaseModel):
 class Token(BaseModel):
     """认证令牌响应"""
     access_token: str
-    token_type: str
+    token_type: str = "bearer"
 
 
 class TokenData(BaseModel):

@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import TestPresentation, TestUser
+from app.models.presentation import Presentation
+from app.models.user import User
 
 
 # 创建测试版本的PresentationService
@@ -20,17 +21,17 @@ class TestPresentationService:
         """获取用户幻灯片列表"""
         from app.schemas.presentation import PresentationResponse
         
-        query = self.db.query(TestPresentation).filter(TestPresentation.user_id == user_id)
+        query = self.db.query(Presentation).filter(Presentation.user_id == user_id)
         
         if search:
             query = query.filter(
-                TestPresentation.title.contains(search) |
-                TestPresentation.description.contains(search)
+                Presentation.title.contains(search) |
+                Presentation.description.contains(search)
             )
         
         total = query.count()
         offset = (page - 1) * size
-        presentations = query.order_by(TestPresentation.updated_at.desc()).offset(offset).limit(size).all()
+        presentations = query.order_by(Presentation.updated_at.desc()).offset(offset).limit(size).all()
         
         # 转换为响应模型
         presentation_responses = [
@@ -53,7 +54,7 @@ class TestPresentationService:
         from app.schemas.presentation import PresentationResponse
         import uuid
         
-        presentation = TestPresentation(
+        presentation = Presentation(
             id=str(uuid.uuid4()),
             title=title,
             description=description,
