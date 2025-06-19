@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     log_file: str = "./workspace/log/backend.log"
     log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     
+    # 业务日志配置
+    enable_request_logging: bool = True  # 是否启用请求日志
+    enable_business_logging: bool = True  # 是否启用业务日志
+    log_sql_queries: bool = False  # 是否记录SQL查询（仅调试时使用）
+    
     # CORS配置
     frontend_url: str = "http://localhost:3000"
     cors_origins: str = '["http://localhost:3000", "http://127.0.0.1:3000"]'

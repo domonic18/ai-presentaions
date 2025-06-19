@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.api.v1.router import api_router
 from app.db.init_db import init_db
+from app.middleware.logging import LoggingMiddleware
 
 # 配置日志
 logging.basicConfig(
@@ -71,6 +72,9 @@ app = FastAPI(
     redoc_url=f"{settings.api_v1_str}/redoc",
     lifespan=lifespan
 )
+
+# 添加日志中间件
+app.add_middleware(LoggingMiddleware)
 
 # 配置CORS
 app.add_middleware(
