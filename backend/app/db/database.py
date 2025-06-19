@@ -9,11 +9,12 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 
 # 创建数据库引擎
+# 分离debug模式和数据库日志，避免在调试模式下也输出大量SQL日志
 engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
     pool_recycle=300,
-    echo=settings.app_debug,
+    echo=settings.app_debug and getattr(settings, 'db_echo', False),  # 只有在debug模式且明确启用db_echo时才输出SQL日志
 )
 
 # 创建会话工厂

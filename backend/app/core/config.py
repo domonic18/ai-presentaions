@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     db_user: str = "ai_ppt_user"
     db_password: str = "ai_ppt_dev_password"
     db_name: str = "ai_ppt_db"
+    db_echo: bool = False  # 控制是否输出SQL语句到日志
     
     # 测试数据库配置
     test_db_name: str = "ai_ppt_test_db"

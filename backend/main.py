@@ -24,6 +24,12 @@ logging.basicConfig(
     ]
 )
 
+# 设置SQLAlchemy日志级别，减少SQL语句输出
+logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
+logging.getLogger('sqlalchemy.dialects').setLevel(logging.WARNING)
+logging.getLogger('sqlalchemy.pool').setLevel(logging.WARNING)
+logging.getLogger('sqlalchemy.orm').setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 
