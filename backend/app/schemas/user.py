@@ -4,59 +4,53 @@
 """
 
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Dict, Any, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr
 
 
 class UserBase(BaseModel):
-    """用户基础模型"""
+    """用户基础信息"""
     email: EmailStr
     full_name: str
-    preferences: Optional[Dict[str, Any]] = {}
+    is_active: bool = True
 
 
 class UserCreate(UserBase):
-    """用户创建模型"""
+    """创建用户请求"""
     password: str
 
 
 class UserUpdate(BaseModel):
-    """用户更新模型"""
+    """更新用户请求"""
     full_name: Optional[str] = None
     preferences: Optional[Dict[str, Any]] = None
 
 
-class UserInDB(UserBase):
-    """数据库中的用户模型"""
-    id: UUID
-    is_active: bool
+class User(UserBase):
+    """用户响应模型"""
+    id: str
+    preferences: Dict[str, Any]
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         from_attributes = True
 
 
-class User(UserInDB):
-    """返回给前端的用户模型"""
-    pass
-
-
 class UserLogin(BaseModel):
-    """用户登录模型"""
+    """用户登录请求"""
     email: EmailStr
     password: str
 
 
 class Token(BaseModel):
-    """访问令牌模型"""
+    """认证令牌响应"""
     access_token: str
     token_type: str
-    expires_in: int
 
 
 class TokenData(BaseModel):
-    """令牌数据模型"""
+    """令牌数据"""
     email: Optional[str] = None 

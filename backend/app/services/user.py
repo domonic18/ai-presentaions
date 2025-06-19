@@ -27,24 +27,19 @@ class UserService:
         return self.db.query(User).filter(User.email == email).first()
     
     def create(self, user_create: UserCreate) -> User:
-        """创建新用户"""
-        # 检查邮箱是否已存在
-        if self.get_by_email(user_create.email):
-            raise ValueError("邮箱已被注册")
+        """创建用户"""
+        hashed_password = get_password_hash(user_create.password)
         
-        # 创建用户对象
         db_user = User(
             email=user_create.email,
             full_name=user_create.full_name,
-            hashed_password=get_password_hash(user_create.password),
-            preferences=user_create.preferences or {},
+            hashed_password=hashed_password,
+            is_active=user_create.is_active
         )
         
-        # 保存到数据库
         self.db.add(db_user)
         self.db.commit()
         self.db.refresh(db_user)
-        
         return db_user
     
     def authenticate(self, email: str, password: str) -> Optional[User]:
@@ -58,21 +53,17 @@ class UserService:
     
     def update(self, user_id: str, user_update: UserUpdate) -> Optional[User]:
         """更新用户信息"""
-        user = self.get_by_id(user_id)
-        if not user:
+        db_user = self.get_by_id(user_id)
+        if not db_user:
             return None
         
-        # 更新字段
-        if user_update.full_name is not None:
-            user.full_name = user_update.full_name
-        if user_update.preferences is not None:
-            user.preferences = user_update.preferences
+        update_data = user_update.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(db_user, field, value)
         
-        # 保存更改
         self.db.commit()
-        self.db.refresh(user)
-        
-        return user
+        self.db.refresh(db_user)
+        return db_user
     
     def is_active(self, user: User) -> bool:
         """检查用户是否处于活跃状态"""

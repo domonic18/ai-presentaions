@@ -6,7 +6,8 @@ import uuid
 from datetime import datetime
 from typing import Dict, Any
 
-from sqlalchemy import Boolean, Column, DateTime, String, Text, UUID
+from sqlalchemy import Boolean, Column, DateTime, String, Text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -32,7 +33,7 @@ class User(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     # 关联关系
-    presentations = relationship("Presentation", back_populates="owner", cascade="all, delete-orphan")
+    presentations = relationship("Presentation", back_populates="user", cascade="all, delete-orphan")
     
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email})>" 

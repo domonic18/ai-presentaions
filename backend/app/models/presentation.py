@@ -6,7 +6,8 @@ import uuid
 from datetime import datetime
 from typing import Dict, Any
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UUID
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -22,7 +23,8 @@ class Presentation(Base):
     title = Column(String(255), nullable=False, index=True)
     description = Column(Text, nullable=True)
     
-    # 主题设置（JSON格式存储）
+    # 主题设置
+    theme_id = Column(String(100), nullable=True)
     theme_settings = Column(JSONB, default=dict, nullable=False)
     
     # 状态管理
@@ -30,14 +32,14 @@ class Presentation(Base):
     is_template = Column(Boolean, default=False, nullable=False)
     
     # 所有者关联
-    owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
     
     # 时间戳
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     # 关联关系
-    owner = relationship("User", back_populates="presentations")
+    user = relationship("User", back_populates="presentations")
     slides = relationship("Slide", back_populates="presentation", cascade="all, delete-orphan", order_by="Slide.slide_index")
     
     def __repr__(self) -> str:

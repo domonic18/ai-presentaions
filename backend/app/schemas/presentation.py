@@ -10,6 +10,37 @@ from uuid import UUID
 from pydantic import BaseModel
 
 
+# 请求模型
+class CreatePresentationRequest(BaseModel):
+    """创建幻灯片请求模型"""
+    title: str
+    description: str = ""
+    theme_id: Optional[str] = None
+
+
+# 响应模型
+class PresentationResponse(BaseModel):
+    """幻灯片响应模型"""
+    id: str
+    title: str
+    description: str
+    theme_id: Optional[str] = None
+    user_id: str
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class PresentationListResponse(BaseModel):
+    """幻灯片列表响应模型"""
+    presentations: List[PresentationResponse]
+    total: int
+    page: int
+    size: int
+
+
 class SlideBase(BaseModel):
     """幻灯片基础模型"""
     slide_index: int

@@ -8,7 +8,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from pydantic_settings import BaseSettings
-from pydantic import validator
+from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -59,7 +59,8 @@ class Settings(BaseSettings):
     max_upload_size: int = 10485760  # 10MB
     allowed_extensions: str = "jpg,jpeg,png,gif,pdf,doc,docx,txt,ppt,pptx"
     
-    @validator("allowed_extensions")
+    @field_validator("allowed_extensions")
+    @classmethod
     def split_allowed_extensions(cls, v: str) -> List[str]:
         """将允许的文件扩展名字符串转换为列表"""
         return [ext.strip().lower() for ext in v.split(",")]
@@ -69,7 +70,8 @@ class Settings(BaseSettings):
     image_models: str = "[]"
     embedding_models: str = "[]"
     
-    @validator("text_models", "image_models", "embedding_models")
+    @field_validator("text_models", "image_models", "embedding_models")
+    @classmethod
     def parse_model_config(cls, v: str) -> List[Dict[str, Any]]:
         """解析AI模型配置JSON字符串"""
         try:
@@ -104,7 +106,8 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     cors_origins: str = '["http://localhost:3000", "http://127.0.0.1:3000"]'
     
-    @validator("cors_origins")
+    @field_validator("cors_origins")
+    @classmethod
     def parse_cors_origins(cls, v: str) -> List[str]:
         """解析CORS origins配置"""
         try:

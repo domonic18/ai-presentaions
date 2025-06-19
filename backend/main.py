@@ -35,7 +35,9 @@ async def lifespan(app: FastAPI):
     
     # 确保必要的目录存在
     os.makedirs(settings.upload_dir, exist_ok=True)
-    os.makedirs(os.path.dirname(settings.log_file), exist_ok=True)
+    log_dir = os.path.dirname(settings.log_file)
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
     
     # 初始化数据库
     try:

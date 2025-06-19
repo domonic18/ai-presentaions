@@ -1,67 +1,66 @@
 """
-幻灯片演示文稿相关的API路由
+幻灯片管理API接口
 """
 
-from typing import Optional
-from uuid import UUID
-
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.schemas.presentation import (
-    Presentation,
-    PresentationCreate,
-    PresentationList,
-    PresentationUpdate,
-    PresentationWithSlides
+    CreatePresentationRequest,
+    PresentationListResponse,
+    PresentationResponse,
 )
 from app.services.presentation import PresentationService
 
 router = APIRouter()
 
 
-@router.get("", response_model=PresentationList)
-def get_presentations(
-    page: int = Query(1, ge=1),
-    limit: int = Query(10, ge=1, le=100),
-    search: Optional[str] = Query(None),
+@router.get("", response_model=PresentationListResponse)
+async def get_presentations(
+    page: int = Query(1, ge=1, description="页码"),
+    size: int = Query(10, ge=1, le=100, description="每页数量"),
+    search: Optional[str] = Query(None, description="搜索关键词"),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-) -> PresentationList:
-    """获取用户的演示文稿列表"""
+    db: Session = Depends(get_db),
+) -> PresentationListResponse:
+    """获取用户的幻灯片列表"""
     presentation_service = PresentationService(db)
     
-    skip = (page - 1) * limit
     presentations, total = presentation_service.get_user_presentations(
         user_id=current_user.id,
-        skip=skip,
-        limit=limit,
+        page=page,
+        size=size,
         search=search
     )
     
-    return PresentationList(
-        data=presentations,
-        pagination={
-            "page": page,
-            "limit": limit,
-            "total": total,
-            "total_pages": (total + limit - 1) // limit
-        }
+    return PresentationListResponse(
+        presentations=presentations,
+        total=total,
+        page=page,
+        size=size
     )
 
 
-@router.post("", response_model=Presentation, status_code=status.HTTP_201_CREATED)
-def create_presentation(
-    presentation_create: PresentationCreate,
+@router.post("", response_model=PresentationResponse, status_code=201)
+async def create_presentation(
+    request: CreatePresentationRequest,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-) -> Presentation:
-    """创建新的演示文稿"""
+    db: Session = Depends(get_db),
+) -> PresentationResponse:
+    """创建新的幻灯片"""
     presentation_service = PresentationService(db)
-    presentation = presentation_service.create(
-        presentation_create=presentation_create,
-        user_id=current_user.id
-    )
+    
+    try:
+        presentation = presentation_service.create_presentation(
+            user_id=current_user.id,
+            title=request.title,
+            description=request.description,
+            theme_id=request.theme_id
+        )
+        return presentation
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
  
