@@ -1,0 +1,299 @@
+# AI幻灯片助手项目 - Cursor 编码规则
+
+## 项目概述
+这是一个基于AI的在线幻灯片编辑和生成系统，采用前后端分离架构。
+- 前端：Next.js 14 + React 18 + TypeScript + Tailwind CSS + Tiptap
+- 后端：FastAPI + PostgreSQL + Redis + Celery + MLflow
+- AI集成：OpenAI API (多模型支持) + Chroma DB (向量数据库)
+
+## 目录结构约定
+```
+/
+├── frontend/          # Next.js前端应用
+├── backend/           # FastAPI后端应用
+├── config/            # 环境配置文件
+├── docker/            # Docker配置
+├── scripts/           # 运维脚本
+├── assets/            # 静态资源（字体、图标、主题）
+├── init_data/         # 数据库初始化
+├── docs/              # 项目文档
+└── workspace/         # 工作区（数据持久化）
+```
+
+## 通用编码规范
+
+### 命名约定
+- **文件名**：使用kebab-case（如：`user-service.py`、`slide-editor.tsx`）
+- **目录名**：使用snake_case（如：`api_client`、`db_models`）
+- **变量/函数名**：
+  - Python：snake_case（如：`generate_presentation`）
+  - TypeScript/JavaScript：camelCase（如：`generatePresentation`）
+- **类名**：PascalCase（如：`PresentationService`、`SlideEditor`）
+- **常量**：UPPER_SNAKE_CASE（如：`MAX_SLIDE_COUNT`、`API_BASE_URL`）
+
+### 代码组织原则
+1. **单一职责原则**：每个函数/类只负责一项功能
+2. **依赖注入**：避免硬编码依赖，使用配置或注入
+3. **错误处理**：始终处理可能的异常和错误情况
+4. **类型安全**：充分利用TypeScript和Python类型提示
+
+## 前端开发规范
+
+### React组件开发
+```typescript
+// 组件示例结构
+interface ComponentProps {
+  // 明确定义所有props的类型
+}
+
+export const ComponentName: React.FC<ComponentProps> = ({ 
+  prop1, 
+  prop2 
+}) => {
+  // 使用自定义hooks进行状态管理
+  const { state, actions } = useComponentLogic();
+  
+  // 早期返回处理loading和error状态
+  if (loading) return <LoadingSpinner />;
+  if (error) return <ErrorMessage error={error} />;
+  
+  return (
+    <div className="component-container">
+      {/* 组件内容 */}
+    </div>
+  );
+};
+```
+
+### 状态管理（Redux Toolkit）
+- 使用RTK Query进行API调用
+- 将Redux切片按功能模块组织：`authSlice`、`editorSlice`、`presentationSlice`
+- 避免在Redux中存储派生状态，使用选择器计算
+
+### Tiptap编辑器集成
+- 将编辑器内容以JSON格式存储在Redux中
+- 使用防抖机制进行自动保存
+- 通过NodeViews实现自定义组件（如图片、图表）
+
+### API客户端
+```typescript
+// 使用统一的API客户端
+import { apiClient } from '@/lib/api/client';
+
+// 定义明确的请求/响应类型
+interface CreatePresentationRequest {
+  title: string;
+  description: string;
+  // ...
+}
+
+interface CreatePresentationResponse {
+  presentation_id: string;
+  // ...
+}
+```
+
+### 样式规范
+- 优先使用Tailwind CSS类
+- 自定义样式使用CSS Modules或styled-components
+- 响应式设计：移动优先，使用Tailwind断点
+
+## 后端开发规范
+
+### FastAPI应用结构
+```python
+# 路由定义示例
+from fastapi import APIRouter, Depends, HTTPException
+from app.schemas.presentation import CreatePresentationRequest, PresentationResponse
+from app.services.presentation import PresentationService
+from app.core.deps import get_current_user
+
+router = APIRouter(prefix="/presentations", tags=["presentations"])
+
+@router.post("/", response_model=PresentationResponse)
+async def create_presentation(
+    request: CreatePresentationRequest,
+    current_user: User = Depends(get_current_user),
+    presentation_service: PresentationService = Depends()
+) -> PresentationResponse:
+    """创建新的幻灯片演示文稿"""
+    try:
+        return await presentation_service.create(request, current_user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+```
+
+### 数据库模型
+- 使用SQLAlchemy ORM
+- 每个模型都要有明确的类型提示
+- 使用Alembic进行数据库迁移
+- 关联关系使用`relationship()`明确定义
+
+### 服务层设计
+- 业务逻辑放在服务层，不放在路由中
+- 使用依赖注入传递服务实例
+- 每个服务方法都要有明确的类型提示和文档字符串
+
+### AI服务集成
+```python
+# AI服务示例
+class PresentationAIService:
+    def __init__(self, config: AIConfig):
+        self.config = config
+    
+    async def generate_content_stream(
+        self, 
+        prompt: str, 
+        context: Dict[str, Any]
+    ) -> AsyncGenerator[ContentChunk, None]:
+        """流式生成幻灯片内容"""
+        # 使用状态机模式管理生成流程
+        state_machine = PresentationGenerationStateMachine(self)
+        async for chunk in state_machine.generate_stream(prompt, context):
+            yield chunk
+```
+
+### Prompt模板管理
+- 所有prompt模板存储为YAML文件在`backend/app/prompts/`目录
+- 使用Jinja2进行模板渲染
+- 按功能分类组织prompt文件
+
+### MLflow集成
+- 每次AI模型调用都要记录到MLflow
+- 记录参数、输入、输出和性能指标
+- 使用装饰器简化MLflow集成
+
+### 异步任务（Celery）
+- 仅用于重任务：文档处理、导出生成、系统维护
+- 核心生成流程使用实时流式处理，不使用Celery
+- 任务函数要有清晰的参数和返回值类型
+
+## 数据库设计规范
+
+### 表命名和字段设计
+- 表名使用复数形式：`users`、`presentations`、`slides`
+- 字段名使用snake_case
+- 主键统一使用UUID类型
+- 时间戳字段：`created_at`、`updated_at`（自动维护）
+
+### 数据关系
+- 明确定义外键关系
+- 使用适当的CASCADE选项
+- JSON字段用于存储非结构化数据（如Tiptap内容、用户偏好）
+
+## API设计规范
+
+### RESTful API设计
+- 使用标准HTTP方法：GET、POST、PUT、DELETE
+- 资源命名使用复数：`/presentations`、`/slides`
+- 版本控制：`/api/v1/`
+- 统一的错误响应格式
+
+### 流式API（SSE）
+- 用于实时生成进度反馈
+- 使用结构化的事件格式
+- 支持断线重连机制
+
+### 请求/响应模型
+- 使用Pydantic定义所有请求和响应模型
+- 明确的字段验证和类型检查
+- 提供清晰的API文档
+
+## 配置管理
+
+### 环境变量
+- 敏感信息通过环境变量配置
+- 使用`config/`目录管理不同环境的配置模板
+- AI模型配置支持JSON格式的多模型配置
+
+### 配置类设计
+```python
+from pydantic import BaseSettings
+
+class Settings(BaseSettings):
+    # 明确定义所有配置项的类型
+    app_name: str = "AI幻灯片助手"
+    debug: bool = False
+    
+    # AI模型配置
+    text_models: List[Dict[str, str]] = []
+    image_models: List[Dict[str, str]] = []
+    
+    class Config:
+        env_file = ".env"
+```
+
+## 错误处理和日志
+
+### 错误处理
+- 使用自定义异常类
+- 统一的错误响应格式
+- 适当的HTTP状态码
+- 不向客户端泄露敏感信息
+
+### 日志记录
+- 使用结构化日志格式
+- 记录关键操作和错误
+- 区分不同级别：DEBUG、INFO、WARNING、ERROR
+
+## 测试规范
+
+### 单元测试
+- 测试文件命名：`test_*.py`或`*.test.ts`
+- 每个功能模块都要有对应的测试
+- 使用Mock避免外部依赖
+
+### 集成测试
+- API端点测试
+- 数据库操作测试
+- AI服务集成测试
+
+## 性能优化
+
+### 前端性能
+- 使用React.memo避免不必要的重渲染
+- 图片懒加载和优化
+- 代码分割和动态导入
+
+### 后端性能
+- 数据库查询优化
+- 使用Redis缓存
+- 异步处理和连接池
+
+### AI服务优化
+- 并行处理（可配置并发数）
+- 请求限流和重试机制
+- 结果缓存
+
+## Docker和部署
+
+### 容器化
+- 使用多阶段构建优化镜像大小
+- 合理设置资源限制
+- 健康检查配置
+
+### 环境一致性
+- 开发环境使用`docker-compose-dev.yml`
+- 生产环境配置独立管理
+- 使用`workspace/`目录进行数据持久化
+
+## 代码审查清单
+
+### 提交前检查
+- [ ] 代码符合项目编码规范
+- [ ] 代码逻辑清晰，符合设计规范，易于维护和阅读
+- [ ] 函数体代码行数不超过100行
+- [ ] 所有函数都有类型提示和文档字符串
+- [ ] 没有硬编码的魔法数字或字符串
+- [ ] 错误处理完整
+- [ ] 导入语句整理且无unused imports
+
+### 性能和安全
+- [ ] 没有明显的性能瓶颈
+- [ ] 输入验证和清理
+- [ ] 敏感信息不在代码中硬编码
+- [ ] 适当的访问控制
+
+---
+
+**遵循这些规则，确保代码质量和项目一致性。在生成任何代码时，请参考相应的规范和示例。** 
