@@ -161,13 +161,20 @@ class TestPresentations:
         headers = {"Authorization": f"Bearer {token}"}
         response = client.post("/api/v1/presentations", json=presentation_data, headers=headers)
         
+        # 调试信息
+        print(f"Response status: {response.status_code}")
+        print(f"Response headers: {response.headers}")
+        print(f"Response text: {response.text}")
+
         assert response.status_code == 201
         data = response.json()
-        assert "id" in data
+
+        # 验证响应数据
         assert data["title"] == presentation_data["title"]
         assert data["description"] == presentation_data["description"]
         assert data["theme_id"] == presentation_data["theme_id"]
-        assert data["user_id"] == user.id
+        assert "id" in data
+        assert data["user_id"] == str(user.id)
     
     def test_create_presentation_minimal(self, client: TestClient, authenticated_user):
         """测试最小参数创建幻灯片"""

@@ -15,6 +15,7 @@ class UserBase(BaseModel):
     email: EmailStr
     full_name: str
     is_active: bool = True
+    is_superuser: bool = False
 
 
 class UserCreate(UserBase):

@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(255) NOT NULL,
     hashed_password VARCHAR(255) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    is_superuser BOOLEAN DEFAULT FALSE NOT NULL,
     preferences JSONB DEFAULT '{}' NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
@@ -21,10 +22,11 @@ CREATE TABLE IF NOT EXISTS presentations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
     title VARCHAR(255) NOT NULL,
     description TEXT,
+    theme_id VARCHAR(100),
     theme_settings JSONB DEFAULT '{}' NOT NULL,
     is_public BOOLEAN DEFAULT FALSE NOT NULL,
     is_template BOOLEAN DEFAULT FALSE NOT NULL,
-    owner_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
@@ -46,7 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
 
-CREATE INDEX IF NOT EXISTS idx_presentations_owner_id ON presentations (owner_id);
+CREATE INDEX IF NOT EXISTS idx_presentations_user_id ON presentations (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_presentations_title ON presentations (title);
 

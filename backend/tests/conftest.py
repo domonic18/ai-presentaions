@@ -21,8 +21,19 @@ from tests.test_database import (
     get_test_engine
 )
 
-# 设置测试环境变量，确保使用测试数据库
+# 强制设置测试环境变量，确保使用测试数据库
 os.environ["DB_NAME"] = "ai_ppt_test_db"
+
+# 重新加载设置以确保使用测试数据库
+import importlib
+import app.core.config
+importlib.reload(app.core.config)
+from app.core.config import settings as test_settings
+
+# 重新创建数据库引擎以使用测试数据库
+import app.db.database
+app.db.database.engine = create_engine(test_settings.test_database_url)
+app.db.database.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=app.db.database.engine)
 
 
 @pytest.fixture(scope="session")
@@ -60,21 +71,27 @@ def db_session(test_engine):
 
 
 @pytest.fixture(scope="function")
-def client(db_session):
+def client(test_engine):
     """
     创建测试客户端
+    确保FastAPI应用使用测试数据库
     """
     # 先清理测试数据
     truncate_test_tables()
     
     from main import app
     
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
+    # 创建测试数据库会话工厂
+    TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
     
+    def override_get_db():
+        db = TestSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+    
+    # 覆盖应用的数据库依赖，确保使用测试数据库
     app.dependency_overrides[get_db] = override_get_db
     
     with TestClient(app) as test_client:

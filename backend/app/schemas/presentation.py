@@ -5,6 +5,7 @@
 
 from datetime import datetime
 from typing import Dict, Any, List, Optional
+from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
@@ -31,8 +32,8 @@ class PresentationCreate(PresentationBase):
 
 class PresentationResponse(PresentationBase):
     """幻灯片响应模型"""
-    id: str
-    user_id: str
+    id: UUID
+    user_id: UUID
     created_at: datetime
     updated_at: datetime
 
@@ -82,12 +83,12 @@ class SlideCreate(BaseModel):
 
 class SlideResponse(BaseModel):
     """幻灯片响应模型"""
-    id: str
+    id: UUID
     slide_index: int
     layout_type: int
     content: Dict[str, Any]
     styles: Dict[str, Any]
-    presentation_id: str
+    presentation_id: UUID
     created_at: datetime
     updated_at: datetime
 

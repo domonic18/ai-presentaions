@@ -24,6 +24,7 @@ class User(Base):
     full_name = Column(String(255), nullable=False)
     hashed_password = Column(String(255), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    is_superuser = Column(Boolean, default=False, nullable=False)
     
     # 用户偏好设置（JSON格式存储）
     preferences = Column(JSONB, default=dict, nullable=False)
