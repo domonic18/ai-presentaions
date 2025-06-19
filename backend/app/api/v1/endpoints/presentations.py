@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.schemas.presentation import (
-    CreatePresentationRequest,
+    PresentationCreate,
     PresentationListResponse,
     PresentationResponse,
 )
@@ -46,7 +46,7 @@ async def get_presentations(
 
 @router.post("", response_model=PresentationResponse, status_code=201)
 async def create_presentation(
-    request: CreatePresentationRequest,
+    request: PresentationCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PresentationResponse:

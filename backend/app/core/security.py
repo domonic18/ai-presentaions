@@ -3,7 +3,7 @@
 包含密码加密和JWT令牌处理
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
 
 from jose import JWTError, jwt
@@ -21,9 +21,9 @@ def create_access_token(
 ) -> str:
     """创建访问令牌"""
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(
+        expire = datetime.now(timezone.utc) + timedelta(
             minutes=settings.access_token_expire_minutes
         )
     

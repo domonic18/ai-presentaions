@@ -8,7 +8,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from pydantic_settings import BaseSettings
-from pydantic import field_validator
+from pydantic import field_validator, ConfigDict
 
 
 class Settings(BaseSettings):
@@ -115,9 +115,10 @@ class Settings(BaseSettings):
         except json.JSONDecodeError:
             return ["http://localhost:3000"]
     
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
+    model_config = ConfigDict(
+        env_file=".env",
+        case_sensitive=False
+    )
 
 
 def get_settings() -> Settings:
