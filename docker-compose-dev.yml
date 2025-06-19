@@ -1,45 +1,46 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:15
-    container_name: ai_ppt_postgres_dev
+    container_name: ai_ppt_postgres
     ports:
       - "5432:5432"
     volumes:
-      - ./workspace/db_data:/var/lib/postgresql/data
-      - ./init_data/sql:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data
+      - ./init_data/sql:/docker-entrypoint-initdb.d:ro
     environment:
       - POSTGRES_USER=ai_ppt_user
       - POSTGRES_PASSWORD=ai_ppt_dev_password
       - POSTGRES_DB=ai_ppt_db
+      - PGDATA=/var/lib/postgresql/data/pgdata
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ai_ppt_user -d ai_ppt_db"]
       interval: 30s
       timeout: 10s
       retries: 3
+    restart: unless-stopped
 
   redis:
     image: redis:7
-    container_name: ai_ppt_redis_dev
+    container_name: ai_ppt_redis
     ports:
       - "6379:6379"
     volumes:
-      - ./workspace/redis_data:/data
+      - redis_data:/data
     command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
       timeout: 10s
       retries: 3
+    restart: unless-stopped
 
   chroma:
     image: chromadb/chroma:latest
-    container_name: ai_ppt_chroma_dev
+    container_name: ai_ppt_chroma
     ports:
-      - "8001:8000"  # 避免与后端端口冲突
+      - "8001:8000" # 避免与后端端口冲突
     volumes:
-      - ./workspace/chroma_data:/chroma/chroma
+      - chroma_data:/chroma/chroma
     environment:
       - CHROMA_SERVER_HOST=0.0.0.0
       - CHROMA_SERVER_HTTP_PORT=8000
@@ -48,14 +49,15 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    restart: unless-stopped
 
   mlflow:
     image: python:3.10-slim
-    container_name: ai_ppt_mlflow_dev
+    container_name: ai_ppt_mlflow
     ports:
       - "5001:5001"
     volumes:
-      - ./workspace/mlflow_data:/mlflow
+      - mlflow_data:/mlflow
     command: >
       bash -c "pip install mlflow &&
                mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
@@ -64,13 +66,34 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/db_data
   redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/redis_data
   chroma_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/chroma_data
   mlflow_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/mlflow_data
 
 networks:
   default:
-    name: ai_ppt_dev_network 
+    name: ai_ppt_network
