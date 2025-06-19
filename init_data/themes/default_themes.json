@@ -1,0 +1,124 @@
+{
+  "themes": [
+    {
+      "id": "professional",
+      "name": "专业商务",
+      "description": "适合商务演示的专业主题",
+      "colors": {
+        "primary": "#4339e6",
+        "secondary": "#f5f7fb",
+        "accent": "#10b981",
+        "text": "#1a1a1a",
+        "textLight": "#6b7280",
+        "background": "#ffffff",
+        "surface": "#f9fafb"
+      },
+      "fonts": {
+        "heading": "Microsoft YaHei",
+        "body": "Microsoft YaHei",
+        "code": "Fira Code"
+      },
+      "layout": {
+        "padding": "2rem",
+        "borderRadius": "0.5rem",
+        "shadowLevel": "medium"
+      }
+    },
+    {
+      "id": "modern",
+      "name": "现代简约",
+      "description": "简洁现代的设计风格",
+      "colors": {
+        "primary": "#2563eb",
+        "secondary": "#f1f5f9",
+        "accent": "#f59e0b",
+        "text": "#0f172a",
+        "textLight": "#64748b",
+        "background": "#ffffff",
+        "surface": "#f8fafc"
+      },
+      "fonts": {
+        "heading": "PingFang SC",
+        "body": "PingFang SC",
+        "code": "SF Mono"
+      },
+      "layout": {
+        "padding": "1.5rem",
+        "borderRadius": "0.75rem",
+        "shadowLevel": "light"
+      }
+    },
+    {
+      "id": "education",
+      "name": "教育学术",
+      "description": "适合教育和学术演示的主题",
+      "colors": {
+        "primary": "#0891b2",
+        "secondary": "#f0f9ff",
+        "accent": "#ea580c",
+        "text": "#0c4a6e",
+        "textLight": "#0369a1",
+        "background": "#ffffff",
+        "surface": "#f0f9ff"
+      },
+      "fonts": {
+        "heading": "SimHei",
+        "body": "SimSun",
+        "code": "Consolas"
+      },
+      "layout": {
+        "padding": "2.5rem",
+        "borderRadius": "0.25rem",
+        "shadowLevel": "minimal"
+      }
+    },
+    {
+      "id": "creative",
+      "name": "创意活泼",
+      "description": "充满创意和活力的设计主题",
+      "colors": {
+        "primary": "#c026d3",
+        "secondary": "#fdf4ff",
+        "accent": "#06b6d4",
+        "text": "#581c87",
+        "textLight": "#7c3aed",
+        "background": "#ffffff",
+        "surface": "#f5f3ff"
+      },
+      "fonts": {
+        "heading": "Microsoft YaHei",
+        "body": "Microsoft YaHei",
+        "code": "JetBrains Mono"
+      },
+      "layout": {
+        "padding": "2rem",
+        "borderRadius": "1rem",
+        "shadowLevel": "strong"
+      }
+    },
+    {
+      "id": "dark",
+      "name": "深色主题",
+      "description": "适合夜间或特殊场合的深色主题",
+      "colors": {
+        "primary": "#3b82f6",
+        "secondary": "#1e293b",
+        "accent": "#10b981",
+        "text": "#f1f5f9",
+        "textLight": "#94a3b8",
+        "background": "#0f172a",
+        "surface": "#1e293b"
+      },
+      "fonts": {
+        "heading": "Microsoft YaHei",
+        "body": "Microsoft YaHei",
+        "code": "Fira Code"
+      },
+      "layout": {
+        "padding": "2rem",
+        "borderRadius": "0.5rem",
+        "shadowLevel": "strong"
+      }
+    }
+  ]
+} 

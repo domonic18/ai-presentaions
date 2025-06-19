@@ -1,0 +1,38 @@
+"""
+用户数据模型
+"""
+
+import uuid
+from datetime import datetime
+from typing import Dict, Any
+
+from sqlalchemy import Boolean, Column, DateTime, String, Text, UUID
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import relationship
+
+from app.db.database import Base
+
+
+class User(Base):
+    """用户模型"""
+    
+    __tablename__ = "users"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    full_name = Column(String(255), nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    
+    # 用户偏好设置（JSON格式存储）
+    preferences = Column(JSONB, default=dict, nullable=False)
+    
+    # 时间戳
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    
+    # 关联关系
+    presentations = relationship("Presentation", back_populates="owner", cascade="all, delete-orphan")
+    
+    def __repr__(self) -> str:
+        return f"<User(id={self.id}, email={self.email})>" 
