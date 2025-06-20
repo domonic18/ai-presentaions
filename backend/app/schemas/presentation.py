@@ -40,6 +40,35 @@ class PresentationResponse(PresentationBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PresentationDetailInfo(BaseModel):
+    """幻灯片详情信息（用于详情接口）"""
+    id: str
+    title: str
+    description: str
+    theme_settings: Optional[Dict[str, Any]] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SlideDetailInfo(BaseModel):
+    """幻灯片页面详情信息"""
+    id: str
+    slide_index: int
+    layout_type: int
+    content: Dict[str, Any]
+    styles: Dict[str, Any]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PresentationDetailResponse(BaseModel):
+    """幻灯片详情响应（包含presentation信息和slides列表）"""
+    presentation: PresentationDetailInfo
+    slides: List[SlideDetailInfo]
+
+
 class PresentationUpdate(BaseModel):
     """更新幻灯片请求"""
     title: Optional[str] = None

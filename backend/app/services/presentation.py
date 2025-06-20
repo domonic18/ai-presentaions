@@ -24,6 +24,25 @@ class PresentationService:
         """根据ID获取演示文稿"""
         return await self.presentation_repo.get_by_id(presentation_id)
     
+    async def get_presentation_with_slides(
+        self, 
+        presentation_id: str, 
+        user_id: Union[UUID, str]
+    ) -> Optional[Tuple[Presentation, List[Slide]]]:
+        """获取演示文稿详情及其所有幻灯片（带权限检查）"""
+        # 检查演示文稿是否存在且属于该用户
+        presentation = await self.presentation_repo.get_by_user_and_id(
+            presentation_id, user_id
+        )
+        
+        if not presentation:
+            return None
+        
+        # 获取幻灯片列表
+        slides = await self.slide_repo.get_by_presentation_id(presentation_id)
+        
+        return presentation, slides
+    
     async def get_user_presentations(
         self, 
         user_id: Union[UUID, str], 

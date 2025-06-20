@@ -82,6 +82,113 @@ class TestPresentations:
         # 允许401或403，都表示认证失败
         assert response.status_code in [401, 403]
     
+    def test_get_presentation_detail_success(self, authenticated_user):
+        """测试获取幻灯片详情成功"""
+        client = authenticated_user["client"]
+        
+        # 首先创建一个幻灯片
+        presentation_data = {
+            "title": "详情测试幻灯片",
+            "description": "用于测试详情接口",
+            "theme_id": "business"
+        }
+        
+        create_response = client.post("/presentations", json=presentation_data)
+        assert create_response.status_code == 201
+        created_data = create_response.json()
+        presentation_id = created_data["id"]
+        
+        # 获取幻灯片详情
+        detail_response = client.get(f"/presentations/{presentation_id}")
+        
+        assert detail_response.status_code == 200
+        detail_data = detail_response.json()
+        
+        # 验证响应结构
+        assert "presentation" in detail_data
+        assert "slides" in detail_data
+        
+        # 验证presentation信息
+        presentation_info = detail_data["presentation"]
+        assert presentation_info["id"] == presentation_id
+        assert presentation_info["title"] == "详情测试幻灯片"
+        assert presentation_info["description"] == "用于测试详情接口"
+        assert presentation_info["theme_settings"] is not None
+        assert presentation_info["theme_settings"]["name"] == "business"
+        assert "created_at" in presentation_info
+        assert "updated_at" in presentation_info
+        
+        # 验证slides列表
+        slides_info = detail_data["slides"]
+        assert isinstance(slides_info, list)
+        # 新创建的presentation可能没有slides，所以这里不强制要求slides存在
+    
+    def test_get_presentation_detail_not_found(self, authenticated_user):
+        """测试获取不存在的幻灯片详情"""
+        client = authenticated_user["client"]
+        
+        # 使用一个不存在的UUID
+        fake_id = "00000000-0000-0000-0000-000000000000"
+        response = client.get(f"/presentations/{fake_id}")
+        
+        assert response.status_code == 404
+    
+    def test_get_presentation_detail_unauthorized(self, client: HTTPTestClient):
+        """测试未认证时获取幻灯片详情"""
+        fake_id = "00000000-0000-0000-0000-000000000000"
+        response = client.get(f"/presentations/{fake_id}")
+        
+        # 应该返回401或403
+        assert response.status_code in [401, 403]
+    
+    def test_get_presentation_detail_access_control(self, client: HTTPTestClient, multiple_users):
+        """测试用户不能访问其他用户的幻灯片"""
+        # 为两个用户分别创建认证客户端
+        user1 = multiple_users[0]
+        user2 = multiple_users[1]
+        
+        # 用户1登录
+        login_data1 = {
+            "username": user1["email"],
+            "password": user1["password"]
+        }
+        login_response1 = client.post(
+            "/auth/login",
+            data=login_data1,
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        assert login_response1.status_code == 200
+        token1 = login_response1.json()["access_token"]
+        
+        # 用户2登录
+        login_data2 = {
+            "username": user2["email"],
+            "password": user2["password"]
+        }
+        login_response2 = client.post(
+            "/auth/login",
+            data=login_data2,
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        assert login_response2.status_code == 200
+        token2 = login_response2.json()["access_token"]
+        
+        # 用户1创建幻灯片
+        client.set_auth_token(token1)
+        presentation_data = {
+            "title": "用户1的私有幻灯片",
+            "description": "只有用户1能访问"
+        }
+        
+        create_response = client.post("/presentations", json=presentation_data)
+        assert create_response.status_code == 201
+        presentation_id = create_response.json()["id"]
+        
+        # 用户2尝试访问用户1的幻灯片，应该失败
+        client.set_auth_token(token2)
+        response = client.get(f"/presentations/{presentation_id}")
+        assert response.status_code == 404  # 不存在或无权访问
+    
     def test_create_presentation_success(self, authenticated_user):
         """测试创建幻灯片成功"""
         client = authenticated_user["client"]
