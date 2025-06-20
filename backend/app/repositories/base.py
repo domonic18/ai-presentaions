@@ -7,7 +7,8 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union
 from uuid import UUID
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, or_
+from sqlalchemy.sql.functions import count as func_count
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase
 
@@ -77,7 +78,7 @@ class BaseRepository(ABC):
     
     async def count(self, **filters) -> int:
         """统计记录数量"""
-        query = select(func.count(self.model.id))
+        query = select(func_count())
         
         for key, value in filters.items():
             if hasattr(self.model, key):

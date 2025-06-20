@@ -6,7 +6,8 @@
 from typing import List, Optional, Tuple, Union
 from uuid import UUID
 
-from sqlalchemy import select, or_, func
+from sqlalchemy import select, or_
+from sqlalchemy.sql.functions import count as func_count
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.presentation import Presentation, Slide
@@ -32,7 +33,7 @@ class PresentationRepository(BaseRepository):
         
         # 构建基础查询
         query = select(Presentation).filter(Presentation.user_id == user_id_str)
-        count_query = select(func.count(Presentation.id)).filter(Presentation.user_id == user_id_str)
+        count_query = select(func_count()).filter(Presentation.user_id == user_id_str)
         
         # 应用搜索过滤
         if search:
