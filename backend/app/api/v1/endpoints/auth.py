@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.deps import get_db
@@ -21,10 +21,10 @@ logger = get_logger(__name__)
 
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
-def register(
+async def register(
     user_create: UserCreate,
     request: Request,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ) -> User:
     """用户注册"""
     user_service = UserService(db)
@@ -37,7 +37,7 @@ def register(
     )
     
     try:
-        user = user_service.create(user_create)
+        user = await user_service.create(user_create)
         
         # 记录用户注册成功
         log_user_action(
@@ -91,10 +91,10 @@ def register(
 
 
 @router.post("/login", response_model=Token)
-def login(
+async def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ) -> Token:
     """用户登录 - 使用OAuth2标准格式"""
     user_service = UserService(db)
@@ -106,7 +106,7 @@ def login(
         operation="user_login_attempt"
     )
     
-    user = user_service.authenticate(form_data.username, form_data.password)
+    user = await user_service.authenticate(form_data.username, form_data.password)
     
     if not user:
         logger.warning(

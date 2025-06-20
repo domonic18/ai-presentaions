@@ -41,9 +41,19 @@ class Settings(BaseSettings):
         return f"postgresql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
     
     @property
+    def async_database_url(self) -> str:
+        """构建异步数据库连接URL"""
+        return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+    
+    @property
     def test_database_url(self) -> str:
         """构建测试数据库连接URL"""
         return f"postgresql://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.test_db_name}"
+    
+    @property
+    def async_test_database_url(self) -> str:
+        """构建异步测试数据库连接URL"""
+        return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.test_db_name}"
     
     # Redis配置
     redis_host: str = "localhost"

@@ -7,10 +7,9 @@ import uuid
 from typing import Dict, Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_current_user
 from app.core.logging import get_logger
 from app.models.user import User
 from app.utils.logging_utils import log_file_operation
@@ -24,7 +23,6 @@ async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """上传文件"""
     

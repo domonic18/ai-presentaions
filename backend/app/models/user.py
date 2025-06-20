@@ -6,8 +6,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any
 
-from sqlalchemy import Boolean, Column, DateTime, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, Column, String, Text
+from sqlalchemy.dialects.postgresql import UUID, TIMESTAMP
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -29,9 +29,9 @@ class User(Base):
     # 用户偏好设置（JSON格式存储）
     preferences = Column(JSONB, default=dict, nullable=False)
     
-    # 时间戳
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    # 时间戳 - 使用UTC时间，不带时区信息存储
+    created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
+    updated_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
     # 关联关系
     presentations = relationship("Presentation", back_populates="user", cascade="all, delete-orphan")

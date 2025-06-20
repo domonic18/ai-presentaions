@@ -4,7 +4,7 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
@@ -28,7 +28,7 @@ async def get_presentations(
     size: int = Query(10, ge=1, le=100, description="每页数量"),
     search: Optional[str] = Query(None, description="搜索关键词"),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> PresentationListResponse:
     """获取用户的幻灯片列表"""
     presentation_service = PresentationService(db)
@@ -45,12 +45,26 @@ async def get_presentations(
         operation="presentation_list"
     )
     
-    presentations, total = presentation_service.get_user_presentations(
+    presentations, total = await presentation_service.get_user_presentations(
         user_id=current_user.id,
         page=page,
         size=size,
         search=search
     )
+    
+    # 在API层进行ORM到Pydantic的转换
+    presentation_responses = [
+        PresentationResponse(
+            id=str(p.id),
+            title=p.title,
+            description=p.description or "",
+            theme_id=p.theme_id,
+            user_id=str(p.user_id),
+            created_at=p.created_at,
+            updated_at=p.updated_at
+        )
+        for p in presentations
+    ]
     
     log_user_action(
         action="查看幻灯片列表",
@@ -65,7 +79,7 @@ async def get_presentations(
     )
     
     return PresentationListResponse(
-        presentations=presentations,
+        presentations=presentation_responses,
         total=total,
         page=page,
         size=size
@@ -77,7 +91,7 @@ async def create_presentation(
     req: Request,
     request: PresentationCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> PresentationResponse:
     """创建新的幻灯片"""
     presentation_service = PresentationService(db)
@@ -95,11 +109,23 @@ async def create_presentation(
     )
     
     try:
-        presentation = presentation_service.create_presentation(
+        # 服务层现在返回ORM模型
+        presentation = await presentation_service.create_presentation(
             user_id=current_user.id,
             title=request.title,
             description=request.description,
             theme_id=request.theme_id
+        )
+        
+        # 在API层进行ORM到Pydantic的转换
+        presentation_response = PresentationResponse(
+            id=str(presentation.id),
+            title=presentation.title,
+            description=presentation.description or "",
+            theme_id=presentation.theme_id,
+            user_id=str(presentation.user_id),
+            created_at=presentation.created_at,
+            updated_at=presentation.updated_at
         )
         
         log_user_action(
@@ -124,7 +150,7 @@ async def create_presentation(
             operation="presentation_create_success"
         )
         
-        return presentation
+        return presentation_response
     except ValueError as e:
         logger.warning(
             message="创建幻灯片失败",

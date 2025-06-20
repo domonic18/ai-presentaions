@@ -3,14 +3,14 @@
 定义FastAPI的依赖项
 """
 
-from typing import Generator, Optional
+from typing import AsyncGenerator, Optional
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import verify_token
-from app.db.database import SessionLocal
+from app.db.database import get_db
 from app.models.user import User
 from app.services.user import UserService
 
@@ -18,17 +18,8 @@ from app.services.user import UserService
 security = HTTPBearer()
 
 
-def get_db() -> Generator:
-    """获取数据库会话依赖"""
-    try:
-        db = SessionLocal()
-        yield db
-    finally:
-        db.close()
-
-
-def get_current_user(
-    db: Session = Depends(get_db),
+async def get_current_user(
+    db: AsyncSession = Depends(get_db),
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ) -> User:
     """获取当前用户依赖"""
@@ -43,7 +34,7 @@ def get_current_user(
         )
     
     user_service = UserService(db)
-    user = user_service.get_by_email(email)
+    user = await user_service.get_by_email(email)
     
     if user is None:
         raise HTTPException(
@@ -60,7 +51,7 @@ def get_current_user(
     return user
 
 
-def get_current_active_user(
+async def get_current_active_user(
     current_user: User = Depends(get_current_user)
 ) -> User:
     """获取当前活跃用户依赖"""

@@ -3,7 +3,7 @@
 """
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User as UserModel
@@ -14,7 +14,7 @@ router = APIRouter()
 
 
 @router.get("/me", response_model=User)
-def get_current_user_info(
+async def get_current_user_info(
     current_user: UserModel = Depends(get_current_user)
 ) -> User:
     """获取当前用户信息"""
@@ -22,12 +22,12 @@ def get_current_user_info(
 
 
 @router.put("/me", response_model=User)
-def update_current_user(
+async def update_current_user(
     user_update: UserUpdate,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_db)
 ) -> User:
     """更新当前用户信息"""
     user_service = UserService(db)
-    updated_user = user_service.update(str(current_user.id), user_update)
+    updated_user = await user_service.update(str(current_user.id), user_update)
     return updated_user 

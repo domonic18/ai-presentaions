@@ -6,7 +6,7 @@
 import json
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from uuid import uuid4
 import os
@@ -32,7 +32,7 @@ class StructuredLogger:
     ) -> Dict[str, Any]:
         """格式化日志数据"""
         log_data = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": level,
             "message": message,
             "service": "ai_ppt_backend",
