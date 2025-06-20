@@ -82,18 +82,16 @@ class UserService:
             self.db.rollback()
             self.logger.warning(
                 message="创建用户失败 - 数据库完整性错误",
-                extra_data={"email": user_create.email},
-                operation="user_create_integrity_error",
-                exception=e
+                extra_data={"email": user_create.email, "error": str(e)},
+                operation="user_create_integrity_error"
             )
             raise ValueError("邮箱已被注册")
         except Exception as e:
             self.db.rollback()
             self.logger.error(
                 message="创建用户失败 - 系统错误",
-                extra_data={"email": user_create.email},
-                operation="user_create_error",
-                exception=e
+                extra_data={"email": user_create.email, "error": str(e)},
+                operation="user_create_error"
             )
             raise
     
