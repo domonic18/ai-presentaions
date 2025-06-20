@@ -238,11 +238,6 @@ class Settings(BaseSettings):
 
 ## 测试规范
 
-### 单元测试
-- 测试文件命名：`test_*.py`或`*.test.ts`
-- 每个功能模块都要有对应的测试
-- 使用Mock避免外部依赖
-
 ### 集成测试
 - API端点测试
 - 数据库操作测试
