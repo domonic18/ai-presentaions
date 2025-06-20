@@ -2,25 +2,25 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug FastAPI Backend",
-            "type": "python",
+            "name": "Python: 调试当前测试文件",
+            "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/backend/main.py",
-            "console": "integratedTerminal",
+            "module": "pytest",
+            "args": [
+                "${file}",
+                "-v",
+                "--tb=short"
+            ],
             "cwd": "${workspaceFolder}/backend",
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend",
-                "ENV": "development"
-            },
-            "args": [],
+            "console": "integratedTerminal",
             "justMyCode": false,
-            "autoReload": {
-                "enable": true
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}/backend"
             }
         },
         {
-            "name": "Run FastAPI with Uvicorn",
-            "type": "python",
+            "name": "Python: 启动FastAPI服务",
+            "type": "debugpy",
             "request": "launch",
             "module": "uvicorn",
             "args": [
@@ -29,35 +29,14 @@
                 "0.0.0.0",
                 "--port",
                 "8000",
-                "--reload",
-                "--log-level",
-                "debug"
+                "--reload"
             ],
-            "console": "integratedTerminal",
             "cwd": "${workspaceFolder}/backend",
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend",
-                "ENV": "development"
-            },
-            "justMyCode": false
-        },
-        {
-            "name": "Debug Current Test File",
-            "type": "python",
-            "request": "launch",
-            "module": "pytest",
-            "args": [
-                "${relativeFile}",
-                "-v",
-                "--tb=short"
-            ],
             "console": "integratedTerminal",
-            "cwd": "${workspaceFolder}/backend",
+            "justMyCode": false,
             "env": {
-                "PYTHONPATH": "${workspaceFolder}/backend",
-                "ENV": "test"
-            },
-            "justMyCode": false
+                "PYTHONPATH": "${workspaceFolder}/backend"
+            }
         }
     ]
 } 

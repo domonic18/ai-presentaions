@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     
     # 日志配置
     log_level: str = "INFO"
-    log_file: str = "./workspace/log/backend.log"
+    log_file: str = "../workspace/log/backend.log"  # 输出到项目根目录的workspace
     log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     
     # 业务日志配置

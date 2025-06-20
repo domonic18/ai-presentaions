@@ -2,7 +2,6 @@
 AI幻灯片助手 - FastAPI主应用
 """
 
-import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -14,24 +13,13 @@ from app.core.config import settings
 from app.api.v1.router import api_router
 from app.db.init_db import init_db
 from app.middleware.logging import LoggingMiddleware
+from app.core.logging import setup_logging, get_logger
 
-# 配置日志
-logging.basicConfig(
-    level=getattr(logging, settings.log_level),
-    format=settings.log_format,
-    handlers=[
-        logging.FileHandler(settings.log_file),
-        logging.StreamHandler()
-    ]
-)
+# 初始化日志系统
+setup_logging()
 
-# 设置SQLAlchemy日志级别，减少SQL语句输出
-logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.dialects').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.pool').setLevel(logging.WARNING)
-logging.getLogger('sqlalchemy.orm').setLevel(logging.WARNING)
-
-logger = logging.getLogger(__name__)
+# 在导入其他模块之前完成日志设置
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
@@ -42,16 +30,13 @@ async def lifespan(app: FastAPI):
     
     # 确保必要的目录存在
     os.makedirs(settings.upload_dir, exist_ok=True)
-    log_dir = os.path.dirname(settings.log_file)
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
     
     # 初始化数据库
     try:
         init_db()
         logger.info("数据库初始化完成")
     except Exception as e:
-        logger.error(f"数据库初始化失败: {e}")
+        logger.error(f"数据库初始化失败: {e}", exception=e)
         raise
     
     logger.info("应用启动完成")

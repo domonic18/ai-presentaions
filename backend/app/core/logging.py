@@ -9,6 +9,8 @@ import time
 from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import uuid4
+import os
+import sys
 
 from app.core.config import settings
 
@@ -240,3 +242,46 @@ def get_business_logger() -> BusinessLogger:
 
 # 全局业务日志实例
 business_logger = get_business_logger() 
+
+
+def setup_logging():
+    """配置应用的日志记录器"""
+    # 确保日志目录存在
+    log_dir = os.path.dirname(settings.log_file)
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
+    
+    # 移除所有现有的处理器，以避免重复日志
+    root_logger = logging.getLogger()
+    if root_logger.hasHandlers():
+        root_logger.handlers.clear()
+        
+    # 对于结构化日志，我们不需要特定的格式化器，因为日志消息已经是JSON字符串
+    # 但我们仍然可以为非结构化日志源设置一个基本格式
+    plain_formatter = logging.Formatter(fmt='%(message)s')
+    
+    # 配置流处理器 (控制台输出)
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(plain_formatter)
+    
+    # 配置文件处理器
+    file_handler = logging.FileHandler(settings.log_file, mode='a', encoding='utf-8')
+    file_handler.setFormatter(plain_formatter)
+
+    # 为根日志记录器添加处理器
+    root_logger.addHandler(stream_handler)
+    root_logger.addHandler(file_handler)
+    root_logger.setLevel(getattr(logging, settings.log_level.upper()))
+
+    # 设置特定库的日志级别，以减少冗余输出
+    # 这些库默认使用标准日志记录器，因此它们的输出将由我们的处理器捕获
+    libraries_to_quiet = [
+        'uvicorn.access', 'uvicorn.error',
+        'sqlalchemy.engine', 'sqlalchemy.dialects',
+        'sqlalchemy.pool', 'sqlalchemy.orm'
+    ]
+    for lib_name in libraries_to_quiet:
+        logging.getLogger(lib_name).setLevel(logging.WARNING)
+    
+    logger = get_logger(__name__)
+    logger.info("日志系统配置完成", operation="logging_setup") 
