@@ -4,7 +4,9 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Path
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+import uuid
 
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
@@ -16,6 +18,9 @@ from app.schemas.presentation import (
     PresentationDetailResponse,
     PresentationDetailInfo,
     SlideDetailInfo,
+    PaginationInfo,
+    GenerationRequest,
+    GenerationResponse,
 )
 from app.services.presentation import PresentationService
 from app.utils.logging_utils import log_user_action
@@ -28,7 +33,7 @@ logger = get_logger(__name__)
 async def get_presentations(
     request: Request,
     page: int = Query(1, ge=1, description="页码"),
-    size: int = Query(10, ge=1, le=100, description="每页数量"),
+    limit: int = Query(10, ge=1, le=100, description="每页数量"),
     search: Optional[str] = Query(None, description="搜索关键词"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -40,7 +45,7 @@ async def get_presentations(
         message="获取幻灯片列表",
         extra_data={
             "page": page,
-            "size": size,
+            "limit": limit,
             "search": search
         },
         user_id=str(current_user.id),
@@ -51,23 +56,37 @@ async def get_presentations(
     presentations, total = await presentation_service.get_user_presentations(
         user_id=current_user.id,
         page=page,
-        size=size,
+        size=limit,
         search=search
     )
     
     # 在API层进行ORM到Pydantic的转换
-    presentation_responses = [
-        PresentationResponse(
+    presentation_responses = []
+    for p in presentations:
+        # 获取幻灯片数量
+        slides = await presentation_service.get_slides(str(p.id))
+        slide_count = len(slides)
+        
+        presentation_responses.append(PresentationResponse(
             id=str(p.id),
             title=p.title,
             description=p.description or "",
             theme_id=p.theme_id,
             user_id=str(p.user_id),
+            slide_count=slide_count,
+            is_public=p.is_public,
             created_at=p.created_at,
             updated_at=p.updated_at
-        )
-        for p in presentations
-    ]
+        ))
+    
+    # 构建分页信息
+    total_pages = (total + limit - 1) // limit
+    pagination = PaginationInfo(
+        page=page,
+        limit=limit,
+        total=total,
+        total_pages=total_pages
+    )
     
     log_user_action(
         action="查看幻灯片列表",
@@ -75,17 +94,15 @@ async def get_presentations(
         details={
             "total_count": total,
             "page": page,
-            "size": size,
+            "limit": limit,
             "search": search
         },
         request=request
     )
     
     return PresentationListResponse(
-        presentations=presentation_responses,
-        total=total,
-        page=page,
-        size=size
+        data=presentation_responses,
+        pagination=pagination
     )
 
 
@@ -223,6 +240,8 @@ async def create_presentation(
             description=presentation.description or "",
             theme_id=presentation.theme_id,
             user_id=str(presentation.user_id),
+            slide_count=0,  # 新创建的演示文稿默认没有幻灯片
+            is_public=presentation.is_public,
             created_at=presentation.created_at,
             updated_at=presentation.updated_at
         )
@@ -262,4 +281,143 @@ async def create_presentation(
             operation="presentation_create_failed"
         )
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/generate", response_model=GenerationResponse)
+async def create_generation_task(
+    request: Request,
+    generation_request: GenerationRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> GenerationResponse:
+    """创建AI生成任务"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="AI生成请求",
+        extra_data={
+            "title": generation_request.title,
+            "slide_count": generation_request.slide_count,
+            "theme": generation_request.theme
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="ai_generation_request"
+    )
+    
+    try:
+        # 首先创建演示文稿
+        presentation = await presentation_service.create_presentation(
+            user_id=current_user.id,
+            title=generation_request.title,
+            description=generation_request.description,
+            theme_id=generation_request.theme
+        )
+        
+        # 生成会话token
+        session_token = str(uuid.uuid4())
+        
+        # TODO: 在实际实现中，这里会启动异步生成任务
+        # 当前只是返回响应格式
+        
+        log_user_action(
+            action="创建AI生成任务",
+            user_id=str(current_user.id),
+            details={
+                "presentation_id": str(presentation.id),
+                "session_token": session_token,
+                "slide_count": generation_request.slide_count
+            },
+            request=request
+        )
+        
+        return GenerationResponse(
+            presentation_id=str(presentation.id),
+            session_token=session_token,
+            status="created"
+        )
+        
+    except Exception as e:
+        logger.error(
+            message="AI生成任务创建失败",
+            extra_data={
+                "error": str(e),
+                "title": generation_request.title
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="ai_generation_failed",
+            exception=e
+        )
+        raise HTTPException(status_code=500, detail=f"生成任务创建失败: {str(e)}")
+
+
+@router.get("/generate/stream")
+async def stream_generation(
+    presentation_id: str = Query(..., description="演示文稿ID"),
+    session_token: str = Query(..., description="会话token"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """流式生成接口 (SSE)"""
+    
+    async def generate_stream():
+        """生成器函数，用于SSE流式输出"""
+        # TODO: 在实际实现中，这里会连接到AI服务进行流式生成
+        # 当前只是模拟SSE响应格式
+        
+        yield "event: status\n"
+        yield 'data: {"type": "status", "status": "正在分析输入内容..."}\n\n'
+        
+        yield "event: status\n"
+        yield 'data: {"type": "status", "status": "正在生成幻灯片大纲..."}\n\n'
+        
+        for i in range(1, 6):
+            yield "event: status\n"
+            yield f'{{"type": "status", "status": "正在生成第 {i} 张幻灯片..."}}\n\n'
+            
+            yield "event: chunk\n"
+            yield f'{{"type": "chunk", "chunk": "这是第{i}张幻灯片的内容", "slide_index": {i-1}, "element_type": "content"}}\n\n'
+        
+        yield "event: complete\n"
+        yield f'{{"type": "complete", "presentation": {{"id": "{presentation_id}"}}}}\n\n'
+    
+    logger.info(
+        message="开始流式生成",
+        extra_data={
+            "presentation_id": presentation_id,
+            "session_token": session_token
+        },
+        user_id=str(current_user.id),
+        operation="stream_generation_start"
+    )
+    
+    return StreamingResponse(
+        generate_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+        }
+    )
+
+
+@router.get("/generate/status/{session_token}")
+async def get_generation_status(
+    session_token: str = Path(..., description="会话token"),
+    current_user: User = Depends(get_current_user),
+):
+    """获取生成状态"""
+    
+    # TODO: 在实际实现中，这里会查询任务状态
+    # 当前只是返回模拟数据
+    
+    return {
+        "session_token": session_token,
+        "status": "generating",
+        "progress": 60,
+        "current_step": "正在生成第 6 张幻灯片...",
+        "estimated_time_remaining": 120
+    }
  

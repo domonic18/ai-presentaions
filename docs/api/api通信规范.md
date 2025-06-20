@@ -25,18 +25,26 @@ POST /auth/register
 ```json
 {
   "email": "user@example.com",
-  "password": "securepassword",
+  "password": "securepassword123",
   "full_name": "张三"
 }
 ```
 
+**说明**: 
+- 密码长度至少8个字符
+- 邮箱格式会自动转换为小写
+
 **响应**:
 ```json
 {
-  "access_token": "jwt_token_here",
-  "token_type": "bearer",
-  "expires_in": 3600,
-  "user_id": "uuid"
+  "id": "uuid",
+  "email": "user@example.com",
+  "full_name": "张三",
+  "is_active": true,
+  "is_superuser": false,
+  "preferences": {},
+  "created_at": "2024-01-01T00:00:00",
+  "updated_at": "2024-01-01T00:00:00"
 }
 ```
 
@@ -45,20 +53,23 @@ POST /auth/register
 POST /auth/login
 ```
 
+**请求格式**: `application/x-www-form-urlencoded` (OAuth2标准)
+
 **请求体**:
-```json
-{
-  "email": "user@example.com",
-  "password": "securepassword"
-}
 ```
+username=user@example.com&password=securepassword123
+```
+
+**说明**: 
+- 使用OAuth2PasswordRequestForm标准格式
+- `username`字段实际接收邮箱地址
+- 支持标准OAuth2客户端库
 
 **响应**:
 ```json
 {
   "access_token": "jwt_token_here",
-  "token_type": "bearer",
-  "expires_in": 3600
+  "token_type": "bearer"
 }
 ```
 
@@ -70,20 +81,14 @@ GET /users/me
 **响应**:
 ```json
 {
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com",
-    "full_name": "张三",
-    "is_active": true,
-    "preferences": {
-      "default_theme": "professional",
-      "ai_models": {
-        "text_model": "GPT-4o",
-        "image_model": "DALL-E-3"
-      }
-    },
-    "created_at": "2024-01-01T00:00:00Z"
-  }
+  "id": "uuid",
+  "email": "user@example.com",
+  "full_name": "张三",
+  "is_active": true,
+  "is_superuser": false,
+  "preferences": {},
+  "created_at": "2024-01-01T00:00:00",
+  "updated_at": "2024-01-01T00:00:00"
 }
 ```
 
@@ -107,10 +112,12 @@ GET /presentations
       "id": "uuid",
       "title": "幻灯片标题",
       "description": "幻灯片描述",
-      "created_at": "2024-01-01T00:00:00Z",
-      "updated_at": "2024-01-01T00:00:00Z",
+      "theme_id": "default",
+      "user_id": "uuid",
       "slide_count": 10,
-      "is_public": false
+      "is_public": false,
+      "created_at": "2024-01-01T00:00:00",
+      "updated_at": "2024-01-01T00:00:00"
     }
   ],
   "pagination": {
@@ -141,8 +148,8 @@ GET /presentations/{presentation_id}
         "secondary": "#f5f7fb"
       }
     },
-    "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-01T00:00:00Z"
+    "created_at": "2024-01-01T00:00:00",
+    "updated_at": "2024-01-01T00:00:00"
   },
   "slides": [
     {
@@ -216,7 +223,6 @@ POST /presentations/generate
     "include_charts": false,
     "text_model": "GPT-4o",
     "image_model": "DALL-E-3",
-    "custom_model_endpoint": "https://api.custom-llm.com/v1",
     "temperature": 0.7
   }
 }
@@ -256,7 +262,6 @@ Last-Event-ID: 12345  # 可选，用于断点续传
 Content-Type: text/event-stream
 Cache-Control: no-cache
 Connection: keep-alive
-Retry: 10000
 Access-Control-Allow-Origin: *
 ```
 
@@ -296,8 +301,7 @@ event: complete
 data: {
   "type": "complete",
   "presentation": {
-    "id": "uuid",
-    "slides": [...]
+    "id": "uuid"
   }
 }
 ```
@@ -375,13 +379,10 @@ POST /files/upload
 
 **请求**: multipart/form-data
 - `file`: 上传的文件
-- `type`: 文件类型 (image, document)
-- `allowed_types`: 允许的MIME类型数组 (可选)
 
 **参数约束**:
 - 图片文件: 最大 10MB，支持类型 ["image/jpeg", "image/png", "image/webp", "image/gif"]
 - 文档文件: 最大 50MB，支持类型 ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"]
-- 所有文件都会进行病毒扫描检查
 
 **响应**:
 ```json
@@ -392,7 +393,7 @@ POST /files/upload
   "file_size": 1024000,
   "mime_type": "image/jpeg",
   "scan_status": "clean",
-  "upload_timestamp": "2024-01-01T00:00:00Z"
+  "upload_timestamp": "2024-01-01T00:00:00"
 }
 ```
 

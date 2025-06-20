@@ -4,6 +4,7 @@
 
 import os
 import uuid
+from datetime import datetime, timezone
 from typing import Dict, Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -12,18 +13,19 @@ from app.core.config import settings
 from app.core.deps import get_current_user
 from app.core.logging import get_logger
 from app.models.user import User
+from app.schemas.presentation import FileUploadResponse
 from app.utils.logging_utils import log_file_operation
 
 router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=FileUploadResponse)
 async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
-) -> Dict[str, Any]:
+) -> FileUploadResponse:
     """上传文件"""
     
     logger.info(
@@ -103,6 +105,7 @@ async def upload_file(
         
         # 构建文件URL
         file_url = f"/uploads/{unique_filename}"
+        upload_timestamp = datetime.now(timezone.utc).replace(tzinfo=None)
         
         # 记录文件上传成功
         file_info = {
@@ -128,13 +131,15 @@ async def upload_file(
             operation="file_upload_success"
         )
         
-        return {
-            "file_url": file_url,
-            "file_name": file.filename,
-            "file_size": file.size,
-            "content_type": file.content_type,
-            "upload_id": file_id
-        }
+        return FileUploadResponse(
+            file_id=file_id,
+            file_url=file_url,
+            file_name=file.filename,
+            file_size=file.size,
+            mime_type=file.content_type,
+            scan_status="clean",
+            upload_timestamp=upload_timestamp
+        )
         
     except Exception as e:
         logger.error(

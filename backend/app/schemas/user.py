@@ -4,10 +4,19 @@
 """
 
 from datetime import datetime
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+
+
+class UserPreferences(BaseModel):
+    """用户偏好设置"""
+    default_theme: Optional[str] = "professional"
+    ai_models: Optional[Dict[str, str]] = {
+        "text_model": "GPT-4o",
+        "image_model": "DALL-E-3"
+    }
 
 
 class UserBase(BaseModel):

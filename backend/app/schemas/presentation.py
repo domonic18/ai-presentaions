@@ -32,12 +32,22 @@ class PresentationCreate(PresentationBase):
 
 class PresentationResponse(PresentationBase):
     """幻灯片响应模型"""
-    id: UUID
-    user_id: UUID
+    id: str
+    user_id: str
+    slide_count: int = 0
+    is_public: bool = False
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PaginationInfo(BaseModel):
+    """分页信息"""
+    page: int
+    limit: int
+    total: int
+    total_pages: int
 
 
 class PresentationDetailInfo(BaseModel):
@@ -78,26 +88,32 @@ class PresentationUpdate(BaseModel):
 
 class PresentationListResponse(BaseModel):
     """幻灯片列表响应"""
-    presentations: List[PresentationResponse]
-    total: int
-    page: int
-    size: int
+    data: List[PresentationResponse]
+    pagination: PaginationInfo
 
 
 class GenerationRequest(BaseModel):
     """内容生成请求"""
-    topic: str
-    requirement: Optional[str] = ""
+    title: str
+    description: str
+    input_content: str
     slide_count: int = 10
-    style: Optional[str] = "professional"
-    audience: Optional[str] = "general"
+    theme: str = "default"
+    language: str = "zh-CN"
+    generation_options: Optional[Dict[str, Any]] = {
+        "include_images": True,
+        "include_charts": False,
+        "text_model": "GPT-4o",
+        "image_model": "DALL-E-3",
+        "temperature": 0.7
+    }
 
 
 class GenerationResponse(BaseModel):
     """生成响应"""
-    session_token: str
     presentation_id: str
-    estimated_time: int
+    session_token: str
+    status: str = "created"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -128,4 +144,16 @@ class SlideUpdate(BaseModel):
     """更新幻灯片请求"""
     layout_type: Optional[int] = None
     content: Optional[Dict[str, Any]] = None
-    styles: Optional[Dict[str, Any]] = None 
+    styles: Optional[Dict[str, Any]] = None
+
+
+# 文件上传相关schemas
+class FileUploadResponse(BaseModel):
+    """文件上传响应"""
+    file_id: str
+    file_url: str
+    file_name: str
+    file_size: int
+    mime_type: str
+    scan_status: str = "clean"
+    upload_timestamp: datetime 
