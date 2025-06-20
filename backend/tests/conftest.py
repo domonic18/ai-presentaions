@@ -1,186 +1,241 @@
 """
-pytest配置文件
-使用真实PostgreSQL数据库进行测试
+pytest配置文件 - 集成测试
+采用真实HTTP请求的方式进行完整的端到端测试
 """
 
 import os
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+import requests
+import time
+import uuid
+from typing import Dict, Any, Optional
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.core.security import create_access_token, get_password_hash
-from app.db.database import get_db
+from app.core.security import get_password_hash
 from app.models.user import User
-from app.models.presentation import Presentation
-from tests.test_database import (
-    create_test_database, 
-    setup_test_database, 
-    truncate_test_tables,
-    get_test_engine
-)
+from tests.test_database import create_test_database, setup_test_database, truncate_test_tables
 
-# 强制设置测试环境变量，确保使用测试数据库
+
+# 测试服务器配置
+TEST_SERVER_URL = "http://localhost:8000"
+TEST_API_BASE = f"{TEST_SERVER_URL}/api/v1"
+
+# 强制使用测试数据库
 os.environ["DB_NAME"] = "ai_ppt_test_db"
 
-# 重新加载设置以确保使用测试数据库
-import importlib
-import app.core.config
-importlib.reload(app.core.config)
-from app.core.config import settings as test_settings
 
-# 重新创建数据库引擎以使用测试数据库
-import app.db.database
-app.db.database.engine = create_engine(test_settings.test_database_url)
-app.db.database.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=app.db.database.engine)
+class TestClient:
+    """测试客户端类 - 封装HTTP请求"""
+    
+    def __init__(self, base_url: str = TEST_API_BASE):
+        self.base_url = base_url
+        self.session = requests.Session()
+        self.session.headers.update({"Content-Type": "application/json"})
+    
+    def request(self, method: str, path: str, **kwargs) -> requests.Response:
+        """发送HTTP请求"""
+        url = f"{self.base_url}{path}"
+        return self.session.request(method, url, **kwargs)
+    
+    def get(self, path: str, **kwargs) -> requests.Response:
+        """GET请求"""
+        return self.request("GET", path, **kwargs)
+    
+    def post(self, path: str, **kwargs) -> requests.Response:
+        """POST请求"""
+        return self.request("POST", path, **kwargs)
+    
+    def put(self, path: str, **kwargs) -> requests.Response:
+        """PUT请求"""
+        return self.request("PUT", path, **kwargs)
+    
+    def delete(self, path: str, **kwargs) -> requests.Response:
+        """DELETE请求"""
+        return self.request("DELETE", path, **kwargs)
+    
+    def set_auth_token(self, token: str):
+        """设置认证令牌"""
+        self.session.headers["Authorization"] = f"Bearer {token}"
+    
+    def clear_auth_token(self):
+        """清除认证令牌"""
+        if "Authorization" in self.session.headers:
+            del self.session.headers["Authorization"]
 
 
-@pytest.fixture(scope="session")
-def test_engine():
-    """创建测试数据库引擎"""
-    # 确保测试数据库存在
+def wait_for_server(url: str, timeout: int = 30) -> bool:
+    """等待服务器启动"""
+    start_time = time.time()
+    while time.time() - start_time < timeout:
+        try:
+            response = requests.get(f"{url}/health", timeout=2)
+            if response.status_code == 200:
+                return True
+        except requests.exceptions.RequestException:
+            pass
+        time.sleep(1)
+    return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_environment():
+    """设置测试环境 - 会话级别的fixture"""
+    print("\n🔧 设置测试环境...")
+    
+    # 创建并设置测试数据库
     try:
         create_test_database()
         setup_test_database()
+        print("✅ 测试数据库设置完成")
     except Exception as e:
-        print(f"测试数据库设置失败: {e}")
-        raise
-        
-    engine = get_test_engine()
-    yield engine
-    engine.dispose()
+        pytest.fail(f"❌ 测试数据库设置失败: {e}")
+    
+    # 检查测试服务器是否运行
+    if not wait_for_server(TEST_SERVER_URL):
+        pytest.fail(f"❌ 测试服务器未运行，请先启动后端服务: {TEST_SERVER_URL}")
+    
+    print("✅ 测试服务器连接成功")
+    
+    yield
+    
+    print("\n🧹 清理测试环境...")
 
 
 @pytest.fixture(scope="function")
-def db_session(test_engine):
-    """
-    创建数据库会话
-    每个测试函数都会获得一个独立的连接和事务
-    """
-    connection = test_engine.connect()
-    transaction = connection.begin()
-    session = sessionmaker(autocommit=False, autoflush=False, bind=connection)()
+def clean_database():
+    """清理测试数据库 - 每个测试函数前执行"""
+    try:
+        truncate_test_tables()
+    except Exception as e:
+        pytest.fail(f"❌ 数据库清理失败: {e}")
     
-    yield session
+    yield
     
-    # 测试结束后清理
-    session.close()
-    transaction.rollback()
-    connection.close()
+    # 测试后也清理一次，确保环境整洁
+    try:
+        truncate_test_tables()
+    except Exception:
+        pass  # 测试后清理失败不影响测试结果
 
 
 @pytest.fixture(scope="function")
-def client(test_engine):
-    """
-    创建测试客户端
-    确保FastAPI应用使用测试数据库
-    """
-    # 先清理测试数据
-    truncate_test_tables()
+def client(clean_database):
+    """测试客户端fixture"""
+    return TestClient()
+
+
+@pytest.fixture(scope="function")
+def db_session():
+    """直接数据库会话 - 用于数据准备和验证"""
+    engine = create_engine(settings.test_database_url)
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     
-    from main import app
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
+def test_user_data():
+    """测试用户数据"""
+    return {
+        "email": f"testuser-{uuid.uuid4().hex[:8]}@example.com",
+        "password": "testpassword123",
+        "full_name": "测试用户"
+    }
+
+
+@pytest.fixture
+def registered_user(client: TestClient, test_user_data: Dict[str, Any]):
+    """已注册的测试用户"""
+    # 注册用户
+    response = client.post("/auth/register", json=test_user_data)
+    if response.status_code != 201:
+        pytest.fail(f"用户注册失败: {response.status_code} - {response.text}")
     
-    # 创建测试数据库会话工厂
-    TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+    user_info = response.json()
+    user_info["password"] = test_user_data["password"]  # 保存密码用于登录
     
-    def override_get_db():
-        db = TestSessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
+    return user_info
+
+
+@pytest.fixture
+def authenticated_user(client: TestClient, registered_user: Dict[str, Any]):
+    """已认证的测试用户"""
+    # 登录获取token
+    login_data = {
+        "username": registered_user["email"],
+        "password": registered_user["password"]
+    }
     
-    # 覆盖应用的数据库依赖，确保使用测试数据库
-    app.dependency_overrides[get_db] = override_get_db
+    response = client.post(
+        "/auth/login",
+        data=login_data,
+        headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
     
-    with TestClient(app) as test_client:
-        yield test_client
+    if response.status_code != 200:
+        pytest.fail(f"用户登录失败: {response.status_code} - {response.text}")
+    
+    token_data = response.json()
+    
+    # 设置认证令牌
+    client.set_auth_token(token_data["access_token"])
+    
+    return {
+        "user": registered_user,
+        "token": token_data["access_token"],
+        "client": client
+    }
+
+
+@pytest.fixture
+def multiple_users(client: TestClient):
+    """创建多个测试用户"""
+    users = []
+    
+    for i in range(3):
+        user_data = {
+            "email": f"user{i}-{uuid.uuid4().hex[:8]}@example.com",
+            "password": f"password{i}123",
+            "full_name": f"测试用户{i}"
+        }
         
-    # 清理依赖覆盖
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def test_user(db_session):
-    """
-    创建测试用户
-    返回用户对象，不包含认证令牌
-    """
-    user = User(
-        email="testuser@example.com",
-        full_name="测试用户",
-        hashed_password=get_password_hash("testpassword123"),
-        is_active=True
-    )
+        # 注册用户
+        response = client.post("/auth/register", json=user_data)
+        if response.status_code != 201:
+            pytest.fail(f"批量用户注册失败: {response.status_code} - {response.text}")
+        
+        user_info = response.json()
+        user_info["password"] = user_data["password"]
+        users.append(user_info)
     
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    
-    return user
+    return users
 
 
-@pytest.fixture
-def authenticated_user(test_user):
-    """
-    创建已认证的测试用户
-    返回 (用户对象, 访问令牌) 元组
-    """
-    access_token = create_access_token(subject=test_user.email)
-    return test_user, access_token
-
-
-@pytest.fixture
-def auth_headers(authenticated_user):
-    """
-    创建认证请求头
-    返回包含Bearer令牌的headers字典
-    """
-    user, access_token = authenticated_user
-    return {"Authorization": f"Bearer {access_token}"}
-
-
-@pytest.fixture
-def test_presentation(db_session, test_user):
-    """
-    创建测试幻灯片
-    """
-    presentation = Presentation(
-        title="测试幻灯片",
-        description="这是一个测试幻灯片",
-        user_id=test_user.id,
-        theme_id="default"
-    )
-    
-    db_session.add(presentation)
-    db_session.commit()
-    db_session.refresh(presentation)
-    
-    return presentation
-
-
-# 测试用例分组标记
+# 测试标记配置
 def pytest_configure(config):
     """配置pytest标记"""
-    config.addinivalue_line(
-        "markers", "auth: 认证相关测试"
-    )
-    config.addinivalue_line(
-        "markers", "users: 用户管理测试"
-    )
-    config.addinivalue_line(
-        "markers", "presentations: 幻灯片管理测试"
-    )
-    config.addinivalue_line(
-        "markers", "files: 文件上传测试"
-    )
+    config.addinivalue_line("markers", "integration: 集成测试")
+    config.addinivalue_line("markers", "auth: 认证相关测试")
+    config.addinivalue_line("markers", "users: 用户管理测试")
+    config.addinivalue_line("markers", "presentations: 幻灯片管理测试")
+    config.addinivalue_line("markers", "files: 文件上传测试")
+    config.addinivalue_line("markers", "slow: 慢速测试")
 
 
-# 测试会话级别的数据清理（用于集成测试）
-@pytest.fixture(scope="session")
-def clean_test_database():
-    """
-    会话级别的数据库清理
-    用于需要完全清理数据库的集成测试
-    """ 
+# 测试运行前的检查
+def pytest_sessionstart(session):
+    """测试会话开始前的检查"""
+    print(f"\n🚀 开始集成测试")
+    print(f"📡 测试服务器: {TEST_SERVER_URL}")
+    print(f"🗄️ 测试数据库: {settings.test_database_url}")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """测试会话结束后的清理"""
+    print(f"\n✅ 测试完成，退出状态: {exitstatus}") 
