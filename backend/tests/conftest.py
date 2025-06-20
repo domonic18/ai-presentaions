@@ -26,8 +26,8 @@ TEST_API_BASE = f"{TEST_SERVER_URL}/api/v1"
 os.environ["DB_NAME"] = "ai_ppt_test_db"
 
 
-class TestClient:
-    """测试客户端类 - 封装HTTP请求"""
+class HTTPTestClient:
+    """HTTP测试客户端类 - 封装HTTP请求"""
     
     def __init__(self, base_url: str = TEST_API_BASE):
         self.base_url = base_url
@@ -123,7 +123,7 @@ def clean_database():
 @pytest.fixture(scope="function")
 def client(clean_database):
     """测试客户端fixture"""
-    return TestClient()
+    return HTTPTestClient()
 
 
 @pytest.fixture(scope="function")
@@ -150,7 +150,7 @@ def test_user_data():
 
 
 @pytest.fixture
-def registered_user(client: TestClient, test_user_data: Dict[str, Any]):
+def registered_user(client: HTTPTestClient, test_user_data: Dict[str, Any]):
     """已注册的测试用户"""
     # 注册用户
     response = client.post("/auth/register", json=test_user_data)
@@ -164,7 +164,7 @@ def registered_user(client: TestClient, test_user_data: Dict[str, Any]):
 
 
 @pytest.fixture
-def authenticated_user(client: TestClient, registered_user: Dict[str, Any]):
+def authenticated_user(client: HTTPTestClient, registered_user: Dict[str, Any]):
     """已认证的测试用户"""
     # 登录获取token
     login_data = {
@@ -194,7 +194,7 @@ def authenticated_user(client: TestClient, registered_user: Dict[str, Any]):
 
 
 @pytest.fixture
-def multiple_users(client: TestClient):
+def multiple_users(client: HTTPTestClient):
     """创建多个测试用户"""
     users = []
     
