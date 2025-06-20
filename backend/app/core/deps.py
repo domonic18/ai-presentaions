@@ -24,8 +24,16 @@ async def get_current_user(
 ) -> User:
     """获取当前用户依赖"""
     token = credentials.credentials
-    email = verify_token(token)
+    payload = verify_token(token)
     
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="无效的认证凭证",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    email = payload.get("sub")
     if email is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

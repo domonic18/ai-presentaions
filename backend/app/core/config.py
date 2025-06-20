@@ -69,9 +69,9 @@ class Settings(BaseSettings):
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
     
     # 安全配置
-    secret_key: str = "development-secret-key-change-in-production"
-    algorithm: str = "HS256"
-    access_token_expire_minutes: int = 3600
+    SECRET_KEY: str = "development-secret-key-change-in-production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 3600
     
     # 文件存储配置
     upload_dir: str = "./workspace/uploads"
