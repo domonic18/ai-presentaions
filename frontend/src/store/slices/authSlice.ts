@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { AuthTokens, LoginRequest, RegisterRequest, User } from "../../types";
+import { authService } from "../../lib/api/services";
+import { AuthTokens, RegisterRequest, User } from "../../types";
 
 interface AuthState {
   user: User | null;
@@ -20,60 +21,22 @@ const initialState: AuthState = {
 // 异步actions
 export const login = createAsyncThunk(
   "auth/login",
-  async (credentials: LoginRequest) => {
-    // 这里将调用API
-    const response = await fetch("/api/v1/auth/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(credentials),
-    });
-
-    if (!response.ok) {
-      throw new Error("登录失败");
-    }
-
-    return response.json();
+  async (credentials: { email: string; password: string }) => {
+    return await authService.login(credentials.email, credentials.password);
   }
 );
 
 export const register = createAsyncThunk(
   "auth/register",
   async (userData: RegisterRequest) => {
-    const response = await fetch("/api/v1/auth/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(userData),
-    });
-
-    if (!response.ok) {
-      throw new Error("注册失败");
-    }
-
-    return response.json();
+    return await authService.register(userData);
   }
 );
 
 export const fetchCurrentUser = createAsyncThunk(
   "auth/fetchCurrentUser",
-  async (_, { getState }) => {
-    const state = getState() as { auth: AuthState };
-    const token = state.auth.tokens?.access_token;
-
-    const response = await fetch("/api/v1/users/me", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("获取用户信息失败");
-    }
-
-    return response.json();
+  async () => {
+    return await authService.getCurrentUser();
   }
 );
 
@@ -95,6 +58,19 @@ const authSlice = createSlice({
       state.tokens = action.payload;
       state.isAuthenticated = true;
       localStorage.setItem("auth_tokens", JSON.stringify(action.payload));
+    },
+    loadTokensFromStorage: (state) => {
+      const authData = localStorage.getItem("auth_tokens");
+      if (authData) {
+        try {
+          const tokens = JSON.parse(authData);
+          state.tokens = tokens;
+          state.isAuthenticated = true;
+        } catch (error) {
+          console.error("加载认证信息失败:", error);
+          localStorage.removeItem("auth_tokens");
+        }
+      }
     },
   },
   extraReducers: (builder) => {
@@ -121,9 +97,10 @@ const authSlice = createSlice({
       })
       .addCase(register.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.tokens = action.payload;
-        state.isAuthenticated = true;
-        localStorage.setItem("auth_tokens", JSON.stringify(action.payload));
+        state.user = action.payload;
+        // 注册成功后，用户需要重新登录
+        state.tokens = null;
+        state.isAuthenticated = false;
       })
       .addCase(register.rejected, (state, action) => {
         state.isLoading = false;
@@ -135,7 +112,7 @@ const authSlice = createSlice({
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.user = action.payload.user;
+        state.user = action.payload;
       })
       .addCase(fetchCurrentUser.rejected, (state, action) => {
         state.isLoading = false;
@@ -144,5 +121,6 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout, clearError, setTokens } = authSlice.actions;
+export const { logout, clearError, setTokens, loadTokensFromStorage } =
+  authSlice.actions;
 export default authSlice.reducer;

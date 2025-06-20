@@ -3,11 +3,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
+import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import {
+  clearError,
+  register as registerUser,
+} from "../../../store/slices/authSlice";
+import type { RootState } from "../../../store/store";
 
 // 表单验证架构
 const registerSchema = z
@@ -26,49 +32,67 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 const RegisterPage: React.FC = () => {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { isLoading, error, isAuthenticated } = useAppSelector(
+    (state: RootState) => state.auth
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-    setError,
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
   });
 
+  // 清除错误信息
+  useEffect(() => {
+    dispatch(clearError());
+  }, [dispatch]);
+
+  // 如果已登录，重定向到dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push("/dashboard");
+    }
+  }, [isAuthenticated, router]);
+
   const onSubmit = async (data: RegisterFormData) => {
-    setIsLoading(true);
     try {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { confirmPassword, ...registerData } = data;
 
-      const response = await fetch("/api/v1/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(registerData),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        // 保存token到localStorage
-        localStorage.setItem("auth_tokens", JSON.stringify(result));
-        // 跳转到dashboard
-        router.push("/dashboard");
-      } else {
-        const error = await response.json();
-        setError("root", { message: error.error?.message || "注册失败" });
-      }
-    } catch {
-      setError("root", { message: "网络错误，请重试" });
-    } finally {
-      setIsLoading(false);
+      await dispatch(registerUser(registerData)).unwrap();
+      setRegistrationSuccess(true);
+      // 注册成功，显示成功消息，引导用户登录
+      setTimeout(() => {
+        router.push("/login");
+      }, 3000);
+    } catch (err) {
+      console.error("注册失败:", err);
     }
   };
+
+  if (registrationSuccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-8 text-center">
+          <div>
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+              注册成功！
+            </h2>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              您的账户已创建成功。正在跳转到登录页面...
+            </p>
+          </div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -172,10 +196,8 @@ const RegisterPage: React.FC = () => {
             </label>
           </div>
 
-          {errors.root && (
-            <div className="text-red-600 text-sm text-center">
-              {errors.root.message}
-            </div>
+          {error && (
+            <div className="text-red-600 text-sm text-center">{error}</div>
           )}
 
           <Button

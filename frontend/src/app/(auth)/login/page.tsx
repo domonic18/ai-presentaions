@@ -3,11 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import Button from "../../../components/ui/Button";
 import Input from "../../../components/ui/Input";
+import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import { clearError, login } from "../../../store/slices/authSlice";
+import type { RootState } from "../../../store/store";
 
 // 表单验证架构
 const loginSchema = z.object({
@@ -19,44 +22,39 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 const LoginPage: React.FC = () => {
   const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { isLoading, error, isAuthenticated } = useAppSelector(
+    (state: RootState) => state.auth
+  );
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-    setError,
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = async (data: LoginFormData) => {
-    setIsLoading(true);
-    try {
-      // 这里将调用登录API
-      const response = await fetch("/api/v1/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
+  // 清除错误信息
+  useEffect(() => {
+    dispatch(clearError());
+  }, [dispatch]);
 
-      if (response.ok) {
-        const result = await response.json();
-        // 保存token到localStorage
-        localStorage.setItem("auth_tokens", JSON.stringify(result));
-        // 跳转到dashboard
-        router.push("/dashboard");
-      } else {
-        const error = await response.json();
-        setError("root", { message: error.error?.message || "登录失败" });
-      }
-    } catch {
-      setError("root", { message: "网络错误，请重试" });
-    } finally {
-      setIsLoading(false);
+  // 如果已登录，重定向到dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push("/dashboard");
+    }
+  }, [isAuthenticated, router]);
+
+  const onSubmit = async (data: LoginFormData) => {
+    try {
+      await dispatch(login(data)).unwrap();
+      router.push("/dashboard");
+    } catch (err) {
+      // 错误已经在Redux中处理
+      console.error("登录失败:", err);
     }
   };
 
@@ -139,10 +137,8 @@ const LoginPage: React.FC = () => {
             </div>
           </div>
 
-          {errors.root && (
-            <div className="text-red-600 text-sm text-center">
-              {errors.root.message}
-            </div>
+          {error && (
+            <div className="text-red-600 text-sm text-center">{error}</div>
           )}
 
           <Button

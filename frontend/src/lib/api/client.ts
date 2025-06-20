@@ -86,6 +86,31 @@ class ApiClient {
     }
   }
 
+  // Form-data POST请求 (用于OAuth2登录)
+  async postForm<T>(
+    url: string,
+    data: Record<string, string>,
+    config?: AxiosRequestConfig
+  ): Promise<ApiResponse<T>> {
+    try {
+      const formData = new URLSearchParams();
+      Object.entries(data).forEach(([key, value]) => {
+        formData.append(key, value);
+      });
+
+      const response = await this.client.post(url, formData, {
+        ...config,
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          ...config?.headers,
+        },
+      });
+      return { data: response.data };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // 通用PUT请求
   async put<T>(
     url: string,
@@ -125,6 +150,27 @@ class ApiClient {
     } catch (error) {
       return this.handleError(error);
     }
+  }
+
+  // SSE流式请求
+  createSSEConnection(
+    url: string,
+    params?: Record<string, string>
+  ): EventSource {
+    const searchParams = new URLSearchParams(params);
+    const authData = localStorage.getItem("auth_tokens");
+
+    if (authData) {
+      try {
+        const tokens = JSON.parse(authData);
+        searchParams.append("access_token", tokens.access_token);
+      } catch (error) {
+        console.error("解析认证信息失败:", error);
+      }
+    }
+
+    const fullUrl = `${this.client.defaults.baseURL}${url}?${searchParams}`;
+    return new EventSource(fullUrl);
   }
 
   // 错误处理

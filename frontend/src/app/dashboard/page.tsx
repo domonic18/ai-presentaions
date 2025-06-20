@@ -13,32 +13,57 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
-import { Presentation } from "../../types";
+import { useAppDispatch, useAppSelector } from "../../hooks/redux";
+import { loadTokensFromStorage } from "../../store/slices/authSlice";
+import {
+  deletePresentation,
+  fetchPresentations,
+  setPagination,
+} from "../../store/slices/presentationSlice";
+import type { RootState } from "../../store/store";
 
 const DashboardPage: React.FC = () => {
   const router = useRouter();
-  const [presentations, setPresentations] = useState<Presentation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const dispatch = useAppDispatch();
+
+  const { presentations, isLoading, pagination } = useAppSelector(
+    (state: RootState) => state.presentation
+  );
+  const { isAuthenticated } = useAppSelector((state: RootState) => state.auth);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [showDropdown, setShowDropdown] = useState<string | null>(null);
 
+  // 初始化时加载认证信息
   useEffect(() => {
-    fetchPresentations();
-  }, []);
+    dispatch(loadTokensFromStorage());
+  }, [dispatch]);
 
-  const fetchPresentations = async () => {
-    try {
-      const response = await fetch("/api/v1/presentations");
-      if (response.ok) {
-        const data = await response.json();
-        setPresentations(data.data || []);
-      }
-    } catch (error) {
-      console.error("获取演示文稿失败:", error);
-    } finally {
-      setIsLoading(false);
+  // 检查认证状态
+  useEffect(() => {
+    if (!isAuthenticated) {
+      router.push("/login");
+      return;
     }
-  };
+  }, [isAuthenticated, router]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      dispatch(
+        fetchPresentations({
+          page: pagination.page,
+          limit: pagination.limit,
+          search: searchTerm || undefined,
+        })
+      );
+    }
+  }, [
+    dispatch,
+    isAuthenticated,
+    pagination.page,
+    pagination.limit,
+    searchTerm,
+  ]);
 
   const handleCreateNew = () => {
     router.push("/create");
@@ -55,16 +80,16 @@ const DashboardPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     if (confirm("确定要删除这个演示文稿吗？")) {
       try {
-        const response = await fetch(`/api/v1/presentations/${id}`, {
-          method: "DELETE",
-        });
-        if (response.ok) {
-          setPresentations(presentations.filter((p) => p.id !== id));
-        }
+        await dispatch(deletePresentation(id)).unwrap();
       } catch (error) {
         console.error("删除失败:", error);
       }
     }
+  };
+
+  const handleSearch = (value: string) => {
+    setSearchTerm(value);
+    dispatch(setPagination({ page: 1 })); // 搜索时重置到第一页
   };
 
   const filteredPresentations = presentations.filter(
@@ -72,6 +97,14 @@ const DashboardPage: React.FC = () => {
       p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.description.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -144,7 +177,7 @@ const DashboardPage: React.FC = () => {
                 placeholder="搜索幻灯片..."
                 icon={Search}
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => handleSearch(e.target.value)}
                 className="w-80"
               />
               <Button variant="outline" icon={Filter}>

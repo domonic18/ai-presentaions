@@ -1,9 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import {
-  PaginatedResponse,
-  Presentation,
-  PresentationDetail,
-} from "../../types";
+import { presentationService } from "../../lib/api/services";
+import { Presentation, PresentationDetail } from "../../types";
 
 interface PresentationState {
   presentations: Presentation[];
@@ -35,46 +32,29 @@ const initialState: PresentationState = {
 export const fetchPresentations = createAsyncThunk(
   "presentation/fetchPresentations",
   async (params: { page?: number; limit?: number; search?: string } = {}) => {
-    const searchParams = new URLSearchParams();
-    if (params.page) searchParams.append("page", params.page.toString());
-    if (params.limit) searchParams.append("limit", params.limit.toString());
-    if (params.search) searchParams.append("search", params.search);
-
-    const response = await fetch(`/api/v1/presentations?${searchParams}`);
-
-    if (!response.ok) {
-      throw new Error("获取演示文稿列表失败");
-    }
-
-    return response.json() as Promise<PaginatedResponse<Presentation>>;
+    return await presentationService.list(params);
   }
 );
 
 export const fetchPresentationDetail = createAsyncThunk(
   "presentation/fetchPresentationDetail",
   async (id: string) => {
-    const response = await fetch(`/api/v1/presentations/${id}`);
-
-    if (!response.ok) {
-      throw new Error("获取演示文稿详情失败");
-    }
-
-    return response.json() as Promise<PresentationDetail>;
+    return await presentationService.getDetail(id);
   }
 );
 
 export const deletePresentation = createAsyncThunk(
   "presentation/deletePresentation",
   async (id: string) => {
-    const response = await fetch(`/api/v1/presentations/${id}`, {
-      method: "DELETE",
-    });
-
-    if (!response.ok) {
-      throw new Error("删除演示文稿失败");
-    }
-
+    await presentationService.delete(id);
     return id;
+  }
+);
+
+export const updatePresentation = createAsyncThunk(
+  "presentation/updatePresentation",
+  async ({ id, data }: { id: string; data: Partial<Presentation> }) => {
+    return await presentationService.update(id, data);
   }
 );
 
@@ -94,6 +74,15 @@ const presentationSlice = createSlice({
       );
       if (index !== -1) {
         state.presentations[index] = action.payload;
+      }
+    },
+    setPagination: (
+      state,
+      action: PayloadAction<{ page: number; limit?: number }>
+    ) => {
+      state.pagination.page = action.payload.page;
+      if (action.payload.limit) {
+        state.pagination.limit = action.payload.limit;
       }
     },
   },
@@ -136,10 +125,30 @@ const presentationSlice = createSlice({
         state.presentations = state.presentations.filter(
           (p) => p.id !== action.payload
         );
+        // 更新分页信息
+        state.pagination.total = Math.max(0, state.pagination.total - 1);
+        state.pagination.total_pages = Math.ceil(
+          state.pagination.total / state.pagination.limit
+        );
       })
       .addCase(deletePresentation.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.error.message || "删除演示文稿失败";
+      })
+      // Update presentation
+      .addCase(updatePresentation.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(updatePresentation.fulfilled, (state, action) => {
+        const index = state.presentations.findIndex(
+          (p) => p.id === action.payload.id
+        );
+        if (index !== -1) {
+          state.presentations[index] = action.payload;
+        }
+      })
+      .addCase(updatePresentation.rejected, (state, action) => {
+        state.error = action.error.message || "更新演示文稿失败";
       });
   },
 });
@@ -148,5 +157,6 @@ export const {
   clearError,
   clearCurrentPresentation,
   updatePresentationInList,
+  setPagination,
 } = presentationSlice.actions;
 export default presentationSlice.reducer;

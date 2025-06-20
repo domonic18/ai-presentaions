@@ -4,26 +4,20 @@ export interface User {
   email: string;
   full_name: string;
   is_active: boolean;
-  preferences: {
-    default_theme: string;
-    ai_models: {
-      text_model: string;
-      image_model: string;
-    };
-  };
+  is_superuser: boolean;
+  preferences: Record<string, unknown>;
   created_at: string;
+  updated_at: string;
 }
 
 // 认证相关类型
 export interface AuthTokens {
   access_token: string;
   token_type: string;
-  expires_in: number;
-  user_id?: string;
 }
 
 export interface LoginRequest {
-  email: string;
+  username: string; // OAuth2标准使用username字段，实际传邮箱
   password: string;
 }
 
@@ -38,21 +32,29 @@ export interface Presentation {
   id: string;
   title: string;
   description: string;
-  created_at: string;
-  updated_at: string;
+  theme_id: string;
+  user_id: string;
   slide_count: number;
   is_public: boolean;
-  theme_settings?: {
-    name: string;
-    colors: {
-      primary: string;
-      secondary: string;
-    };
-  };
+  created_at: string;
+  updated_at: string;
 }
 
 export interface PresentationDetail {
-  presentation: Presentation;
+  presentation: {
+    id: string;
+    title: string;
+    description: string;
+    theme_settings: {
+      name: string;
+      colors: {
+        primary: string;
+        secondary: string;
+      };
+    };
+    created_at: string;
+    updated_at: string;
+  };
   slides: Slide[];
 }
 
@@ -95,6 +97,10 @@ export interface AIModel {
   is_available: boolean;
 }
 
+export interface AIModelsResponse {
+  models: AIModel[];
+}
+
 // 生成相关类型
 export interface GenerateRequest {
   title: string;
@@ -108,7 +114,6 @@ export interface GenerateRequest {
     include_charts: boolean;
     text_model: string;
     image_model: string;
-    custom_model_endpoint?: string;
     temperature: number;
   };
 }
@@ -117,6 +122,14 @@ export interface GenerateResponse {
   presentation_id: string;
   session_token: string;
   status: string;
+}
+
+export interface GenerationStatus {
+  session_token: string;
+  status: string;
+  progress: number;
+  current_step: string;
+  estimated_time_remaining: number;
 }
 
 // SSE流式数据类型
@@ -153,6 +166,25 @@ export interface UploadResponse {
   upload_timestamp: string;
 }
 
+// 图标相关类型
+export interface IconSearchRequest {
+  queries: string[];
+  limit?: number;
+  categories?: string[];
+}
+
+export interface Icon {
+  path: string;
+  name: string;
+  category: string;
+  similarity_score: number;
+  keywords: string[];
+}
+
+export interface IconSearchResponse {
+  icons: Icon[];
+}
+
 // 主题相关类型
 export interface Theme {
   id: string;
@@ -164,6 +196,43 @@ export interface Theme {
     secondary: string;
   };
   is_system: boolean;
+}
+
+export interface ThemesResponse {
+  themes: Theme[];
+}
+
+// 导出相关类型
+export interface ExportRequest {
+  format: "pptx" | "pdf";
+  quality: "low" | "medium" | "high";
+  include_animations: boolean;
+  watermark: boolean;
+}
+
+export interface ExportTask {
+  task_id: string;
+  status: "pending" | "processing" | "completed" | "failed";
+  progress: number;
+  download_url?: string;
+  file_size?: number;
+  expires_at?: string;
+  created_at: string;
+  completed_at?: string;
+}
+
+// 分享相关类型
+export interface ShareRequest {
+  permission_level: "view" | "edit";
+  expires_in_days: number;
+  password?: string;
+}
+
+export interface ShareResponse {
+  share_id: string;
+  share_url: string;
+  access_token: string;
+  expires_at: string;
 }
 
 // API响应类型
