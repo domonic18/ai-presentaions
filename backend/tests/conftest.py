@@ -55,6 +55,23 @@ class HTTPTestClient:
         """DELETE请求"""
         return self.request("DELETE", path, **kwargs)
     
+    def upload_file(self, path: str, files: dict, **kwargs) -> requests.Response:
+        """文件上传请求 - 确保认证头部正确传递"""
+        url = f"{self.base_url}{path}"
+        
+        # 创建新的headers，只保留认证头部
+        headers = {}
+        if "Authorization" in self.session.headers:
+            headers["Authorization"] = self.session.headers["Authorization"]
+        
+        # 合并额外的头部
+        if "headers" in kwargs:
+            headers.update(kwargs["headers"])
+            del kwargs["headers"]
+        
+        # 直接使用requests.post，让它自动设置multipart Content-Type
+        return requests.post(url, files=files, headers=headers, **kwargs)
+    
     def set_auth_token(self, token: str):
         """设置认证令牌"""
         self.session.headers["Authorization"] = f"Bearer {token}"
