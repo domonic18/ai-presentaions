@@ -29,8 +29,8 @@ const createSchema = z.object({
     .number()
     .min(3, "至少需要3张幻灯片")
     .max(20, "最多支持20张幻灯片"),
-  theme: z.string().default("default"),
-  language: z.enum(["zh-CN", "en-US", "ja-JP"]).default("zh-CN"),
+  theme: z.string().min(1, "请选择主题"),
+  language: z.enum(["zh-CN", "en-US", "ja-JP"]),
 });
 
 type CreateFormData = z.infer<typeof createSchema>;
@@ -47,7 +47,7 @@ const CreatePage: React.FC = () => {
     setValue,
     watch,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<CreateFormData>({
     resolver: zodResolver(createSchema),
     defaultValues: {
@@ -96,8 +96,9 @@ const CreatePage: React.FC = () => {
       router.push(
         `/editor/${result.presentation_id}?session=${result.session_token}`
       );
-    } catch (error) {
+    } catch (submitError) {
       setError("root", { message: "网络错误，请重试" });
+      console.error("提交失败:", submitError);
     } finally {
       setIsLoading(false);
     }

@@ -20,69 +20,69 @@ const EditorPage: React.FC = () => {
   const [generationStatus, setGenerationStatus] = useState("");
 
   useEffect(() => {
+    const loadPresentation = async () => {
+      try {
+        const response = await fetch(`/api/v1/presentations/${presentationId}`);
+        if (response.ok) {
+          const data = await response.json();
+          setPresentation(data);
+        }
+      } catch (error) {
+        console.error("加载演示文稿失败:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    const startStreamGeneration = async () => {
+      try {
+        setGenerationStatus("正在初始化生成流程...");
+
+        // 这里将实现SSE流式生成监听
+        const eventSource = new EventSource(
+          `/api/v1/presentations/generate/stream?presentation_id=${presentationId}&session_token=${sessionToken}`
+        );
+
+        eventSource.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+
+          switch (data.type) {
+            case "status":
+              setGenerationStatus(data.status);
+              break;
+            case "chunk":
+              // 处理生成的内容块
+              updateSlideContent(data);
+              break;
+            case "complete":
+              setPresentation(data.presentation);
+              setIsGenerating(false);
+              eventSource.close();
+              break;
+          }
+        };
+
+        eventSource.onerror = () => {
+          setGenerationStatus("生成过程中出现错误");
+          setIsGenerating(false);
+          eventSource.close();
+          loadPresentation(); // 回退到加载现有数据
+        };
+      } catch (error) {
+        console.error("流式生成失败:", error);
+        setIsGenerating(false);
+        loadPresentation();
+      }
+    };
+
     if (sessionToken) {
-      // 如果有session token，监听流式生成
+      // 如果有session token，说明是新创建的，开始流式生成
       startStreamGeneration();
     } else {
       // 否则加载现有的演示文稿
       loadPresentation();
     }
   }, [presentationId, sessionToken]);
-
-  const loadPresentation = async () => {
-    try {
-      const response = await fetch(`/api/v1/presentations/${presentationId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setPresentation(data);
-      }
-    } catch (error) {
-      console.error("加载演示文稿失败:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const startStreamGeneration = async () => {
-    try {
-      setGenerationStatus("正在初始化生成流程...");
-
-      // 这里将实现SSE流式生成监听
-      const eventSource = new EventSource(
-        `/api/v1/presentations/generate/stream?presentation_id=${presentationId}&session_token=${sessionToken}`
-      );
-
-      eventSource.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-
-        switch (data.type) {
-          case "status":
-            setGenerationStatus(data.status);
-            break;
-          case "chunk":
-            // 处理生成的内容块
-            updateSlideContent(data);
-            break;
-          case "complete":
-            setPresentation(data.presentation);
-            setIsGenerating(false);
-            eventSource.close();
-            break;
-        }
-      };
-
-      eventSource.onerror = () => {
-        setGenerationStatus("生成过程中出现错误");
-        setIsGenerating(false);
-        eventSource.close();
-        loadPresentation(); // 回退到加载现有数据
-      };
-    } catch (error) {
-      console.error("流式生成失败:", error);
-      setIsGenerating(false);
-      loadPresentation();
-    }
-  };
 
   const updateSlideContent = (data: {
     slide_index: number;

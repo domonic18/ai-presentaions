@@ -9,6 +9,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../components/ui/Button";
@@ -146,10 +147,12 @@ const DashboardPage: React.FC = () => {
             <div className="flex items-center space-x-4">
               <div className="relative">
                 <button className="flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                  <img
+                  <Image
                     className="h-8 w-8 rounded-full"
                     src="/api/placeholder/32/32"
                     alt="用户头像"
+                    width={32}
+                    height={32}
                   />
                 </button>
               </div>
@@ -204,10 +207,12 @@ const DashboardPage: React.FC = () => {
                 className="group bg-white rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer"
               >
                 <div className="aspect-w-16 aspect-h-9 bg-gray-100 rounded-t-lg overflow-hidden">
-                  <img
+                  <Image
                     src="/api/placeholder/400/225"
                     alt={presentation.title}
                     className="w-full h-40 object-cover group-hover:opacity-75 transition-opacity"
+                    width={400}
+                    height={225}
                     onClick={() => handleEdit(presentation.id)}
                   />
                 </div>
