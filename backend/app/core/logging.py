@@ -328,7 +328,6 @@ def setup_logging():
     logging.getLogger("fastapi").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
 
-
 # 向后兼容的别名和实例
 StructuredLogger = UnifiedLogger  # 向后兼容
 business_logger = get_logger("business")  # 向后兼容 

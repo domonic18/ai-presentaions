@@ -1,38 +1,35 @@
 """
 AI服务模块
-负责与大模型交互，实现内容生成功能
+提供演示文稿内容生成、图像生成等AI功能
 """
 
 import asyncio
 import json
-import time
-from typing import Dict, Any, AsyncGenerator, List, Optional
-from uuid import uuid4
-
 import openai
-from jinja2 import Template
-import yaml
-
+from typing import Dict, Any, List, Optional, AsyncGenerator, Union
 from app.core.config import settings
-from app.core.logging import get_logger
-from app.core.mlflow_integration import ensure_mlflow_initialized, get_mlflow_tracker
+from app.core.mlflow_integration import get_mlflow_tracker
 from app.schemas.presentation import GenerationRequest
+from app.core.logging import get_logger
+from app.prompts import PromptManager, get_prompt_manager
 
+# 获取日志记录器
 logger = get_logger(__name__)
 
 
 class ModelConfig:
     """模型配置类"""
+    
     def __init__(self, config_dict: Dict[str, Any]):
         self.name = config_dict.get("name", "")
         self.api_key = config_dict.get("api_key", "")
         self.base_url = config_dict.get("base_url", "https://api.openai.com/v1")
+        self.enabled = config_dict.get("enabled", True)
         self.provider = config_dict.get("provider", "openai")
         self.description = config_dict.get("description", "")
-        self.enabled = config_dict.get("enabled", True)
     
     def get_client(self) -> openai.AsyncOpenAI:
-        """获取配置好的OpenAI客户端"""
+        """获取异步OpenAI客户端"""
         return openai.AsyncOpenAI(
             api_key=self.api_key,
             base_url=self.base_url
@@ -40,7 +37,8 @@ class ModelConfig:
 
 
 class ContentChunk:
-    """内容块数据结构"""
+    """内容块类"""
+    
     def __init__(
         self,
         type: str,
@@ -63,7 +61,8 @@ class ContentChunk:
 
 
 class StatusUpdate:
-    """状态更新数据结构"""
+    """状态更新类"""
+    
     def __init__(self, status: str):
         self.status = status
     
@@ -75,92 +74,85 @@ class StatusUpdate:
 
 
 class PresentationAIService:
-    """幻灯片AI生成服务"""
+    """演示文稿AI服务"""
     
     def __init__(self):
-        # 初始化时不创建客户端，根据具体模型动态创建
-        self.text_model_configs = [ModelConfig(config) for config in settings.text_models]
-        self.image_model_configs = [ModelConfig(config) for config in settings.image_models]
-        
-        # 设置默认模型配置
-        self.default_text_model = self.text_model_configs[0] if self.text_model_configs else None
-        self.default_image_model = self.image_model_configs[0] if self.image_model_configs else None
-        
-        # 初始化MLflow跟踪
+        """初始化AI服务"""
         self.mlflow_tracker = get_mlflow_tracker()
-        ensure_mlflow_initialized()
+        self.prompt_manager = get_prompt_manager()
+        
+        # 获取可用模型配置
+        self._load_model_configs()
+        
+        # 设置默认模型
+        self.default_text_model = self._get_default_text_model()
+        self.default_image_model = self._get_default_image_model()
+        
+        # 为了保持向后兼容，保留旧的属性名
+        self.text_model_configs = self.text_models
+        self.image_model_configs = self.image_models
     
+    def _load_model_configs(self):
+        """加载模型配置"""
+        self.text_models = [
+            ModelConfig(config) for config in settings.text_models 
+            if config.get("enabled", True)
+        ]
+        self.image_models = [
+            ModelConfig(config) for config in settings.image_models 
+            if config.get("enabled", True)
+        ]
+    
+    def _get_default_text_model(self) -> Optional[ModelConfig]:
+        """获取默认文本模型"""
+        return self.text_models[0] if self.text_models else None
+    
+    def _get_default_image_model(self) -> Optional[ModelConfig]:
+        """获取默认图像模型"""
+        return self.image_models[0] if self.image_models else None
+
     def get_text_model_by_name(self, model_name: str) -> Optional[ModelConfig]:
-        """根据名称获取文本模型配置"""
-        for config in self.text_model_configs:
-            if config.name == model_name:
-                return config
-        return self.default_text_model
-    
+        """根据名称获取文本模型"""
+        return self._find_model_config(model_name, "text")
+
     def get_image_model_by_name(self, model_name: str) -> Optional[ModelConfig]:
-        """根据名称获取图像模型配置"""
-        for config in self.image_model_configs:
-            if config.name == model_name:
-                return config
-        return self.default_image_model
-    
+        """根据名称获取图像模型"""
+        return self._find_model_config(model_name, "image")
+
     def get_available_models(self) -> Dict[str, Any]:
-        """获取可用的AI模型列表"""
-        # 从settings中获取启用的模型
-        enabled_text_models = [
-            {
-                "name": model.get("name"),
-                "provider": model.get("provider"),
-                "description": model.get("description", ""),
-                "enabled": model.get("enabled", True)
-            }
-            for model in settings.text_models
-            if model.get("enabled", True)
-        ]
-        
-        enabled_image_models = [
-            {
-                "name": model.get("name"),
-                "provider": model.get("provider"),
-                "description": model.get("description", ""),
-                "enabled": model.get("enabled", True)
-            }
-            for model in settings.image_models
-            if model.get("enabled", True)
-        ]
-        
-        enabled_embedding_models = [
-            {
-                "name": model.get("name"),
-                "provider": model.get("provider"),
-                "description": model.get("description", ""),
-                "enabled": model.get("enabled", True)
-            }
-            for model in settings.embedding_models
-            if model.get("enabled", True)
-        ]
-        
+        """获取可用模型列表"""
+        # 为了保持向后兼容，保留原有的结构
         return {
-            "text_models": enabled_text_models,
-            "image_models": enabled_image_models,
-            "embedding_models": enabled_embedding_models,
-            "defaults": settings.model_defaults
+            "text_models": [
+                {
+                    "name": model.name,
+                    "provider": model.provider,
+                    "description": getattr(model, 'description', ''),
+                    "enabled": model.enabled
+                }
+                for model in self.text_models
+            ],
+            "image_models": [
+                {
+                    "name": model.name,
+                    "provider": model.provider,
+                    "description": getattr(model, 'description', ''),
+                    "enabled": model.enabled
+                }
+                for model in self.image_models
+            ],
+            "embedding_models": [],  # 暂时保留空列表保持兼容性
+            "defaults": getattr(settings, 'model_defaults', {})  # 保持向后兼容
         }
-    
+
     def _find_model_config(self, model_name: str, model_type: str) -> Optional[ModelConfig]:
-        """查找指定名称和类型的模型配置"""
-        if model_type == "text":
-            configs = self.text_model_configs
-        elif model_type == "image":
-            configs = self.image_model_configs
-        else:
-            return None
-        
-        for config in configs:
-            if config.name == model_name:
-                return config
+        """查找指定模型配置"""
+        models = self.text_models if model_type == "text" else self.image_models
+        for model in models:
+            if model.name == model_name:
+                return model
         return None
-    
+
     async def generate_content_stream(
         self,
         request: GenerationRequest,
@@ -168,10 +160,9 @@ class PresentationAIService:
         session_token: str,
         ai_model_name: Optional[str] = None
     ) -> AsyncGenerator[Dict[str, Any], None]:
-        """流式生成幻灯片内容"""
-        
+        """流式生成演示文稿内容"""
         logger.ai_operation(
-            operation="开始生成演示文稿",
+            operation="开始生成演示文稿内容",
             details={
                 "presentation_id": presentation_id,
                 "session_token": session_token,
@@ -190,19 +181,18 @@ class PresentationAIService:
             }
             return
         
-        # 开始MLflow运行
-        run_name = f"presentation_generation_{session_token[:8]}"
-        tags = {
-            "presentation_id": presentation_id,
-            "session_token": session_token,
-            "model_name": text_model.name,
-            "slide_count": str(request.slide_count)
-        }
-        
         # 确保MLflow已初始化
         if self.mlflow_tracker.is_initialized:
             # 使用MLflow上下文管理器确保OpenAI API调用被正确记录
             import mlflow
+            
+            run_name = f"presentation_generation_{session_token[:8]}"
+            tags = {
+                "presentation_id": presentation_id,
+                "session_token": session_token,
+                "model_name": text_model.name,
+                "slide_count": str(request.slide_count)
+            }
             
             with mlflow.start_run(run_name=run_name, tags=tags) as mlflow_run:
                 # 记录生成参数
@@ -337,25 +327,41 @@ class PresentationAIService:
     
     async def _generate_outline(self, request: GenerationRequest, model_config: ModelConfig) -> List[Dict[str, Any]]:
         """生成幻灯片大纲"""
-        outline_prompt = self._build_outline_prompt(request)
-        
         try:
-            client = model_config.get_client()
+            # 使用prompt管理器渲染提示词
+            system_prompt = self.prompt_manager.render_system_prompt(
+                "presentation", "outline_generation",
+                slide_count=request.slide_count,
+                language=request.language
+            )
             
-            # 确保在当前MLflow运行中记录API调用
-            temperature = request.generation_options.get('temperature', 0.7) if request.generation_options else 0.7
+            user_prompt = self.prompt_manager.render_user_prompt(
+                "presentation", "outline_generation",
+                title=request.title,
+                description=request.description,
+                input_content=request.input_content[:1000],
+                slide_count=request.slide_count,
+                language=request.language
+            )
+            
+            # 获取模板配置
+            template_config = self.prompt_manager.get_template_config("presentation", "outline_generation")
+            temperature = template_config.get('temperature', 0.7)
+            
+            client = model_config.get_client()
             response = await client.chat.completions.create(
                 model=model_config.name,
                 messages=[
-                    {"role": "system", "content": "你是一个专业的演示文稿大纲生成专家。"},
-                    {"role": "user", "content": outline_prompt}
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
                 ],
-                temperature=temperature
+                temperature=temperature,
+                max_tokens=template_config.get('max_tokens', 1000)
             )
             
             # 解析大纲
             outline_text = response.choices[0].message.content
-            outline = self._parse_outline(outline_text, request.slide_count)
+            outline = self._parse_outline_response(outline_text, request.slide_count)
             
             logger.ai_operation(
                 operation="生成大纲成功",
@@ -387,24 +393,41 @@ class PresentationAIService:
             return self._create_default_slide_content(slide_index)
         
         slide_outline = outline[slide_index]
-        content_prompt = self._build_content_prompt(request, slide_outline, slide_index)
         
         try:
-            client = model_config.get_client()
+            # 使用prompt管理器渲染提示词
+            system_prompt = self.prompt_manager.render_system_prompt(
+                "presentation", "slide_content",
+                language=request.language
+            )
             
-            # 确保在当前MLflow运行中记录API调用
-            temperature = request.generation_options.get('temperature', 0.7) if request.generation_options else 0.7
+            user_prompt = self.prompt_manager.render_user_prompt(
+                "presentation", "slide_content",
+                title=request.title,
+                slide_index=slide_index + 1,
+                slide_title=slide_outline.get('title', ''),
+                slide_points=slide_outline.get('points', []),
+                needs_image=slide_outline.get('needs_image', False),
+                language=request.language
+            )
+            
+            # 获取模板配置
+            template_config = self.prompt_manager.get_template_config("presentation", "slide_content")
+            temperature = template_config.get('temperature', 0.7)
+            
+            client = model_config.get_client()
             response = await client.chat.completions.create(
                 model=model_config.name,
                 messages=[
-                    {"role": "system", "content": "你是一个专业的幻灯片内容生成专家。"},
-                    {"role": "user", "content": content_prompt}
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
                 ],
-                temperature=temperature
+                temperature=temperature,
+                max_tokens=template_config.get('max_tokens', 800)
             )
             
             content = response.choices[0].message.content
-            return self._parse_slide_content(content, slide_outline)
+            return self._parse_slide_content_response(content, slide_outline)
             
         except Exception as e:
             logger.error(
@@ -418,8 +441,13 @@ class PresentationAIService:
     async def _generate_image(self, image_prompt: str, model_config: ModelConfig) -> Optional[str]:
         """生成图片"""
         try:
-            client = model_config.get_client()
-            # 使用配置的图像模型生成图片
+            # 使用prompt管理器优化图片提示词
+            enhanced_prompt = self.prompt_manager.render_user_prompt(
+                "image", "image_generation",
+                image_prompt=image_prompt,
+                theme_prompt="professional business presentation"
+            )
+            
             # 这里应该调用相应的图像生成API
             # 暂时返回占位图片
             await asyncio.sleep(1)  # 模拟生成时间
@@ -434,89 +462,23 @@ class PresentationAIService:
             )
             return None
     
-    def _build_outline_prompt(self, request: GenerationRequest) -> str:
-        """构建大纲生成提示词"""
-        return f"""
-请为以下主题生成一个包含 {request.slide_count} 张幻灯片的演示文稿大纲：
-
-标题: {request.title}
-描述: {request.description}
-内容: {request.input_content[:1000]}...
-语言: {request.language}
-
-请返回一个结构化的大纲，每张幻灯片包含：
-1. 标题
-2. 主要内容点
-3. 是否需要图片
-
-格式要求：
-- 第1张: 标题页
-- 第2-{request.slide_count-1}张: 内容页
-- 第{request.slide_count}张: 结束页
-
-请用简洁明了的语言，确保逻辑清晰。
-"""
-    
-    def _build_content_prompt(
-        self, 
-        request: GenerationRequest, 
-        slide_outline: Dict[str, Any], 
-        slide_index: int
-    ) -> str:
-        """构建内容生成提示词"""
-        return f"""
-请为第 {slide_index + 1} 张幻灯片生成详细内容：
-
-幻灯片标题: {slide_outline.get('title', '')}
-主要内容点: {slide_outline.get('points', [])}
-需要图片: {slide_outline.get('needs_image', False)}
-
-整体主题: {request.title}
-语言: {request.language}
-
-要求：
-1. 标题简洁有力
-2. 内容清晰易懂，不超过200字
-3. 如果需要图片，请提供图片描述提示词
-4. 适合 {request.language} 语言表达习惯
-
-请返回JSON格式：
-{{
-    "title": "幻灯片标题",
-    "content": "幻灯片内容",
-    "image_prompt": "图片描述（如果需要）"
-}}
-"""
-    
-    def _parse_outline(self, outline_text: str, slide_count: int) -> List[Dict[str, Any]]:
-        """解析大纲文本"""
-        # 简单解析，实际项目中可以使用更复杂的解析逻辑
-        outline = []
-        for i in range(slide_count):
-            if i == 0:
-                outline.append({
-                    "title": "标题页",
-                    "points": ["项目介绍", "主要内容"],
-                    "needs_image": True
-                })
-            elif i == slide_count - 1:
-                outline.append({
-                    "title": "谢谢观看",
-                    "points": ["总结", "问答"],
-                    "needs_image": False
-                })
-            else:
-                outline.append({
-                    "title": f"内容 {i}",
-                    "points": ["要点1", "要点2", "要点3"],
-                    "needs_image": i % 2 == 0
-                })
-        return outline
-    
-    def _parse_slide_content(self, content: str, outline: Dict[str, Any]) -> Dict[str, Any]:
-        """解析幻灯片内容"""
+    def _parse_outline_response(self, outline_text: str, slide_count: int) -> List[Dict[str, Any]]:
+        """解析大纲响应"""
         try:
-            # 尝试解析JSON
+            # 尝试解析JSON响应
+            outline_data = json.loads(outline_text)
+            if isinstance(outline_data, list):
+                return outline_data[:slide_count]
+        except json.JSONDecodeError:
+            pass
+        
+        # 如果解析失败，返回默认大纲
+        return self._create_default_outline_list(slide_count)
+    
+    def _parse_slide_content_response(self, content: str, outline: Dict[str, Any]) -> Dict[str, Any]:
+        """解析幻灯片内容响应"""
+        try:
+            # 尝试解析JSON响应
             return json.loads(content)
         except json.JSONDecodeError:
             # 如果解析失败，返回默认内容
@@ -528,19 +490,32 @@ class PresentationAIService:
     
     def _create_default_outline(self, request: GenerationRequest) -> List[Dict[str, Any]]:
         """创建默认大纲"""
+        return self._create_default_outline_list(request.slide_count, request.title)
+    
+    def _create_default_outline_list(self, slide_count: int, title: str = "演示文稿") -> List[Dict[str, Any]]:
+        """创建默认大纲列表"""
         outline = []
-        for i in range(request.slide_count):
+        for i in range(slide_count):
             if i == 0:
                 outline.append({
-                    "title": request.title,
+                    "title": title,
                     "points": ["演示开始"],
-                    "needs_image": True
+                    "needs_image": True,
+                    "slide_type": 1
+                })
+            elif i == slide_count - 1:
+                outline.append({
+                    "title": "谢谢观看",
+                    "points": ["总结", "问答"],
+                    "needs_image": False,
+                    "slide_type": 2
                 })
             else:
                 outline.append({
                     "title": f"内容 {i}",
                     "points": ["主要内容"],
-                    "needs_image": i % 3 == 0
+                    "needs_image": i % 3 == 0,
+                    "slide_type": 2
                 })
         return outline
     
