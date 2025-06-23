@@ -149,4 +149,4 @@ async def upload_file(
             operation="file_upload_error",
             exception=e
         )
-        raise HTTPException(status_code=500, detail=f"文件上传失败: {str(e)}") 
+        raise HTTPException(status_code=500, detail=f"文件上传失败: {str(e)}") from e

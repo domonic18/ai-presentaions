@@ -69,12 +69,12 @@ async def register(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=error_msg
-            )
+            ) from e
         else:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=error_msg
-            )
+            ) from e
     except Exception as e:
         logger.error(
             message="用户注册系统错误",
@@ -87,7 +87,7 @@ async def register(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"注册失败: {str(e)}"
-        )
+        ) from e
 
 
 @router.post("/login", response_model=Token)
