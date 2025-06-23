@@ -313,9 +313,9 @@ class TestPresentations:
         assert update_response.status_code == 200
         updated_data = update_response.json()
         
-        assert updated_data["title"] == "更新后的标题"
-        assert updated_data["description"] == "更新后的描述"
-        assert updated_data["theme_settings"]["name"] == "business"
+        assert updated_data["presentation"]["title"] == "更新后的标题"
+        assert updated_data["presentation"]["description"] == "更新后的描述"
+        assert updated_data["presentation"]["theme_settings"]["name"] == "business"
     
     def test_update_presentation_not_found(self, authenticated_user):
         """测试更新不存在的幻灯片"""

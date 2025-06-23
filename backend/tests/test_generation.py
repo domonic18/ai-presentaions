@@ -24,7 +24,7 @@ class TestGeneration:
             "language": "zh-CN"
         }
         
-        response = client.post("/presentations/generate", json=generation_data)
+        response = client.post("/generate/create", json=generation_data)
         
         assert response.status_code == 200
         data = response.json()
@@ -66,7 +66,7 @@ class TestGeneration:
                 "ai_model_name": selected_model
             }
             
-            response = client.post("/presentations/generate", json=generation_data)
+            response = client.post("/generate/create", json=generation_data)
             
             assert response.status_code == 200
             data = response.json()
@@ -87,7 +87,7 @@ class TestGeneration:
             "input_content": "简单的测试内容"
         }
         
-        response = client.post("/presentations/generate", json=generation_data)
+        response = client.post("/generate/create", json=generation_data)
         
         assert response.status_code == 200
         data = response.json()
@@ -95,27 +95,26 @@ class TestGeneration:
         assert "session_token" in data
     
     def test_create_generation_task_invalid_data(self, authenticated_user):
-        """测试无效数据创建生成任务"""
+        """测试创建生成任务时传入无效数据"""
         client = authenticated_user["client"]
         
-        # 测试缺少必需字段
         invalid_data = {
-            "description": "缺少标题字段"
-            # title字段缺失
+            "title": "",  # 空标题应该失败
+            "description": "测试无效数据"
         }
         
-        response = client.post("/presentations/generate", json=invalid_data)
+        response = client.post("/generate/create", json=invalid_data)
         assert response.status_code == 422  # 验证错误
     
     def test_create_generation_task_unauthorized(self, client: HTTPTestClient):
         """测试未认证时创建生成任务"""
         generation_data = {
-            "title": "未授权测试",
+            "title": "未认证用户测试",
             "description": "这应该失败",
             "input_content": "测试内容"
         }
         
-        response = client.post("/presentations/generate", json=generation_data)
+        response = client.post("/generate/create", json=generation_data)
         assert response.status_code in [401, 403]
     
     def test_get_generation_status_success(self, authenticated_user):
@@ -129,12 +128,12 @@ class TestGeneration:
             "input_content": "关于云计算的简介"
         }
         
-        create_response = client.post("/presentations/generate", json=generation_data)
+        create_response = client.post("/generate/create", json=generation_data)
         assert create_response.status_code == 200
         session_token = create_response.json()["session_token"]
         
         # 获取生成状态
-        status_response = client.get(f"/presentations/generate/status/{session_token}")
+        status_response = client.get(f"/generate/status/{session_token}")
         
         assert status_response.status_code == 200
         status_data = status_response.json()
@@ -160,14 +159,14 @@ class TestGeneration:
         client = authenticated_user["client"]
         
         fake_token = "fake-session-token-123"
-        response = client.get(f"/presentations/generate/status/{fake_token}")
+        response = client.get(f"/generate/status/{fake_token}")
         
         assert response.status_code == 404
     
     def test_get_generation_status_unauthorized(self, client: HTTPTestClient):
         """测试未认证时获取生成状态"""
         fake_token = "fake-session-token-123"
-        response = client.get(f"/presentations/generate/status/{fake_token}")
+        response = client.get(f"/generate/status/{fake_token}")
         
         assert response.status_code in [401, 403]
     
@@ -196,7 +195,7 @@ class TestGeneration:
             "input_content": "测试内容"
         }
         
-        create_response = client.post("/presentations/generate", json=generation_data)
+        create_response = client.post("/generate/create", json=generation_data)
         assert create_response.status_code == 200
         session_token = create_response.json()["session_token"]
         
@@ -214,7 +213,7 @@ class TestGeneration:
         token2 = login_response2.json()["access_token"]
         
         client.set_auth_token(token2)
-        response = client.get(f"/presentations/generate/status/{session_token}")
+        response = client.get(f"/generate/status/{session_token}")
         assert response.status_code == 404  # 不存在或无权访问
     
     def test_create_generation_with_all_optional_fields(self, authenticated_user):
@@ -232,7 +231,7 @@ class TestGeneration:
             "target_audience": "technical professionals"
         }
         
-        response = client.post("/presentations/generate", json=generation_data)
+        response = client.post("/generate/create", json=generation_data)
         
         assert response.status_code == 200
         data = response.json()
@@ -244,23 +243,22 @@ class TestGeneration:
         assert data["status"] == "created"
     
     def test_create_generation_with_invalid_slide_count(self, authenticated_user):
-        """测试无效的幻灯片数量"""
+        """测试创建生成任务时使用无效的幻灯片数量"""
         client = authenticated_user["client"]
         
-        # 测试负数
+        # 测试幻灯片数量过大
         invalid_data = {
             "title": "无效幻灯片数量测试",
-            "description": "测试负数幻灯片数量",
+            "description": "测试无效的幻灯片数量",
             "input_content": "测试内容",
-            "slide_count": -1
+            "slide_count": 1000  # 假设这个数量超出了限制
         }
         
-        response = client.post("/presentations/generate", json=invalid_data)
-        # 后端可能允许负数并使用默认值，或者返回422，两种都合理
+        response = client.post("/generate/create", json=invalid_data)
+        # 可能返回200（被调整为合理范围）或422（验证错误）
         assert response.status_code in [200, 422]
         
-        # 测试过大的数量
-        invalid_data["slide_count"] = 1000
-        response = client.post("/presentations/generate", json=invalid_data)
-        # 后端可能允许大数并使用默认值，或者返回422，两种都合理
+        # 测试幻灯片数量为0
+        invalid_data["slide_count"] = 0
+        response = client.post("/generate/create", json=invalid_data)
         assert response.status_code in [200, 422] 

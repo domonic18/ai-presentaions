@@ -17,10 +17,11 @@ logger = get_logger(__name__)
 class GenerationSession:
     """生成会话"""
     
-    def __init__(self, session_token: str, presentation_id: str, user_id: str):
+    def __init__(self, session_token: str, presentation_id: str, user_id: str, generation_params: Optional[Dict[str, Any]] = None):
         self.session_token = session_token
         self.presentation_id = presentation_id
         self.user_id = user_id
+        self.generation_params = generation_params or {}
         self.status = "created"
         self.progress = 0
         self.current_step = "等待开始"
@@ -63,6 +64,7 @@ class GenerationSession:
             "session_token": self.session_token,
             "presentation_id": self.presentation_id,
             "user_id": self.user_id,
+            "generation_params": self.generation_params,
             "status": self.status,
             "progress": self.progress,
             "current_step": self.current_step,
@@ -82,11 +84,12 @@ class GenerationSessionManager:
     async def create_session(
         self, 
         presentation_id: str, 
-        user_id: str
+        user_id: str,
+        generation_params: Optional[Dict[str, Any]] = None
     ) -> GenerationSession:
         """创建新的生成会话"""
         session_token = str(uuid4())
-        session = GenerationSession(session_token, presentation_id, user_id)
+        session = GenerationSession(session_token, presentation_id, user_id, generation_params)
         
         self._sessions[session_token] = session
         

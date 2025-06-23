@@ -116,7 +116,7 @@ export const presentationService = {
 
   generate: async (data: GenerateRequest): Promise<GenerateResponse> => {
     const response = await apiClient.post<GenerateResponse>(
-      "/presentations/generate",
+      "/generate/create",
       data
     );
 
@@ -131,7 +131,7 @@ export const presentationService = {
     sessionToken: string
   ): Promise<GenerationStatus> => {
     const response = await apiClient.get<GenerationStatus>(
-      `/presentations/generate/status/${sessionToken}`
+      `/generate/status/${sessionToken}`
     );
 
     if (response.error) {
@@ -145,7 +145,7 @@ export const presentationService = {
     presentationId: string,
     sessionToken: string
   ): EventSource => {
-    return apiClient.createSSEConnection("/presentations/generate/stream", {
+    return apiClient.createSSEConnection("/generate/stream", {
       presentation_id: presentationId,
       session_token: sessionToken,
     });

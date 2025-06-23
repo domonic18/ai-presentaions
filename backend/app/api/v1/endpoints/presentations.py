@@ -1,12 +1,10 @@
 """
-幻灯片管理API接口
+演示文稿管理API接口 - 基础CRUD操作
 """
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Path
-from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-import uuid
 
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
@@ -19,12 +17,9 @@ from app.schemas.presentation import (
     PresentationDetailInfo,
     SlideDetailInfo,
     PaginationInfo,
-    GenerationRequest,
-    GenerationResponse,
 )
 from app.services.presentation import PresentationService
-from app.services.ai import PresentationAIService
-from app.services.generation import session_manager
+
 router = APIRouter()
 logger = get_logger(__name__)
 
@@ -104,9 +99,6 @@ async def get_presentations(
         data=presentation_responses,
         pagination=pagination
     )
-
-
-
 
 
 @router.get("/{presentation_id}", response_model=PresentationDetailResponse)
@@ -283,207 +275,177 @@ async def create_presentation(
             request_id=getattr(req.state, "request_id", None),
             operation="presentation_create_failed"
         )
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
-@router.post("/generate", response_model=GenerationResponse)
-async def create_generation_task(
-    request: Request,
-    generation_request: GenerationRequest,
+@router.put("/{presentation_id}", response_model=PresentationDetailResponse)
+async def update_presentation(
+    req: Request,
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    request: PresentationCreate = ...,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> GenerationResponse:
-    """创建AI生成任务"""
+) -> PresentationDetailResponse:
+    """更新演示文稿"""
     presentation_service = PresentationService(db)
     
     logger.info(
-        message="AI生成请求",
+        message="更新幻灯片请求",
         extra_data={
-            "title": generation_request.title,
-            "slide_count": generation_request.slide_count,
-            "theme": generation_request.theme
+            "presentation_id": presentation_id,
+            "title": request.title,
+            "description": request.description,
+            "theme_id": request.theme_id
         },
         user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="ai_generation_request"
+        request_id=getattr(req.state, "request_id", None),
+        operation="presentation_update_attempt"
     )
     
     try:
-        # 首先创建演示文稿
-        presentation = await presentation_service.create_presentation(
+        # 更新演示文稿
+        updated_presentation = await presentation_service.update_presentation(
+            presentation_id=presentation_id,
             user_id=current_user.id,
-            title=generation_request.title,
-            description=generation_request.description,
-            theme_id=generation_request.theme
+            title=request.title,
+            description=request.description,
+            theme_id=request.theme_id
         )
         
-        # 创建生成会话
-        session = await session_manager.create_session(
-            presentation_id=str(presentation.id),
-            user_id=str(current_user.id)
+        if not updated_presentation:
+            logger.warning(
+                message="演示文稿不存在或无权访问",
+                extra_data={"presentation_id": presentation_id},
+                user_id=str(current_user.id),
+                request_id=getattr(req.state, "request_id", None),
+                operation="presentation_update_not_found"
+            )
+            raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
+        
+        # 获取更新后的幻灯片
+        slides = await presentation_service.get_slides(presentation_id)
+        
+        # 构建theme_settings
+        theme_settings = None
+        if updated_presentation.theme_id:
+            theme_settings = {
+                "name": updated_presentation.theme_id,
+                "colors": {
+                    "primary": "#4339e6",
+                    "secondary": "#f5f7fb"
+                }
+            }
+        
+        # 构建响应数据
+        presentation_detail = PresentationDetailInfo(
+            id=str(updated_presentation.id),
+            title=updated_presentation.title,
+            description=updated_presentation.description or "",
+            theme_settings=theme_settings,
+            created_at=updated_presentation.created_at,
+            updated_at=updated_presentation.updated_at
         )
+        
+        slide_details = [
+            SlideDetailInfo(
+                id=str(slide.id),
+                slide_index=slide.slide_index,
+                layout_type=slide.layout_type,
+                content=slide.content or {},
+                styles=slide.styles or {}
+            )
+            for slide in slides
+        ]
         
         logger.user_action(
-            action="创建AI生成任务",
+            action="更新幻灯片",
             user_id=str(current_user.id),
             details={
-                "presentation_id": str(presentation.id),
-                "session_token": session.session_token,
-                "slide_count": generation_request.slide_count
+                "presentation_id": presentation_id,
+                "title": updated_presentation.title,
+                "theme_id": updated_presentation.theme_id
             },
-            request_id=getattr(request.state, "request_id", None)
+            request_id=getattr(req.state, "request_id", None)
         )
         
-        return GenerationResponse(
-            presentation_id=str(presentation.id),
-            session_token=session.session_token,
-            status="created"
-        )
-        
-    except Exception as e:
-        logger.error(
-            message="AI生成任务创建失败",
+        logger.info(
+            message="幻灯片更新成功",
             extra_data={
-                "error": str(e),
-                "title": generation_request.title
+                "presentation_id": presentation_id,
+                "title": updated_presentation.title
             },
             user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="ai_generation_failed",
-            exception=e
+            request_id=getattr(req.state, "request_id", None),
+            operation="presentation_update_success"
         )
-        raise HTTPException(status_code=500, detail=f"生成任务创建失败: {str(e)}")
+        
+        return PresentationDetailResponse(
+            presentation=presentation_detail,
+            slides=slide_details
+        )
+        
+    except ValueError as e:
+        logger.warning(
+            message="更新幻灯片失败",
+            extra_data={
+                "presentation_id": presentation_id,
+                "error": str(e)
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(req.state, "request_id", None),
+            operation="presentation_update_failed"
+        )
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
-@router.get("/generate/stream/{session_token}")
-async def stream_generation(
-    session_token: str = Path(..., description="会话token"),
-    presentation_id: Optional[str] = Query(None, description="演示文稿ID"),
-    ai_model_name: Optional[str] = Query(None, description="指定使用的AI模型名称"),
+@router.delete("/{presentation_id}", status_code=204)
+async def delete_presentation(
+    req: Request,
+    presentation_id: str = Path(..., description="演示文稿ID"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """流式生成接口 (SSE)"""
-    
-    # 验证会话
-    session = await session_manager.get_session(session_token)
-    if not session or session.user_id != str(current_user.id):
-        raise HTTPException(status_code=404, detail="会话不存在或无权访问")
-    
-    # 如果没有提供presentation_id，使用会话中的
-    if presentation_id is None:
-        presentation_id = session.presentation_id
-    elif session.presentation_id != presentation_id:
-        raise HTTPException(status_code=400, detail="演示文稿ID与会话不匹配")
-    
-    # 检查演示文稿权限
+    """删除演示文稿"""
     presentation_service = PresentationService(db)
-    presentation = await presentation_service.get_by_id(presentation_id)
-    if not presentation or str(presentation.user_id) != str(current_user.id):
-        raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
-    
-    async def generate_stream():
-        """流式生成器"""
-        try:
-            # 初始化AI服务
-            ai_service = PresentationAIService()
-            
-            # 从会话中获取生成请求参数（这里简化处理，实际应该保存在会话中）
-            # 暂时使用默认参数
-            from app.schemas.presentation import GenerationRequest
-            generation_request = GenerationRequest(
-                title=presentation.title,
-                description=presentation.description or "",
-                input_content="示例内容",  # 实际应该从请求参数获取
-                slide_count=8,
-                theme="default",
-                language="zh-CN",
-                generation_options={
-                    "include_images": True,
-                    "include_charts": False,
-                    "text_model": "gpt-4o",
-                    "image_model": "dall-e-3",
-                    "temperature": 0.7
-                }
-            )
-            
-            # 开始流式生成
-            async for event in ai_service.generate_content_stream(
-                generation_request, 
-                presentation_id, 
-                session_token,
-                ai_model_name
-            ):
-                import json
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                
-                # 更新会话状态
-                if event.get("type") == "status":
-                    await session_manager.update_session_status(
-                        session_token, 
-                        "generating", 
-                        current_step=event.get("status")
-                    )
-                
-        except Exception as e:
-            import json
-            logger.error(
-                message="流式生成出错",
-                operation="stream_generation_error",
-                exception=e,
-                extra_data={
-                    "presentation_id": presentation_id,
-                    "session_token": session_token
-                },
-                user_id=str(current_user.id)
-            )
-            error_event = {
-                "type": "error",
-                "error": "生成过程中出现错误，请重试"
-            }
-            yield f"data: {json.dumps(error_event, ensure_ascii=False)}\n\n"
-            
-            # 更新会话状态为失败
-            await session_manager.update_session_status(
-                session_token, 
-                "failed", 
-                current_step="生成失败"
-            )
     
     logger.info(
-        message="开始流式生成",
-        extra_data={
-            "presentation_id": presentation_id,
-            "session_token": session_token
-        },
+        message="删除幻灯片请求",
+        extra_data={"presentation_id": presentation_id},
         user_id=str(current_user.id),
-        operation="stream_generation_start"
+        request_id=getattr(req.state, "request_id", None),
+        operation="presentation_delete_attempt"
     )
     
-    return StreamingResponse(
-        generate_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "Access-Control-Allow-Origin": "*",
-        }
+    # 删除演示文稿
+    deleted = await presentation_service.delete_presentation(
+        presentation_id=presentation_id,
+        user_id=current_user.id
     )
-
-
-@router.get("/generate/status/{session_token}")
-async def get_generation_status(
-    session_token: str = Path(..., description="会话token"),
-    current_user: User = Depends(get_current_user),
-):
-    """获取生成状态"""
     
-    # 获取会话状态
-    session = await session_manager.get_session(session_token)
-    if not session or session.user_id != str(current_user.id):
-        raise HTTPException(status_code=404, detail="会话不存在或无权访问")
+    if not deleted:
+        logger.warning(
+            message="演示文稿不存在或无权访问",
+            extra_data={"presentation_id": presentation_id},
+            user_id=str(current_user.id),
+            request_id=getattr(req.state, "request_id", None),
+            operation="presentation_delete_not_found"
+        )
+        raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
     
-    return session.to_dict()
+    logger.user_action(
+        action="删除幻灯片",
+        user_id=str(current_user.id),
+        details={"presentation_id": presentation_id},
+        request_id=getattr(req.state, "request_id", None)
+    )
+    
+    logger.info(
+        message="幻灯片删除成功",
+        extra_data={"presentation_id": presentation_id},
+        user_id=str(current_user.id),
+        request_id=getattr(req.state, "request_id", None),
+        operation="presentation_delete_success"
+    )
 
 
 
