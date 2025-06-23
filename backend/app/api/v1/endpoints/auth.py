@@ -14,7 +14,6 @@ from app.core.logging import get_logger
 from app.core.security import create_access_token
 from app.schemas.user import Token, UserCreate, User
 from app.services.user import UserService
-from app.utils.logging_utils import log_user_action
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -28,11 +27,12 @@ async def register(
 ) -> User:
     """用户注册"""
     user_service = UserService(db)
+    request_id = getattr(request.state, "request_id", None)
     
     logger.info(
         message="用户注册请求",
         extra_data={"email": user_create.email},
-        request_id=getattr(request.state, "request_id", None),
+        request_id=request_id,
         operation="user_register_attempt"
     )
     
@@ -40,17 +40,17 @@ async def register(
         user = await user_service.create(user_create)
         
         # 记录用户注册成功
-        log_user_action(
+        logger.user_action(
             action="注册",
             user_id=str(user.id),
             details={"email": user.email, "full_name": user.full_name},
-            request=request
+            request_id=request_id
         )
         
         logger.info(
             message="用户注册成功",
             extra_data={"user_id": str(user.id), "email": user.email},
-            request_id=getattr(request.state, "request_id", None),
+            request_id=request_id,
             operation="user_register_success"
         )
         
@@ -61,7 +61,7 @@ async def register(
         logger.warning(
             message="用户注册失败",
             extra_data={"email": user_create.email, "error": error_msg},
-            request_id=getattr(request.state, "request_id", None),
+            request_id=request_id,
             operation="user_register_failed"
         )
         
@@ -79,7 +79,7 @@ async def register(
         logger.error(
             message="用户注册系统错误",
             extra_data={"email": user_create.email},
-            request_id=getattr(request.state, "request_id", None),
+            request_id=request_id,
             operation="user_register_error",
             exception=e
         )
@@ -98,11 +98,12 @@ async def login(
 ) -> Token:
     """用户登录 - 使用OAuth2标准格式"""
     user_service = UserService(db)
+    request_id = getattr(request.state, "request_id", None)
     
     logger.info(
         message="用户登录请求",
         extra_data={"username": form_data.username},
-        request_id=getattr(request.state, "request_id", None),
+        request_id=request_id,
         operation="user_login_attempt"
     )
     
@@ -112,7 +113,7 @@ async def login(
         logger.warning(
             message="用户登录失败 - 用户名或密码错误",
             extra_data={"username": form_data.username},
-            request_id=getattr(request.state, "request_id", None),
+            request_id=request_id,
             operation="user_login_failed"
         )
         
@@ -126,7 +127,7 @@ async def login(
         logger.warning(
             message="用户登录失败 - 用户已被禁用",
             extra_data={"username": form_data.username, "user_id": str(user.id)},
-            request_id=getattr(request.state, "request_id", None),
+            request_id=request_id,
             operation="user_login_inactive"
         )
         
@@ -144,17 +145,17 @@ async def login(
     )
     
     # 记录登录成功
-    log_user_action(
+    logger.user_action(
         action="登录",
         user_id=str(user.id),
         details={"email": user.email},
-        request=request
+        request_id=request_id
     )
     
     logger.info(
         message="用户登录成功",
         extra_data={"user_id": str(user.id), "email": user.email},
-        request_id=getattr(request.state, "request_id", None),
+        request_id=request_id,
         operation="user_login_success"
     )
     

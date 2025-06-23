@@ -15,11 +15,15 @@ import sys
 from app.core.config import settings
 
 
-class StructuredLogger:
-    """结构化日志记录器"""
+class UnifiedLogger:
+    """统一的业务日志记录器
+    
+    整合了结构化日志和业务操作追踪功能，为业务代码提供唯一的日志API
+    """
     
     def __init__(self, name: str):
         self.logger = logging.getLogger(name)
+        self.module_name = name
         
     def _format_log(
         self, 
@@ -28,7 +32,8 @@ class StructuredLogger:
         extra_data: Optional[Dict[str, Any]] = None,
         user_id: Optional[str] = None,
         request_id: Optional[str] = None,
-        operation: Optional[str] = None
+        operation: Optional[str] = None,
+        action_type: Optional[str] = None
     ) -> Dict[str, Any]:
         """格式化日志数据"""
         log_data = {
@@ -36,6 +41,7 @@ class StructuredLogger:
             "level": level,
             "message": message,
             "service": "ai_ppt_backend",
+            "module": self.module_name
         }
         
         if user_id:
@@ -44,6 +50,8 @@ class StructuredLogger:
             log_data["request_id"] = request_id
         if operation:
             log_data["operation"] = operation
+        if action_type:
+            log_data["action_type"] = action_type
         if extra_data:
             log_data["extra"] = extra_data
             
@@ -105,13 +113,8 @@ class StructuredLogger:
         if settings.app_debug:
             log_data = self._format_log("DEBUG", message, extra_data, user_id, request_id, operation)
             self.logger.debug(json.dumps(log_data, ensure_ascii=False))
-
-
-class BusinessLogger:
-    """业务日志记录器，专门用于业务操作追踪"""
     
-    def __init__(self):
-        self.logger = StructuredLogger("business")
+    # 业务操作专用方法
     
     def user_action(
         self, 
@@ -122,7 +125,7 @@ class BusinessLogger:
     ):
         """记录用户操作"""
         message = f"用户操作: {action}"
-        self.logger.info(
+        self.info(
             message=message,
             extra_data=details,
             user_id=user_id,
@@ -138,7 +141,7 @@ class BusinessLogger:
     ):
         """记录系统事件"""
         message = f"系统事件: {event}"
-        self.logger.info(
+        self.info(
             message=message,
             extra_data=details,
             request_id=request_id,
@@ -169,7 +172,7 @@ class BusinessLogger:
         
         # 根据状态码决定日志级别
         if status_code >= 500:
-            self.logger.error(
+            self.error(
                 message=f"{message} - 服务器错误",
                 extra_data=extra_data,
                 user_id=user_id,
@@ -177,7 +180,7 @@ class BusinessLogger:
                 operation="api_call"
             )
         elif status_code >= 400:
-            self.logger.warning(
+            self.warning(
                 message=f"{message} - 客户端错误",
                 extra_data=extra_data,
                 user_id=user_id,
@@ -185,7 +188,7 @@ class BusinessLogger:
                 operation="api_call"
             )
         else:
-            self.logger.info(
+            self.info(
                 message=message,
                 extra_data=extra_data,
                 user_id=user_id,
@@ -203,12 +206,19 @@ class BusinessLogger:
     ):
         """记录数据库操作"""
         message = f"数据库操作: {operation} on {table}"
-        self.logger.info(
+        extra_data = {
+            "operation": operation,
+            "table": table
+        }
+        if details:
+            extra_data.update(details)
+        
+        self.info(
             message=message,
-            extra_data=details,
+            extra_data=extra_data,
             user_id=user_id,
             request_id=request_id,
-            operation="db_operation"
+            operation="database_operation"
         )
     
     def file_operation(
@@ -220,68 +230,102 @@ class BusinessLogger:
     ):
         """记录文件操作"""
         message = f"文件操作: {operation}"
-        self.logger.info(
+        extra_data = {
+            "operation": operation,
+            "file_info": file_info
+        }
+        
+        self.info(
             message=message,
-            extra_data=file_info,
+            extra_data=extra_data,
             user_id=user_id,
             request_id=request_id,
             operation="file_operation"
         )
+    
+    def ai_operation(
+        self,
+        operation: str,
+        model_name: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None,
+        request_id: Optional[str] = None
+    ):
+        """记录AI操作"""
+        message = f"AI操作: {operation}"
+        extra_data = {
+            "operation": operation
+        }
+        if model_name:
+            extra_data["model_name"] = model_name
+        if details:
+            extra_data.update(details)
+        
+        self.info(
+            message=message,
+            extra_data=extra_data,
+            user_id=user_id,
+            request_id=request_id,
+            operation="ai_operation"
+        )
 
 
 # 全局日志实例
-def get_logger(name: str = __name__) -> StructuredLogger:
-    """获取结构化日志记录器"""
-    return StructuredLogger(name)
+_loggers: Dict[str, UnifiedLogger] = {}
 
 
-def get_business_logger() -> BusinessLogger:
-    """获取业务日志记录器"""
-    return BusinessLogger()
-
-
-# 全局业务日志实例
-business_logger = get_business_logger() 
+def get_logger(name: str = __name__) -> UnifiedLogger:
+    """获取统一的业务日志记录器
+    
+    Args:
+        name: 日志记录器名称，通常使用模块名
+        
+    Returns:
+        UnifiedLogger: 统一的业务日志记录器实例
+    """
+    if name not in _loggers:
+        _loggers[name] = UnifiedLogger(name)
+    return _loggers[name]
 
 
 def setup_logging():
-    """配置应用的日志记录器"""
+    """配置日志系统"""
     # 确保日志目录存在
-    log_dir = os.path.dirname(settings.log_file)
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
+    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "workspace", "log")
+    os.makedirs(log_dir, exist_ok=True)
     
-    # 移除所有现有的处理器，以避免重复日志
+    # 配置根日志记录器
     root_logger = logging.getLogger()
-    if root_logger.hasHandlers():
-        root_logger.handlers.clear()
-        
-    # 对于结构化日志，我们不需要特定的格式化器，因为日志消息已经是JSON字符串
-    # 但我们仍然可以为非结构化日志源设置一个基本格式
-    plain_formatter = logging.Formatter(fmt='%(message)s')
+    root_logger.setLevel(logging.INFO if not settings.app_debug else logging.DEBUG)
     
-    # 配置流处理器 (控制台输出)
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setFormatter(plain_formatter)
+    # 清除现有的处理器
+    for handler in root_logger.handlers[:]:
+        root_logger.removeHandler(handler)
     
-    # 配置文件处理器
-    file_handler = logging.FileHandler(settings.log_file, mode='a', encoding='utf-8')
-    file_handler.setFormatter(plain_formatter)
-
-    # 为根日志记录器添加处理器
-    root_logger.addHandler(stream_handler)
+    # 创建文件处理器
+    log_file = os.path.join(log_dir, "backend.log")
+    file_handler = logging.FileHandler(log_file, encoding='utf-8')
+    file_handler.setLevel(logging.INFO)
+    
+    # 创建控制台处理器
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(logging.INFO if not settings.app_debug else logging.DEBUG)
+    
+    # 创建格式化器
+    formatter = logging.Formatter('%(message)s')
+    file_handler.setFormatter(formatter)
+    console_handler.setFormatter(formatter)
+    
+    # 添加处理器到根日志记录器
     root_logger.addHandler(file_handler)
-    root_logger.setLevel(getattr(logging, settings.log_level.upper()))
-
-    # 设置特定库的日志级别，以减少冗余输出
-    # 这些库默认使用标准日志记录器，因此它们的输出将由我们的处理器捕获
-    libraries_to_quiet = [
-        'uvicorn.access', 'uvicorn.error',
-        'sqlalchemy.engine', 'sqlalchemy.dialects',
-        'sqlalchemy.pool', 'sqlalchemy.orm'
-    ]
-    for lib_name in libraries_to_quiet:
-        logging.getLogger(lib_name).setLevel(logging.WARNING)
+    root_logger.addHandler(console_handler)
     
-    logger = get_logger(__name__)
-    logger.info("日志系统配置完成", operation="logging_setup") 
+    # 设置第三方库的日志级别
+    logging.getLogger("uvicorn").setLevel(logging.WARNING)
+    logging.getLogger("fastapi").setLevel(logging.WARNING)
+    logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
+
+
+# 向后兼容的别名和实例
+StructuredLogger = UnifiedLogger  # 向后兼容
+business_logger = get_logger("business")  # 向后兼容 

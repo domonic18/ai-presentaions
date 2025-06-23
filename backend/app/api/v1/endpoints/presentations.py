@@ -25,8 +25,6 @@ from app.schemas.presentation import (
 from app.services.presentation import PresentationService
 from app.services.ai import PresentationAIService
 from app.services.generation import session_manager
-from app.utils.logging_utils import log_user_action
-
 router = APIRouter()
 logger = get_logger(__name__)
 
@@ -90,7 +88,7 @@ async def get_presentations(
         total_pages=total_pages
     )
     
-    log_user_action(
+    logger.user_action(
         action="查看幻灯片列表",
         user_id=str(current_user.id),
         details={
@@ -99,7 +97,7 @@ async def get_presentations(
             "limit": limit,
             "search": search
         },
-        request=request
+        request_id=getattr(request.state, "request_id", None)
     )
     
     return PresentationListResponse(
@@ -179,7 +177,7 @@ async def get_presentation(
         for slide in slides
     ]
     
-    log_user_action(
+    logger.user_action(
         action="查看幻灯片详情",
         user_id=str(current_user.id),
         details={
@@ -187,7 +185,7 @@ async def get_presentation(
             "title": presentation.title,
             "slides_count": len(slides)
         },
-        request=request
+        request_id=getattr(request.state, "request_id", None)
     )
     
     logger.info(
@@ -251,7 +249,7 @@ async def create_presentation(
             updated_at=presentation.updated_at
         )
         
-        log_user_action(
+        logger.user_action(
             action="创建幻灯片",
             user_id=str(current_user.id),
             details={
@@ -259,7 +257,7 @@ async def create_presentation(
                 "title": presentation.title,
                 "theme_id": presentation.theme_id
             },
-            request=req
+            request_id=getattr(req.state, "request_id", None)
         )
         
         logger.info(
@@ -325,7 +323,7 @@ async def create_generation_task(
             user_id=str(current_user.id)
         )
         
-        log_user_action(
+        logger.user_action(
             action="创建AI生成任务",
             user_id=str(current_user.id),
             details={
@@ -333,7 +331,7 @@ async def create_generation_task(
                 "session_token": session.session_token,
                 "slide_count": generation_request.slide_count
             },
-            request=request
+            request_id=getattr(request.state, "request_id", None)
         )
         
         return GenerationResponse(
