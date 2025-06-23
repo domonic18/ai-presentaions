@@ -4,6 +4,15 @@
 
 AI幻灯片助手提供RESTful API接口，支持用户认证、幻灯片管理、AI生成等功能。API采用JSON格式进行数据交换，支持流式输出。
 
+**主要功能模块**:
+- **认证模块** (`/auth`): 用户注册、登录、认证
+- **用户管理** (`/users`): 用户信息管理
+- **演示文稿管理** (`/presentations`): 基础CRUD操作
+- **AI生成** (`/generate`): AI自动生成幻灯片
+- **文件管理** (`/files`): 文件上传和管理
+- **AI模型** (`/models`): 可用模型查询
+- **图标服务** (`/icons`): 图标搜索和管理
+
 **Base URL**: `https://api.ai-ppt-assistant.com/api/v1`
 
 **认证方式**: Bearer Token (JWT)
@@ -94,7 +103,7 @@ GET /users/me
 
 ## 幻灯片管理接口
 
-### 获取用户幻灯片列表
+### 获取演示文稿列表
 ```http
 GET /presentations
 ```
@@ -129,10 +138,13 @@ GET /presentations
 }
 ```
 
-### 获取幻灯片详情
+### 获取演示文稿详情
 ```http
 GET /presentations/{presentation_id}
 ```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
 
 **响应**:
 ```json
@@ -202,11 +214,11 @@ GET /models
 }
 ```
 
-## 幻灯片生成接口
+## AI生成接口
 
 ### 创建生成任务
 ```http
-POST /presentations/generate
+POST /generate/create
 ```
 
 **请求体**:
@@ -218,23 +230,22 @@ POST /presentations/generate
   "slide_count": 10,
   "theme": "default",
   "language": "zh-CN",
-  "generation_options": {
-    "include_images": true,
-    "include_charts": false,
-    "text_model": "GPT-4o",
-    "image_model": "DALL-E-3",
-    "temperature": 0.7
-  }
+  "tone": "professional",
+  "target_audience": "business professionals",
+  "ai_model_name": "GPT-4o"
 }
 ```
 
 **参数约束**:
-- `slide_count`: 整数，范围 3-20
-- `title`: 字符串，最长 200 字符
-- `description`: 字符串，最长 1000 字符
-- `input_content`: 字符串，最长 50000 字符
-- `language`: 枚举值 ["zh-CN", "en-US", "ja-JP"]
-- `temperature`: 浮点数，范围 0.0-2.0
+- `title`: 字符串，必填，最长 200 字符
+- `description`: 字符串，必填，最长 1000 字符
+- `input_content`: 字符串，必填，最长 50000 字符
+- `slide_count`: 整数，可选，范围 3-20，默认 8
+- `theme`: 字符串，可选，默认 "default"
+- `language`: 枚举值，可选，["zh-CN", "en-US", "ja-JP"]，默认 "zh-CN"
+- `tone`: 字符串，可选，语调风格
+- `target_audience`: 字符串，可选，目标受众
+- `ai_model_name`: 字符串，可选，指定AI模型
 
 **响应**:
 ```json
@@ -247,8 +258,15 @@ POST /presentations/generate
 
 ### 流式生成接口 (SSE)
 ```http
-GET /presentations/generate/stream?presentation_id={id}&session_token={token}
+GET /generate/stream/{session_token}
 ```
+
+**路径参数**:
+- `session_token`: 生成会话令牌
+
+**查询参数**:
+- `presentation_id`: 演示文稿ID (可选，如果不提供则使用会话中的ID)
+- `ai_model_name`: 指定使用的AI模型名称 (可选)
 
 **说明**: 该接口使用Server-Sent Events (SSE) 协议进行流式输出
 
@@ -315,19 +333,127 @@ data: {
 
 ### 获取生成状态
 ```http
-GET /presentations/generate/status/{session_token}
+GET /generate/status/{session_token}
 ```
+
+**路径参数**:
+- `session_token`: 生成会话令牌
 
 **响应**:
 ```json
 {
   "session_token": "session_uuid",
+  "presentation_id": "uuid",
+  "user_id": "uuid",
+  "generation_params": {
+    "title": "幻灯片标题",
+    "description": "幻灯片描述",
+    "input_content": "用户输入内容"
+  },
   "status": "generating",
   "progress": 60,
   "current_step": "正在生成第 6 张幻灯片...",
   "estimated_time_remaining": 120
 }
 ```
+
+### 取消生成任务
+```http
+DELETE /generate/cancel/{session_token}
+```
+
+**路径参数**:
+- `session_token`: 生成会话令牌
+
+**说明**: 取消正在进行的生成任务
+
+**响应**:
+```json
+{
+  "message": "生成任务已取消",
+  "session_token": "session_uuid",
+  "cancelled_at": "2024-01-01T00:00:00Z"
+}
+```
+
+## 幻灯片管理接口（基础CRUD）
+
+### 创建演示文稿
+```http
+POST /presentations
+```
+
+**请求体**:
+```json
+{
+  "title": "演示文稿标题",
+  "description": "演示文稿描述",
+  "theme_id": "default"
+}
+```
+
+**响应**:
+```json
+{
+  "id": "uuid",
+  "title": "演示文稿标题",
+  "description": "演示文稿描述",
+  "theme_id": "default",
+  "user_id": "uuid",
+  "slide_count": 0,
+  "is_public": false,
+  "created_at": "2024-01-01T00:00:00",
+  "updated_at": "2024-01-01T00:00:00"
+}
+```
+
+### 更新演示文稿
+```http
+PUT /presentations/{presentation_id}
+```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
+
+**请求体**:
+```json
+{
+  "title": "更新后的标题",
+  "description": "更新后的描述",
+  "theme_id": "business"
+}
+```
+
+**响应**:
+```json
+{
+  "presentation": {
+    "id": "uuid",
+    "title": "更新后的标题",
+    "description": "更新后的描述",
+    "theme_settings": {
+      "name": "business",
+      "colors": {
+        "primary": "#4339e6",
+        "secondary": "#f5f7fb"
+      }
+    },
+    "created_at": "2024-01-01T00:00:00",
+    "updated_at": "2024-01-01T00:00:00"
+  },
+  "slides": []
+}
+```
+
+### 删除演示文稿
+```http
+DELETE /presentations/{presentation_id}
+```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
+
+**响应**: 204 No Content
 
 ## 幻灯片编辑接口
 
