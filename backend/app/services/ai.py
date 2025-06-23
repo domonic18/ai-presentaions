@@ -28,6 +28,7 @@ class ModelConfig:
         self.base_url = config_dict.get("base_url", "https://api.openai.com/v1")
         self.provider = config_dict.get("provider", "openai")
         self.description = config_dict.get("description", "")
+        self.enabled = config_dict.get("enabled", True)
     
     def get_client(self) -> openai.AsyncOpenAI:
         """获取配置好的OpenAI客户端"""
@@ -97,6 +98,63 @@ class PresentationAIService:
             if config.name == model_name:
                 return config
         return self.default_image_model
+    
+    def get_available_models(self) -> Dict[str, Any]:
+        """获取可用的AI模型列表"""
+        # 从settings中获取启用的模型
+        enabled_text_models = [
+            {
+                "name": model.get("name"),
+                "provider": model.get("provider"),
+                "description": model.get("description", ""),
+                "enabled": model.get("enabled", True)
+            }
+            for model in settings.text_models
+            if model.get("enabled", True)
+        ]
+        
+        enabled_image_models = [
+            {
+                "name": model.get("name"),
+                "provider": model.get("provider"),
+                "description": model.get("description", ""),
+                "enabled": model.get("enabled", True)
+            }
+            for model in settings.image_models
+            if model.get("enabled", True)
+        ]
+        
+        enabled_embedding_models = [
+            {
+                "name": model.get("name"),
+                "provider": model.get("provider"),
+                "description": model.get("description", ""),
+                "enabled": model.get("enabled", True)
+            }
+            for model in settings.embedding_models
+            if model.get("enabled", True)
+        ]
+        
+        return {
+            "text_models": enabled_text_models,
+            "image_models": enabled_image_models,
+            "embedding_models": enabled_embedding_models,
+            "defaults": settings.model_defaults
+        }
+    
+    def _find_model_config(self, model_name: str, model_type: str) -> Optional[ModelConfig]:
+        """查找指定名称和类型的模型配置"""
+        if model_type == "text":
+            configs = self.text_model_configs
+        elif model_type == "image":
+            configs = self.image_model_configs
+        else:
+            return None
+        
+        for config in configs:
+            if config.name == model_name:
+                return config
+        return None
     
     async def generate_content_stream(
         self,

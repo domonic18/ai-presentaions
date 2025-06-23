@@ -86,8 +86,13 @@ class Settings(BaseSettings):
         """将允许的文件扩展名字符串转换为列表"""
         return [ext.strip().lower() for ext in v.split(",")]
     
-    # AI模型配置文件路径
+    # AI模型配置文件路径  
     models_config_file: str = "config/models.yaml"
+    
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # 在初始化时计算绝对路径
+        self.models_config_file = str(Path(__file__).parent.parent.parent.parent / "config" / "models.yaml")
     
     # 环境变量引用（用于在YAML中使用）
     openai_api_key: Optional[str] = None

@@ -478,48 +478,34 @@ async def get_available_models(
     current_user: User = Depends(get_current_user),
 ):
     """获取可用的AI模型列表"""
-    from app.core.config import settings
-    
     try:
-        # 获取模型配置（新的YAML格式）
-        text_models = settings.text_models
-        image_models = settings.image_models
-        embedding_models = settings.embedding_models
+        # 使用AI服务获取模型配置，已经处理了安全性和过滤
+        ai_service = PresentationAIService()
+        models = ai_service.get_available_models()
         
-        # 返回简化的模型信息（不包含敏感的API密钥）
-        return {
-            "text_models": [
-                {
-                    "name": model.get("name"),
-                    "provider": model.get("provider"),
-                    "description": model.get("description"),
-                    "enabled": model.get("enabled", True)
-                }
-                for model in text_models
-            ],
-            "image_models": [
-                {
-                    "name": model.get("name"),
-                    "provider": model.get("provider"),
-                    "description": model.get("description"),
-                    "enabled": model.get("enabled", True)
-                }
-                for model in image_models
-            ],
-            "embedding_models": [
-                {
-                    "name": model.get("name"),
-                    "provider": model.get("provider"),
-                    "description": model.get("description"),
-                    "enabled": model.get("enabled", True)
-                }
-                for model in embedding_models
-            ],
-            "defaults": settings.model_defaults
-        }
+        logger.info(
+            message="成功获取AI模型列表", 
+            extra_data={"model_count": {
+                "text": len(models.get("text_models", [])),
+                "image": len(models.get("image_models", [])),
+                "embedding": len(models.get("embedding_models", []))
+            }},
+            user_id=str(current_user.id),
+            operation="get_available_models"
+        )
+        
+        return models
     
     except Exception as e:
-        logger.error(f"获取模型配置失败: {str(e)}")
+        logger.error(
+            message="获取模型配置失败",
+            extra_data={"error": str(e)},
+            user_id=str(current_user.id),
+            operation="get_available_models_failed",
+            exception=e
+        )
+        
+        # 返回基本的空配置而不是引发异常
         return {
             "text_models": [],
             "image_models": [],

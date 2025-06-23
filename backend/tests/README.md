@@ -55,10 +55,16 @@ python run_tests.py
 
 # 运行特定测试文件
 python run_tests.py -f test_auth.py
+python run_tests.py -f test_presentations.py
+python run_tests.py -f test_ai_service.py
 
 # 运行特定标记的测试
-python run_tests.py -m auth
-python run_tests.py -m integration
+python run_tests.py -m auth          # 认证测试
+python run_tests.py -m integration   # 集成测试
+python run_tests.py -m unit          # 单元测试
+python run_tests.py -m models        # AI模型测试
+python run_tests.py -m generation    # AI生成测试
+python run_tests.py -m streaming     # 流式生成测试
 
 # 只设置测试环境（不运行测试）
 python run_tests.py -s
@@ -95,7 +101,8 @@ tests/
 ├── test_basic.py           # 基础功能测试
 ├── test_auth.py            # 认证功能测试
 ├── test_users.py           # 用户管理测试
-├── test_presentations.py   # 幻灯片管理测试
+├── test_presentations.py   # 幻灯片管理测试（集成测试）
+├── test_ai_service.py      # AI服务单元测试
 ├── test_files.py           # 文件上传测试
 └── README.md               # 本文件
 ```
@@ -103,9 +110,15 @@ tests/
 ## 测试标记
 
 - `@pytest.mark.integration` - 集成测试
+- `@pytest.mark.unit` - 单元测试
 - `@pytest.mark.auth` - 认证相关测试
 - `@pytest.mark.users` - 用户管理测试
 - `@pytest.mark.presentations` - 幻灯片管理测试
+- `@pytest.mark.models` - AI模型相关测试
+- `@pytest.mark.generation` - AI生成相关测试
+- `@pytest.mark.streaming` - 流式生成测试
+- `@pytest.mark.ai_service` - AI服务单元测试
+- `@pytest.mark.config` - 配置相关测试
 - `@pytest.mark.files` - 文件上传测试
 - `@pytest.mark.slow` - 慢速测试
 
@@ -306,10 +319,146 @@ python tests/test_database.py check
 python tests/test_database.py drop
 ```
 
+## 新增功能测试说明
+
+### AI模型管理测试 (`TestPresentationModels`)
+
+测试AI模型配置和获取功能：
+
+```bash
+# 运行AI模型相关测试
+python -m pytest -m models -v
+
+# 测试内容包括：
+# - 获取可用模型列表
+# - 模型信息结构验证
+# - 敏感信息过滤
+# - 权限控制
+```
+
+**主要测试点：**
+- ✅ 获取可用AI模型列表 (`GET /presentations/models`)
+- ✅ 验证返回的模型信息结构完整性
+- ✅ 确保API密钥等敏感信息不暴露给客户端
+- ✅ 验证权限控制（需要认证）
+
+### AI生成功能测试 (`TestPresentationGeneration`)
+
+测试AI生成任务的创建和管理：
+
+```bash
+# 运行AI生成相关测试
+python -m pytest -m generation -v
+
+# 测试内容包括：
+# - 创建生成任务
+# - 指定模型生成
+# - 生成状态查询
+# - 访问权限控制
+```
+
+**主要测试点：**
+- ✅ 创建AI生成任务 (`POST /presentations/generate`)
+- ✅ 支持指定模型名称的生成任务
+- ✅ 获取生成任务状态 (`GET /presentations/generate/status/{token}`)
+- ✅ 用户间的访问权限隔离
+- ✅ 参数验证和错误处理
+
+### 流式生成测试 (`TestPresentationStreaming`)
+
+测试实时流式生成功能：
+
+```bash
+# 运行流式生成测试
+python -m pytest -m streaming -v
+
+# 测试内容包括：
+# - 流式响应格式验证
+# - 指定模型的流式生成
+# - 会话管理
+# - 错误处理
+```
+
+**主要测试点：**
+- ✅ 流式生成接口 (`GET /presentations/generate/stream/{token}`)
+- ✅ 验证Server-Sent Events响应格式
+- ✅ 支持模型名称参数
+- ✅ 会话token验证和安全控制
+- ✅ 无效session处理
+
+### AI服务单元测试 (`TestPresentationAIService`)
+
+测试AI服务的核心逻辑：
+
+```bash
+# 运行AI服务单元测试
+python -m pytest -m ai_service -v
+
+# 测试内容包括：
+# - 模型配置管理
+# - 模型查找和验证
+# - 内容生成逻辑
+# - 错误处理机制
+```
+
+**主要测试点：**
+- ✅ 模型配置初始化和验证
+- ✅ 动态模型选择机制
+- ✅ 内容生成流的Mock测试
+- ✅ 错误场景处理
+- ✅ 状态机集成
+
+### 配置管理测试 (`TestAIConfiguration`)
+
+测试AI配置系统：
+
+```bash
+# 运行配置相关测试
+python -m pytest -m config -v
+
+# 测试内容包括：
+# - YAML配置解析
+# - 环境变量替换
+# - 模型过滤逻辑
+# - 默认配置验证
+```
+
+**主要测试点：**
+- ✅ YAML配置文件解析
+- ✅ 环境变量占位符替换
+- ✅ enabled状态过滤机制
+- ✅ 默认模型配置验证
+
+### 测试运行示例
+
+```bash
+# 运行所有新增的AI相关测试
+python -m pytest -m "models or generation or streaming or ai_service or config" -v
+
+# 运行特定功能的测试
+python -m pytest tests/test_presentations.py::TestPresentationModels -v
+python -m pytest tests/test_ai_service.py::TestPresentationAIService -v
+
+# 运行集成测试和单元测试组合
+python -m pytest -m "integration and models" -v  # AI模型集成测试
+python -m pytest -m "unit and ai_service" -v     # AI服务单元测试
+```
+
+### 测试覆盖的新增接口
+
+| 接口 | 方法 | 描述 | 测试类 |
+|------|------|------|--------|
+| `/presentations/models` | GET | 获取可用AI模型列表 | `TestPresentationModels` |
+| `/presentations/generate` | POST | 创建AI生成任务（支持model_name） | `TestPresentationGeneration` |
+| `/presentations/generate/status/{token}` | GET | 获取生成任务状态 | `TestPresentationGeneration` |
+| `/presentations/generate/stream/{token}` | GET | 流式生成内容 | `TestPresentationStreaming` |
+
 ---
 
 通过这种集成测试方法，我们确保了：
 - 测试反映真实的用户场景
 - 代码覆盖率高且有意义
 - 测试稳定可靠，适合自动化
+- AI功能的完整性和安全性
+- 多模型支持的正确性
 - 易于维护和扩展 
