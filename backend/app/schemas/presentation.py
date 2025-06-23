@@ -100,6 +100,7 @@ class GenerationRequest(BaseModel):
     slide_count: int = 10
     theme: str = "default"
     language: str = "zh-CN"
+    model_name: Optional[str] = None  # 指定使用的模型名称
     generation_options: Optional[Dict[str, Any]] = {
         "include_images": True,
         "include_charts": False,

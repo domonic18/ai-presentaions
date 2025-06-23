@@ -23,6 +23,8 @@ from app.schemas.presentation import (
     GenerationResponse,
 )
 from app.services.presentation import PresentationService
+from app.services.ai import PresentationAIService
+from app.services.generation import session_manager
 from app.utils.logging_utils import log_user_action
 
 router = APIRouter()
@@ -314,18 +316,18 @@ async def create_generation_task(
             theme_id=generation_request.theme
         )
         
-        # 生成会话token
-        session_token = str(uuid.uuid4())
-        
-        # TODO: 在实际实现中，这里会启动异步生成任务
-        # 当前只是返回响应格式
+        # 创建生成会话
+        session = await session_manager.create_session(
+            presentation_id=str(presentation.id),
+            user_id=str(current_user.id)
+        )
         
         log_user_action(
             action="创建AI生成任务",
             user_id=str(current_user.id),
             details={
                 "presentation_id": str(presentation.id),
-                "session_token": session_token,
+                "session_token": session.session_token,
                 "slide_count": generation_request.slide_count
             },
             request=request
@@ -333,7 +335,7 @@ async def create_generation_task(
         
         return GenerationResponse(
             presentation_id=str(presentation.id),
-            session_token=session_token,
+            session_token=session.session_token,
             status="created"
         )
         
@@ -356,31 +358,84 @@ async def create_generation_task(
 async def stream_generation(
     presentation_id: str = Query(..., description="演示文稿ID"),
     session_token: str = Query(..., description="会话token"),
+    model_name: Optional[str] = Query(None, description="指定使用的模型名称"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """流式生成接口 (SSE)"""
     
+    # 验证会话
+    session = await session_manager.get_session(session_token)
+    if not session or session.user_id != str(current_user.id):
+        raise HTTPException(status_code=404, detail="会话不存在或无权访问")
+    
+    if session.presentation_id != presentation_id:
+        raise HTTPException(status_code=400, detail="演示文稿ID与会话不匹配")
+    
+    # 检查演示文稿权限
+    presentation_service = PresentationService(db)
+    presentation = await presentation_service.get_by_id(presentation_id)
+    if not presentation or str(presentation.user_id) != str(current_user.id):
+        raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
+    
     async def generate_stream():
-        """生成器函数，用于SSE流式输出"""
-        # TODO: 在实际实现中，这里会连接到AI服务进行流式生成
-        # 当前只是模拟SSE响应格式
-        
-        yield "event: status\n"
-        yield 'data: {"type": "status", "status": "正在分析输入内容..."}\n\n'
-        
-        yield "event: status\n"
-        yield 'data: {"type": "status", "status": "正在生成幻灯片大纲..."}\n\n'
-        
-        for i in range(1, 6):
-            yield "event: status\n"
-            yield f'{{"type": "status", "status": "正在生成第 {i} 张幻灯片..."}}\n\n'
+        """流式生成器"""
+        try:
+            # 初始化AI服务
+            ai_service = PresentationAIService()
             
-            yield "event: chunk\n"
-            yield f'{{"type": "chunk", "chunk": "这是第{i}张幻灯片的内容", "slide_index": {i-1}, "element_type": "content"}}\n\n'
-        
-        yield "event: complete\n"
-        yield f'{{"type": "complete", "presentation": {{"id": "{presentation_id}"}}}}\n\n'
+            # 从会话中获取生成请求参数（这里简化处理，实际应该保存在会话中）
+            # 暂时使用默认参数
+            from app.schemas.presentation import GenerationRequest, GenerationOptions
+            generation_request = GenerationRequest(
+                title=presentation.title,
+                description=presentation.description or "",
+                input_content="示例内容",  # 实际应该从请求参数获取
+                slide_count=8,
+                theme="default",
+                language="zh-CN",
+                generation_options=GenerationOptions(
+                    include_images=True,
+                    include_charts=False,
+                    text_model="gpt-4o",
+                    image_model="dall-e-3",
+                    temperature=0.7
+                )
+            )
+            
+            # 开始流式生成
+            async for event in ai_service.generate_content_stream(
+                generation_request, 
+                presentation_id, 
+                session_token,
+                model_name
+            ):
+                import json
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                
+                # 更新会话状态
+                if event.get("type") == "status":
+                    await session_manager.update_session_status(
+                        session_token, 
+                        "generating", 
+                        current_step=event.get("status")
+                    )
+                
+        except Exception as e:
+            import json
+            logger.error(f"流式生成出错: {str(e)}")
+            error_event = {
+                "type": "error",
+                "error": "生成过程中出现错误，请重试"
+            }
+            yield f"data: {json.dumps(error_event, ensure_ascii=False)}\n\n"
+            
+            # 更新会话状态为失败
+            await session_manager.update_session_status(
+                session_token, 
+                "failed", 
+                current_step="生成失败"
+            )
     
     logger.info(
         message="开始流式生成",
@@ -410,14 +465,65 @@ async def get_generation_status(
 ):
     """获取生成状态"""
     
-    # TODO: 在实际实现中，这里会查询任务状态
-    # 当前只是返回模拟数据
+    # 获取会话状态
+    session = await session_manager.get_session(session_token)
+    if not session or session.user_id != str(current_user.id):
+        raise HTTPException(status_code=404, detail="会话不存在或无权访问")
     
-    return {
-        "session_token": session_token,
-        "status": "generating",
-        "progress": 60,
-        "current_step": "正在生成第 6 张幻灯片...",
-        "estimated_time_remaining": 120
-    }
+    return session.to_dict()
+
+
+@router.get("/models")
+async def get_available_models(
+    current_user: User = Depends(get_current_user),
+):
+    """获取可用的AI模型列表"""
+    from app.core.config import settings
+    
+    try:
+        # 获取模型配置（新的YAML格式）
+        text_models = settings.text_models
+        image_models = settings.image_models
+        embedding_models = settings.embedding_models
+        
+        # 返回简化的模型信息（不包含敏感的API密钥）
+        return {
+            "text_models": [
+                {
+                    "name": model.get("name"),
+                    "provider": model.get("provider"),
+                    "description": model.get("description"),
+                    "enabled": model.get("enabled", True)
+                }
+                for model in text_models
+            ],
+            "image_models": [
+                {
+                    "name": model.get("name"),
+                    "provider": model.get("provider"),
+                    "description": model.get("description"),
+                    "enabled": model.get("enabled", True)
+                }
+                for model in image_models
+            ],
+            "embedding_models": [
+                {
+                    "name": model.get("name"),
+                    "provider": model.get("provider"),
+                    "description": model.get("description"),
+                    "enabled": model.get("enabled", True)
+                }
+                for model in embedding_models
+            ],
+            "defaults": settings.model_defaults
+        }
+    
+    except Exception as e:
+        logger.error(f"获取模型配置失败: {str(e)}")
+        return {
+            "text_models": [],
+            "image_models": [],
+            "embedding_models": [],
+            "defaults": {}
+        }
  

@@ -6,6 +6,8 @@
 import json
 import os
 from typing import Any, Dict, List, Optional
+from pathlib import Path
+import yaml
 
 from pydantic_settings import BaseSettings
 from pydantic import field_validator, ConfigDict
@@ -84,19 +86,86 @@ class Settings(BaseSettings):
         """将允许的文件扩展名字符串转换为列表"""
         return [ext.strip().lower() for ext in v.split(",")]
     
-    # AI模型配置
-    text_models: str = "[]"
-    image_models: str = "[]"
-    embedding_models: str = "[]"
+    # AI模型配置文件路径
+    models_config_file: str = "config/models.yaml"
     
-    @field_validator("text_models", "image_models", "embedding_models")
-    @classmethod
-    def parse_model_config(cls, v: str) -> List[Dict[str, Any]]:
-        """解析AI模型配置JSON字符串"""
+    # 环境变量引用（用于在YAML中使用）
+    openai_api_key: Optional[str] = None
+    anthropic_api_key: Optional[str] = None
+    openrouter_api_key: Optional[str] = None
+    hk33smart_api_key: Optional[str] = None
+    silicon_api_key: Optional[str] = None
+    
+    def load_models_config(self) -> Dict[str, Any]:
+        """从YAML文件加载模型配置"""
+        config_path = Path(self.models_config_file)
+        
+        if not config_path.exists():
+            # 如果YAML文件不存在，返回空配置
+            return {
+                "text_models": [],
+                "image_models": [],
+                "embedding_models": [],
+                "defaults": {}
+            }
+        
         try:
-            return json.loads(v) if v else []
-        except json.JSONDecodeError:
-            return []
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config_content = f.read()
+                
+            # 替换环境变量引用
+            env_mappings = {
+                "${OPENAI_API_KEY}": self.openai_api_key,
+                "${ANTHROPIC_API_KEY}": self.anthropic_api_key,
+                "${OPENROUTER_API_KEY}": self.openrouter_api_key,
+                "${HK33SMART_API_KEY}": self.hk33smart_api_key,
+                "${SILICON_API_KEY}": self.silicon_api_key,
+            }
+            
+            for placeholder, value in env_mappings.items():
+                if value:
+                    config_content = config_content.replace(placeholder, value)
+                
+            config = yaml.safe_load(config_content)
+            
+            # 只返回启用的模型
+            for model_type in ["text_models", "image_models", "embedding_models"]:
+                if model_type in config:
+                    config[model_type] = [
+                        model for model in config[model_type] 
+                        if model.get("enabled", True)
+                    ]
+            
+            return config
+            
+        except (yaml.YAMLError, IOError) as e:
+            print(f"加载模型配置文件失败: {e}")
+            return {
+                "text_models": [],
+                "image_models": [],
+                "embedding_models": [],
+                "defaults": {}
+            }
+    
+    @property
+    def text_models(self) -> List[Dict[str, Any]]:
+        """获取文本模型配置"""
+        return self.load_models_config().get("text_models", [])
+    
+    @property
+    def image_models(self) -> List[Dict[str, Any]]:
+        """获取图像模型配置"""
+        return self.load_models_config().get("image_models", [])
+    
+    @property
+    def embedding_models(self) -> List[Dict[str, Any]]:
+        """获取嵌入模型配置"""
+        return self.load_models_config().get("embedding_models", [])
+    
+    @property
+    def model_defaults(self) -> Dict[str, str]:
+        """获取默认模型配置"""
+        return self.load_models_config().get("defaults", {})
     
     # 向量数据库配置
     chroma_host: str = "localhost"
