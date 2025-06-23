@@ -37,7 +37,56 @@
 3. **错误处理**：始终处理可能的异常和错误情况
 4. **类型安全**：充分利用TypeScript和Python类型提示
 
-## 前端开发规范
+## 前端开发规范 - Ant Design标准
+
+### UI组件设计规范
+
+#### 🎨 色彩系统（严格遵循）
+- **输入框文字颜色**：必须使用 `text-gray-900`（深灰色，确保清晰可读）
+- **标签文字颜色**：必须使用 `text-gray-800`（深灰色）
+- **占位符颜色**：必须使用 `placeholder-gray-400`（浅灰色，但仍可见）
+- **次要文字**：`text-gray-600`（中灰色，用于辅助信息）
+- **链接文字**：`text-blue-600` + `hover:text-blue-500`
+
+#### 🚫 绝对禁止的样式
+- ❌ 使用浅灰色作为输入框文字颜色（如 `text-gray-400`、`text-gray-500`）
+- ❌ 输入框文字颜色与占位符颜色相同
+- ❌ 缺少聚焦状态样式
+- ❌ 缺少错误状态样式
+- ❌ 硬编码颜色值
+
+#### ✅ 必须遵循的样式标准
+- 输入框背景：`bg-white`
+- 边框样式：`border-gray-300 rounded-md shadow-sm`
+- 聚焦状态：`focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none`
+- 悬停状态：`hover:border-gray-400`
+- 错误状态：`border-red-300 focus:border-red-500 focus:ring-red-500`
+- 过渡动画：`transition-all duration-200`
+
+#### 标准组件模板
+
+**Input组件样式：**
+```css
+block w-full rounded-md border transition-all duration-200
+text-gray-900 bg-white placeholder-gray-400
+border-gray-300 shadow-sm
+focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none
+hover:border-gray-400
+disabled:bg-gray-50 disabled:text-gray-500 disabled:border-gray-200 disabled:cursor-not-allowed
+```
+
+**Button组件样式：**
+```css
+/* 主要按钮 */
+bg-blue-600 text-white border-blue-600
+hover:bg-blue-700 hover:border-blue-700 hover:shadow-md
+focus:ring-blue-500 active:bg-blue-800
+
+/* 次要按钮 */
+bg-gray-100 text-gray-900 border-gray-200
+hover:bg-gray-200 hover:border-gray-300 hover:shadow-sm
+focus:ring-gray-500 active:bg-gray-300
+```
 
 ### React组件开发
 ```typescript
@@ -272,6 +321,26 @@ class Settings(BaseSettings):
 - 生产环境配置独立管理
 - 使用`workspace/`目录进行数据持久化
 
+## UI组件开发检查清单
+
+### 创建新组件时
+- [ ] 文字颜色使用 `text-gray-900`
+- [ ] 占位符颜色使用 `placeholder-gray-400`
+- [ ] 实现聚焦状态样式
+- [ ] 实现悬停状态样式
+- [ ] 实现错误状态样式
+- [ ] 实现禁用状态样式
+- [ ] 添加过渡动画
+- [ ] 支持键盘导航
+- [ ] 提供无障碍支持
+
+### 代码审查时
+- [ ] 检查文字对比度
+- [ ] 验证交互状态
+- [ ] 测试键盘导航
+- [ ] 确认错误处理
+- [ ] 验证响应式布局
+
 ## 代码审查清单
 
 ### 提交前检查
@@ -282,6 +351,7 @@ class Settings(BaseSettings):
 - [ ] 没有硬编码的魔法数字或字符串
 - [ ] 错误处理完整
 - [ ] 导入语句整理且无unused imports
+- [ ] UI组件符合Ant Design标准
 
 ### 性能和安全
 - [ ] 没有明显的性能瓶颈
@@ -291,4 +361,4 @@ class Settings(BaseSettings):
 
 ---
 
-**遵循这些规则，确保代码质量和项目一致性。在生成任何代码时，请参考相应的规范和示例。** 
+**遵循这些规则，确保代码质量和项目一致性。在生成任何代码时，请参考相应的规范和示例。特别注意UI组件必须严格遵循Ant Design标准，确保用户界面的一致性和可读性。** 
