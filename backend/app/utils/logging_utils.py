@@ -115,7 +115,7 @@ def log_business_operation(operation_name: str = None):
         else:
             return sync_wrapper
     
-    return decorator
+    return decorator 
 
 
 # 向后兼容的便捷函数（已弃用，建议直接使用get_logger()）

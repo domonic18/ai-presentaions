@@ -45,7 +45,17 @@ class GenerationSession:
                 estimated_total_time = elapsed_time * 100 / self.progress
                 self.estimated_time_remaining = max(0, estimated_total_time - elapsed_time)
             
-            logger.info(f"会话 {self.session_token} 状态更新: {status}, 进度: {self.progress}%")
+            logger.info(
+                message="会话状态更新",
+                extra_data={
+                    "session_token": self.session_token,
+                    "status": status,
+                    "progress": self.progress,
+                    "current_step": self.current_step
+                },
+                user_id=self.user_id,
+                operation="session_status_update"
+            )
     
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
@@ -84,7 +94,15 @@ class GenerationSessionManager:
         if self._cleanup_task is None or self._cleanup_task.done():
             self._cleanup_task = asyncio.create_task(self._cleanup_expired_sessions())
         
-        logger.info(f"创建生成会话: {session_token}, 演示文稿: {presentation_id}")
+        logger.info(
+            message="创建生成会话",
+            extra_data={
+                "session_token": session_token,
+                "presentation_id": presentation_id
+            },
+            user_id=user_id,
+            operation="session_create"
+        )
         return session
     
     async def get_session(self, session_token: str) -> Optional[GenerationSession]:
@@ -108,8 +126,14 @@ class GenerationSessionManager:
     async def remove_session(self, session_token: str) -> bool:
         """移除会话"""
         if session_token in self._sessions:
+            session = self._sessions[session_token]
             del self._sessions[session_token]
-            logger.info(f"移除生成会话: {session_token}")
+            logger.info(
+                message="移除生成会话",
+                extra_data={"session_token": session_token},
+                user_id=session.user_id,
+                operation="session_remove"
+            )
             return True
         return False
     
@@ -135,12 +159,22 @@ class GenerationSessionManager:
                     await self.remove_session(token)
                 
                 if expired_sessions:
-                    logger.info(f"清理了 {len(expired_sessions)} 个过期会话")
+                    logger.system_event(
+                        event="清理过期会话",
+                        details={
+                            "expired_count": len(expired_sessions),
+                            "expired_sessions": expired_sessions
+                        }
+                    )
                 
                 await asyncio.sleep(self._cleanup_interval)
                 
             except Exception as e:
-                logger.error(f"清理过期会话时出错: {str(e)}")
+                logger.error(
+                    message="清理过期会话时出错",
+                    operation="session_cleanup_error",
+                    exception=e
+                )
                 await asyncio.sleep(60)
 
 

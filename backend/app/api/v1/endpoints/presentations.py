@@ -427,7 +427,16 @@ async def stream_generation(
                 
         except Exception as e:
             import json
-            logger.error(f"流式生成出错: {str(e)}")
+            logger.error(
+                message="流式生成出错",
+                operation="stream_generation_error",
+                exception=e,
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "session_token": session_token
+                },
+                user_id=str(current_user.id)
+            )
             error_event = {
                 "type": "error",
                 "error": "生成过程中出现错误，请重试"

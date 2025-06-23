@@ -148,7 +148,9 @@ class Settings(BaseSettings):
             return config
             
         except (yaml.YAMLError, IOError) as e:
-            print(f"加载模型配置文件失败: {e}")
+            # 使用标准logging而不是print，因为此时统一日志系统可能还未初始化
+            import logging
+            logging.warning(f"加载模型配置文件失败: {e}")
             return {
                 "text_models": [],
                 "image_models": [],

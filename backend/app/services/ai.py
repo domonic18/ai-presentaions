@@ -15,6 +15,7 @@ import yaml
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.core.mlflow_integration import ensure_mlflow_initialized, get_mlflow_tracker
 from app.schemas.presentation import GenerationRequest
 
 logger = get_logger(__name__)
@@ -84,6 +85,10 @@ class PresentationAIService:
         # 设置默认模型配置
         self.default_text_model = self.text_model_configs[0] if self.text_model_configs else None
         self.default_image_model = self.image_model_configs[0] if self.image_model_configs else None
+        
+        # 初始化MLflow跟踪
+        self.mlflow_tracker = get_mlflow_tracker()
+        ensure_mlflow_initialized()
     
     def get_text_model_by_name(self, model_name: str) -> Optional[ModelConfig]:
         """根据名称获取文本模型配置"""
@@ -165,7 +170,15 @@ class PresentationAIService:
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """流式生成幻灯片内容"""
         
-        logger.info(f"开始生成演示文稿，ID: {presentation_id}, Session: {session_token}")
+        logger.ai_operation(
+            operation="开始生成演示文稿",
+            details={
+                "presentation_id": presentation_id,
+                "session_token": session_token,
+                "slide_count": request.slide_count,
+                "ai_model_name": ai_model_name
+            }
+        )
         
         # 获取要使用的模型配置
         text_model = self.get_text_model_by_name(ai_model_name) if ai_model_name else self.default_text_model
@@ -177,6 +190,48 @@ class PresentationAIService:
             }
             return
         
+        # 开始MLflow运行
+        run_name = f"presentation_generation_{session_token[:8]}"
+        tags = {
+            "presentation_id": presentation_id,
+            "session_token": session_token,
+            "model_name": text_model.name,
+            "slide_count": str(request.slide_count)
+        }
+        
+        # 确保MLflow已初始化
+        if self.mlflow_tracker.is_initialized:
+            # 使用MLflow上下文管理器确保OpenAI API调用被正确记录
+            import mlflow
+            
+            with mlflow.start_run(run_name=run_name, tags=tags) as mlflow_run:
+                # 记录生成参数
+                params = {
+                    "model_name": text_model.name,
+                    "slide_count": request.slide_count,
+                    "language": request.language,
+                    "theme": request.theme,
+                    "temperature": request.generation_options.get('temperature', 0.7) if request.generation_options else 0.7,
+                    "include_images": request.generation_options.get('include_images', False) if request.generation_options else False
+                }
+                mlflow.log_params(params)
+                
+                # 在MLflow运行上下文中执行生成
+                async for result in self._execute_generation_in_context(request, text_model, presentation_id, session_token):
+                    yield result
+        else:
+            # 如果MLflow未初始化，直接执行生成
+            async for result in self._execute_generation_in_context(request, text_model, presentation_id, session_token):
+                yield result
+    
+    async def _execute_generation_in_context(
+        self,
+        request: GenerationRequest,
+        text_model: ModelConfig,
+        presentation_id: str,
+        session_token: str
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """在正确的上下文中执行生成逻辑"""
         try:
             # 阶段1: 分析输入内容
             yield StatusUpdate("正在分析输入内容...").to_dict()
@@ -246,8 +301,35 @@ class PresentationAIService:
                 }
             }
             
+            # 记录成功指标
+            if self.mlflow_tracker.is_initialized:
+                import mlflow
+                metrics = {
+                    "generation_success": 1.0,
+                    "slides_generated": float(request.slide_count)
+                }
+                mlflow.log_metrics(metrics)
+            
         except Exception as e:
-            logger.error(f"生成过程中出现错误: {str(e)}")
+            logger.error(
+                message="生成过程中出现错误",
+                operation="stream_generation_error",
+                exception=e,
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "session_token": session_token
+                }
+            )
+            
+            # 记录失败指标
+            if self.mlflow_tracker.is_initialized:
+                import mlflow
+                metrics = {
+                    "generation_success": 0.0,
+                    "error_occurred": 1.0
+                }
+                mlflow.log_metrics(metrics)
+            
             yield {
                 "type": "error",
                 "error": "生成过程中出现错误，请重试"
@@ -259,24 +341,37 @@ class PresentationAIService:
         
         try:
             client = model_config.get_client()
+            
+            # 确保在当前MLflow运行中记录API调用
+            temperature = request.generation_options.get('temperature', 0.7) if request.generation_options else 0.7
             response = await client.chat.completions.create(
                 model=model_config.name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的演示文稿大纲生成专家。"},
                     {"role": "user", "content": outline_prompt}
                 ],
-                temperature=request.generation_options.temperature
+                temperature=temperature
             )
             
             # 解析大纲
             outline_text = response.choices[0].message.content
             outline = self._parse_outline(outline_text, request.slide_count)
             
-            logger.info(f"生成大纲成功，共 {len(outline)} 张幻灯片")
+            logger.ai_operation(
+                operation="生成大纲成功",
+                details={
+                    "outline_count": len(outline),
+                    "slide_count": request.slide_count
+                }
+            )
             return outline
             
         except Exception as e:
-            logger.error(f"生成大纲失败: {str(e)}")
+            logger.error(
+                message="生成大纲失败",
+                operation="generate_outline_error",
+                exception=e
+            )
             # 返回默认大纲
             return self._create_default_outline(request)
     
@@ -296,20 +391,28 @@ class PresentationAIService:
         
         try:
             client = model_config.get_client()
+            
+            # 确保在当前MLflow运行中记录API调用
+            temperature = request.generation_options.get('temperature', 0.7) if request.generation_options else 0.7
             response = await client.chat.completions.create(
                 model=model_config.name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的幻灯片内容生成专家。"},
                     {"role": "user", "content": content_prompt}
                 ],
-                temperature=request.generation_options.temperature
+                temperature=temperature
             )
             
             content = response.choices[0].message.content
             return self._parse_slide_content(content, slide_outline)
             
         except Exception as e:
-            logger.error(f"生成第 {slide_index + 1} 张幻灯片内容失败: {str(e)}")
+            logger.error(
+                message=f"生成第 {slide_index + 1} 张幻灯片内容失败",
+                operation="generate_slide_content_error",
+                exception=e,
+                extra_data={"slide_index": slide_index}
+            )
             return self._create_default_slide_content(slide_index)
     
     async def _generate_image(self, image_prompt: str, model_config: ModelConfig) -> Optional[str]:
@@ -323,7 +426,12 @@ class PresentationAIService:
             return f"https://via.placeholder.com/800x600/4339e6/ffffff?text=Generated+Image"
             
         except Exception as e:
-            logger.error(f"生成图片失败: {str(e)}")
+            logger.error(
+                message="生成图片失败",
+                operation="generate_image_error",
+                exception=e,
+                extra_data={"image_prompt": image_prompt}
+            )
             return None
     
     def _build_outline_prompt(self, request: GenerationRequest) -> str:
