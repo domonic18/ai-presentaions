@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -21,11 +20,8 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 const LoginPage: React.FC = () => {
-  const router = useRouter();
   const dispatch = useAppDispatch();
-  const { isLoading, error, isAuthenticated } = useAppSelector(
-    (state: RootState) => state.auth
-  );
+  const { isLoading, error } = useAppSelector((state: RootState) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
 
   const {
@@ -41,17 +37,10 @@ const LoginPage: React.FC = () => {
     dispatch(clearError());
   }, [dispatch]);
 
-  // 如果已登录，重定向到dashboard
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.push("/dashboard");
-    }
-  }, [isAuthenticated, router]);
-
   const onSubmit = async (data: LoginFormData) => {
     try {
       await dispatch(login(data)).unwrap();
-      router.push("/dashboard");
+      // 登录成功后，AuthProvider会自动处理重定向
     } catch (err) {
       // 错误已经在Redux中处理
       console.error("登录失败:", err);

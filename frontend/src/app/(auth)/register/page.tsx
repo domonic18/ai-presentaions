@@ -33,9 +33,7 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 const RegisterPage: React.FC = () => {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { isLoading, error, isAuthenticated } = useAppSelector(
-    (state: RootState) => state.auth
-  );
+  const { isLoading, error } = useAppSelector((state: RootState) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
@@ -52,13 +50,6 @@ const RegisterPage: React.FC = () => {
   useEffect(() => {
     dispatch(clearError());
   }, [dispatch]);
-
-  // 如果已登录，重定向到dashboard
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.push("/dashboard");
-    }
-  }, [isAuthenticated, router]);
 
   const onSubmit = async (data: RegisterFormData) => {
     try {

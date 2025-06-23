@@ -7,6 +7,7 @@ interface AuthState {
   tokens: AuthTokens | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isInitialized: boolean;
   error: string | null;
 }
 
@@ -15,6 +16,7 @@ const initialState: AuthState = {
   tokens: null,
   isAuthenticated: false,
   isLoading: false,
+  isInitialized: false,
   error: null,
 };
 
@@ -48,6 +50,7 @@ const authSlice = createSlice({
       state.user = null;
       state.tokens = null;
       state.isAuthenticated = false;
+      state.isInitialized = true;
       state.error = null;
       localStorage.removeItem("auth_tokens");
     },
@@ -57,6 +60,7 @@ const authSlice = createSlice({
     setTokens: (state, action: PayloadAction<AuthTokens>) => {
       state.tokens = action.payload;
       state.isAuthenticated = true;
+      state.isInitialized = true;
       localStorage.setItem("auth_tokens", JSON.stringify(action.payload));
     },
     loadTokensFromStorage: (state) => {
@@ -69,8 +73,12 @@ const authSlice = createSlice({
         } catch (error) {
           console.error("加载认证信息失败:", error);
           localStorage.removeItem("auth_tokens");
+          state.isAuthenticated = false;
         }
+      } else {
+        state.isAuthenticated = false;
       }
+      state.isInitialized = true;
     },
   },
   extraReducers: (builder) => {
@@ -84,10 +92,12 @@ const authSlice = createSlice({
         state.isLoading = false;
         state.tokens = action.payload;
         state.isAuthenticated = true;
+        state.isInitialized = true;
         localStorage.setItem("auth_tokens", JSON.stringify(action.payload));
       })
       .addCase(login.rejected, (state, action) => {
         state.isLoading = false;
+        state.isInitialized = true;
         state.error = action.error.message || "登录失败";
       })
       // Register
@@ -98,12 +108,14 @@ const authSlice = createSlice({
       .addCase(register.fulfilled, (state, action) => {
         state.isLoading = false;
         state.user = action.payload;
+        state.isInitialized = true;
         // 注册成功后，用户需要重新登录
         state.tokens = null;
         state.isAuthenticated = false;
       })
       .addCase(register.rejected, (state, action) => {
         state.isLoading = false;
+        state.isInitialized = true;
         state.error = action.error.message || "注册失败";
       })
       // Fetch current user
@@ -113,9 +125,11 @@ const authSlice = createSlice({
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.isLoading = false;
         state.user = action.payload;
+        state.isInitialized = true;
       })
       .addCase(fetchCurrentUser.rejected, (state, action) => {
         state.isLoading = false;
+        state.isInitialized = true;
         state.error = action.error.message || "获取用户信息失败";
       });
   },

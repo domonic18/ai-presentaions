@@ -2,27 +2,10 @@
 
 import { Sparkles, Wand2, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import Button from "../components/ui/Button";
 
 export default function HomePage() {
   const router = useRouter();
-
-  useEffect(() => {
-    // 检查是否已登录
-    const authData = localStorage.getItem("auth_tokens");
-    if (authData) {
-      try {
-        const tokens = JSON.parse(authData);
-        if (tokens.access_token) {
-          router.push("/dashboard");
-          return;
-        }
-      } catch {
-        localStorage.removeItem("auth_tokens");
-      }
-    }
-  }, [router]);
 
   const handleGetStarted = () => {
     router.push("/login");

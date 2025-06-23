@@ -8,14 +8,13 @@ import {
   Plus,
   Search,
   Trash2,
+  User,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { useAppDispatch, useAppSelector } from "../../hooks/redux";
-import { loadTokensFromStorage } from "../../store/slices/authSlice";
 import {
   deletePresentation,
   fetchPresentations,
@@ -35,19 +34,7 @@ const DashboardPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showDropdown, setShowDropdown] = useState<string | null>(null);
 
-  // 初始化时加载认证信息
-  useEffect(() => {
-    dispatch(loadTokensFromStorage());
-  }, [dispatch]);
-
-  // 检查认证状态
-  useEffect(() => {
-    if (!isAuthenticated) {
-      router.push("/login");
-      return;
-    }
-  }, [isAuthenticated, router]);
-
+  // 加载演示文稿数据
   useEffect(() => {
     if (isAuthenticated) {
       dispatch(
@@ -99,14 +86,7 @@ const DashboardPage: React.FC = () => {
       p.description.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
-
+  // 如果正在加载数据，显示加载状态
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -147,13 +127,9 @@ const DashboardPage: React.FC = () => {
             <div className="flex items-center space-x-4">
               <div className="relative">
                 <button className="flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                  <Image
-                    className="h-8 w-8 rounded-full"
-                    src="/api/placeholder/32/32"
-                    alt="用户头像"
-                    width={32}
-                    height={32}
-                  />
+                  <div className="h-8 w-8 rounded-full bg-gray-300 flex items-center justify-center">
+                    <User className="h-5 w-5 text-gray-600" />
+                  </div>
                 </button>
               </div>
             </div>
@@ -207,14 +183,21 @@ const DashboardPage: React.FC = () => {
                 className="group bg-white rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer"
               >
                 <div className="aspect-w-16 aspect-h-9 bg-gray-100 rounded-t-lg overflow-hidden">
-                  <Image
-                    src="/api/placeholder/400/225"
-                    alt={presentation.title}
-                    className="w-full h-40 object-cover group-hover:opacity-75 transition-opacity"
-                    width={400}
-                    height={225}
+                  <div
+                    className="w-full h-40 bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center group-hover:opacity-75 transition-opacity cursor-pointer"
                     onClick={() => handleEdit(presentation.id)}
-                  />
+                  >
+                    <div className="text-center">
+                      <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-2">
+                        <span className="text-white font-bold text-lg">
+                          {presentation.title.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <p className="text-blue-700 text-sm font-medium">
+                        {presentation.slide_count} 页
+                      </p>
+                    </div>
+                  </div>
                 </div>
                 <div className="p-4">
                   <div className="flex items-start justify-between">
