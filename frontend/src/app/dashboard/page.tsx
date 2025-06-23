@@ -4,9 +4,11 @@ import {
   Edit,
   Eye,
   Filter,
+  LogOut,
   MoreVertical,
   Plus,
   Search,
+  Settings,
   Trash2,
   User,
 } from "lucide-react";
@@ -15,6 +17,7 @@ import React, { useEffect, useState } from "react";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { useAppDispatch, useAppSelector } from "../../hooks/redux";
+import { logout } from "../../store/slices/authSlice";
 import {
   deletePresentation,
   fetchPresentations,
@@ -33,6 +36,7 @@ const DashboardPage: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [showDropdown, setShowDropdown] = useState<string | null>(null);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
   // 加载演示文稿数据
   useEffect(() => {
@@ -52,6 +56,24 @@ const DashboardPage: React.FC = () => {
     pagination.limit,
     searchTerm,
   ]);
+
+  // 点击外部关闭菜单
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest(".user-menu-container")) {
+        setShowUserMenu(false);
+      }
+      if (!target.closest(".dropdown-container")) {
+        setShowDropdown(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   const handleCreateNew = () => {
     router.push("/create");
@@ -78,6 +100,12 @@ const DashboardPage: React.FC = () => {
   const handleSearch = (value: string) => {
     setSearchTerm(value);
     dispatch(setPagination({ page: 1 })); // 搜索时重置到第一页
+  };
+
+  const handleLogout = () => {
+    dispatch(logout());
+    setShowUserMenu(false);
+    router.push("/");
   };
 
   const filteredPresentations = presentations.filter(
@@ -125,12 +153,45 @@ const DashboardPage: React.FC = () => {
               </a>
             </nav>
             <div className="flex items-center space-x-4">
-              <div className="relative">
-                <button className="flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+              <div className="relative user-menu-container">
+                <button
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 hover:bg-gray-100 transition-colors p-1"
+                >
                   <div className="h-8 w-8 rounded-full bg-gray-300 flex items-center justify-center">
                     <User className="h-5 w-5 text-gray-600" />
                   </div>
                 </button>
+
+                {/* 用户下拉菜单 */}
+                {showUserMenu && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg ring-1 ring-black ring-opacity-5 z-20">
+                    <div className="py-1">
+                      <button
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                      >
+                        <User className="mr-3 h-4 w-4" />
+                        个人资料
+                      </button>
+                      <button
+                        onClick={() => setShowUserMenu(false)}
+                        className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                      >
+                        <Settings className="mr-3 h-4 w-4" />
+                        设置
+                      </button>
+                      <hr className="my-1 border-gray-200" />
+                      <button
+                        onClick={handleLogout}
+                        className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <LogOut className="mr-3 h-4 w-4" />
+                        退出登录
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -218,7 +279,7 @@ const DashboardPage: React.FC = () => {
                         <span>{presentation.slide_count} 页</span>
                       </div>
                     </div>
-                    <div className="relative ml-2">
+                    <div className="relative ml-2 dropdown-container">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -228,7 +289,7 @@ const DashboardPage: React.FC = () => {
                               : presentation.id
                           );
                         }}
-                        className="p-1 rounded-full hover:bg-gray-100"
+                        className="p-1 rounded-full hover:bg-gray-100 transition-colors"
                       >
                         <MoreVertical className="h-4 w-4 text-gray-400" />
                       </button>
@@ -242,7 +303,7 @@ const DashboardPage: React.FC = () => {
                                 handleView(presentation.id);
                                 setShowDropdown(null);
                               }}
-                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                             >
                               <Eye className="mr-3 h-4 w-4" />
                               预览
@@ -253,7 +314,7 @@ const DashboardPage: React.FC = () => {
                                 handleEdit(presentation.id);
                                 setShowDropdown(null);
                               }}
-                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                             >
                               <Edit className="mr-3 h-4 w-4" />
                               编辑
@@ -264,7 +325,7 @@ const DashboardPage: React.FC = () => {
                                 handleDelete(presentation.id);
                                 setShowDropdown(null);
                               }}
-                              className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
+                              className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                             >
                               <Trash2 className="mr-3 h-4 w-4" />
                               删除

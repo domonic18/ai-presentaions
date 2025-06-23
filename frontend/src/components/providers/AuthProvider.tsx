@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useAppDispatch, useAppSelector } from "../../hooks/redux";
 import { loadTokensFromStorage } from "../../store/slices/authSlice";
 
@@ -22,12 +22,15 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     (state) => state.auth
   );
 
+  // 使用ref来避免无限重新渲染
+  const previousIsAuthenticated = useRef<boolean | null>(null);
+
   // 应用启动时初始化认证状态
   useEffect(() => {
     dispatch(loadTokensFromStorage());
   }, [dispatch]);
 
-  // 路由保护逻辑
+  // 路由保护逻辑 - 监听认证状态和初始化状态的变化
   useEffect(() => {
     if (!isInitialized) {
       // 认证状态未初始化，等待
@@ -46,13 +49,24 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       currentPath.startsWith(route)
     );
 
-    if (isProtectedRoute && !isAuthenticated) {
+    // 如果认证状态发生变化（从未认证变为已认证）
+    if (isAuthenticated && !previousIsAuthenticated.current && isAuthRoute) {
+      // 用户刚刚登录成功，重定向到dashboard
+      router.push("/dashboard");
+    } else if (!isAuthenticated && isProtectedRoute) {
       // 访问受保护路由但未认证，重定向到登录页
       router.push("/login");
-    } else if (isAuthRoute && isAuthenticated) {
-      // 已认证用户访问登录/注册页，重定向到dashboard
+    } else if (
+      isAuthenticated &&
+      isAuthRoute &&
+      previousIsAuthenticated.current !== null
+    ) {
+      // 已认证用户直接访问登录/注册页（非首次认证状态变化），重定向到dashboard
       router.push("/dashboard");
     }
+
+    // 更新之前的认证状态
+    previousIsAuthenticated.current = isAuthenticated;
   }, [isAuthenticated, isInitialized, router]);
 
   // 如果认证状态未初始化，显示加载状态
