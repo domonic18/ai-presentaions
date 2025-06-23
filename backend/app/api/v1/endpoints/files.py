@@ -14,8 +14,6 @@ from app.core.deps import get_current_user
 from app.core.logging import get_logger
 from app.models.user import User
 from app.schemas.presentation import FileUploadResponse
-from app.utils.logging_utils import log_file_operation
-
 router = APIRouter()
 logger = get_logger(__name__)
 
@@ -117,10 +115,11 @@ async def upload_file(
             "file_url": file_url
         }
         
-        log_file_operation(
+        logger.file_operation(
             operation="文件上传成功",
             file_info=file_info,
-            request=request
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None)
         )
         
         logger.info(

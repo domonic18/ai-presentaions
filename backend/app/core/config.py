@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 3600
     
     # 文件存储配置
-    upload_dir: str = "./workspace/uploads"
+    upload_dir: str = "../workspace/uploads"
     max_upload_size: int = 10485760  # 10MB
     allowed_extensions: str = "jpg,jpeg,png,gif,pdf,doc,docx,txt,ppt,pptx"
     
@@ -92,7 +92,11 @@ class Settings(BaseSettings):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         # 在初始化时计算绝对路径
-        self.models_config_file = str(Path(__file__).parent.parent.parent.parent / "config" / "models.yaml")
+        project_root = Path(__file__).parent.parent.parent.parent
+        self.models_config_file = str(project_root / "config" / "models.yaml")
+        # 确保workspace路径指向项目根目录
+        self.upload_dir = str(project_root / "workspace" / "uploads")
+        self.log_file = str(project_root / "workspace" / "log" / "backend.log")
     
     # 环境变量引用（用于在YAML中使用）
     openai_api_key: Optional[str] = None

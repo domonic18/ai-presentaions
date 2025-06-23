@@ -290,8 +290,11 @@ def get_logger(name: str = __name__) -> UnifiedLogger:
 
 def setup_logging():
     """配置日志系统"""
-    # 确保日志目录存在
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "workspace", "log")
+    # 确保日志目录存在 - 指向项目根目录的workspace
+    # __file__ 是 backend/app/core/logging.py
+    # 需要向上4级目录到达项目根目录
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+    log_dir = os.path.join(project_root, "workspace", "log")
     os.makedirs(log_dir, exist_ok=True)
     
     # 配置根日志记录器
