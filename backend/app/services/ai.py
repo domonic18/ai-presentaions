@@ -161,14 +161,14 @@ class PresentationAIService:
         request: GenerationRequest,
         presentation_id: str,
         session_token: str,
-        model_name: Optional[str] = None
+        ai_model_name: Optional[str] = None
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """流式生成幻灯片内容"""
         
         logger.info(f"开始生成演示文稿，ID: {presentation_id}, Session: {session_token}")
         
         # 获取要使用的模型配置
-        text_model = self.get_text_model_by_name(model_name) if model_name else self.default_text_model
+        text_model = self.get_text_model_by_name(ai_model_name) if ai_model_name else self.default_text_model
         
         if not text_model:
             yield {

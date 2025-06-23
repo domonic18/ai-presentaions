@@ -52,6 +52,7 @@ class GenerationSession:
         return {
             "session_token": self.session_token,
             "presentation_id": self.presentation_id,
+            "user_id": self.user_id,
             "status": self.status,
             "progress": self.progress,
             "current_step": self.current_step,

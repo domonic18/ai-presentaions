@@ -2,10 +2,13 @@
 AI模型配置相关的API路由
 """
 
-from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Query
+from typing import Dict, Any, Optional
+from fastapi import APIRouter, Query, Depends
 
+from app.core.deps import get_current_user
 from app.core.logging import get_logger
+from app.models.user import User
+from app.services.ai import PresentationAIService
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -13,62 +16,114 @@ logger = get_logger(__name__)
 
 @router.get("/")
 async def get_available_models(
-    model_type: Optional[str] = Query(None, description="模型类型 (text, image)")
+    model_type: Optional[str] = Query(None, description="模型类型 (text, image, embedding)"),
+    current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """获取可用AI模型"""
+    """获取可用AI模型列表"""
+    try:
+        # 使用AI服务获取实际的模型配置
+        ai_service = PresentationAIService()
+        models = ai_service.get_available_models()
+        
+        # 根据类型过滤（如果指定了类型）
+        if model_type:
+            if model_type == "text":
+                filtered_models = models.get("text_models", [])
+            elif model_type == "image":
+                filtered_models = models.get("image_models", [])
+            elif model_type == "embedding":
+                filtered_models = models.get("embedding_models", [])
+            else:
+                filtered_models = []
+            
+            logger.info(
+                message="获取AI模型列表（按类型过滤）",
+                extra_data={
+                    "model_type": model_type, 
+                    "count": len(filtered_models)
+                },
+                user_id=str(current_user.id),
+                operation="get_models_filtered"
+            )
+            
+            return {
+                "models": filtered_models,
+                "type": model_type
+            }
+        else:
+            # 返回所有模型，按原格式
+            logger.info(
+                message="获取完整AI模型配置", 
+                extra_data={
+                    "model_count": {
+                        "text": len(models.get("text_models", [])),
+                        "image": len(models.get("image_models", [])),
+                        "embedding": len(models.get("embedding_models", []))
+                    }
+                },
+                user_id=str(current_user.id),
+                operation="get_all_models"
+            )
+            
+            return models
     
-    # TODO: 在实际实现中，这里会从配置文件或数据库中读取可用模型
-    # 当前返回模拟数据以匹配API文档格式
-    
-    all_models = [
-        {
-            "name": "GPT-4o",
-            "type": "text",
-            "provider": "OpenAI",
-            "capabilities": ["generation", "analysis"],
-            "cost_per_token": 0.00003,
-            "max_tokens": 128000,
-            "is_available": True
-        },
-        {
-            "name": "GPT-3.5-Turbo",
-            "type": "text",
-            "provider": "OpenAI",
-            "capabilities": ["generation"],
-            "cost_per_token": 0.000002,
-            "max_tokens": 16385,
-            "is_available": True
-        },
-        {
-            "name": "DALL-E-3",
-            "type": "image",
-            "provider": "OpenAI",
-            "supported_sizes": ["1024x1024", "1792x1024"],
-            "cost_per_image": 0.040,
-            "is_available": True
-        },
-        {
-            "name": "DALL-E-2",
-            "type": "image",
-            "provider": "OpenAI",
-            "supported_sizes": ["1024x1024", "512x512", "256x256"],
-            "cost_per_image": 0.020,
-            "is_available": True
+    except Exception as e:
+        logger.error(
+            message="获取模型配置失败",
+            extra_data={"error": str(e), "model_type": model_type},
+            user_id=str(current_user.id),
+            operation="get_models_failed",
+            exception=e
+        )
+        
+        # 返回基本的空配置
+        empty_response = {
+            "text_models": [],
+            "image_models": [],
+            "embedding_models": [],
+            "defaults": {}
         }
-    ]
+        
+        if model_type:
+            return {
+                "models": [],
+                "type": model_type
+            }
+        else:
+            return empty_response
+
+
+@router.get("/defaults")
+async def get_default_models(
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """获取默认模型配置"""
+    try:
+        ai_service = PresentationAIService()
+        models = ai_service.get_available_models()
+        
+        defaults = models.get("defaults", {})
+        
+        logger.info(
+            message="获取默认模型配置",
+            extra_data={"defaults": defaults},
+            user_id=str(current_user.id),
+            operation="get_default_models"
+        )
+        
+        return {
+            "defaults": defaults
+        }
     
-    # 根据类型过滤
-    if model_type:
-        filtered_models = [model for model in all_models if model["type"] == model_type]
-    else:
-        filtered_models = all_models
-    
-    logger.info(
-        message="获取AI模型列表",
-        extra_data={"model_type": model_type, "count": len(filtered_models)},
-        operation="get_models"
-    )
-    
-    return {
-        "models": filtered_models
-    } 
+    except Exception as e:
+        logger.error(
+            message="获取默认模型配置失败",
+            extra_data={"error": str(e)},
+            user_id=str(current_user.id),
+            operation="get_default_models_failed",
+            exception=e
+        )
+        
+        return {
+            "defaults": {}
+        } 

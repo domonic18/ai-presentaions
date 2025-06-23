@@ -108,6 +108,9 @@ async def get_presentations(
     )
 
 
+
+
+
 @router.get("/{presentation_id}", response_model=PresentationDetailResponse)
 async def get_presentation(
     request: Request,
@@ -354,11 +357,11 @@ async def create_generation_task(
         raise HTTPException(status_code=500, detail=f"生成任务创建失败: {str(e)}")
 
 
-@router.get("/generate/stream")
+@router.get("/generate/stream/{session_token}")
 async def stream_generation(
-    presentation_id: str = Query(..., description="演示文稿ID"),
-    session_token: str = Query(..., description="会话token"),
-    model_name: Optional[str] = Query(None, description="指定使用的模型名称"),
+    session_token: str = Path(..., description="会话token"),
+    presentation_id: Optional[str] = Query(None, description="演示文稿ID"),
+    ai_model_name: Optional[str] = Query(None, description="指定使用的AI模型名称"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -369,7 +372,10 @@ async def stream_generation(
     if not session or session.user_id != str(current_user.id):
         raise HTTPException(status_code=404, detail="会话不存在或无权访问")
     
-    if session.presentation_id != presentation_id:
+    # 如果没有提供presentation_id，使用会话中的
+    if presentation_id is None:
+        presentation_id = session.presentation_id
+    elif session.presentation_id != presentation_id:
         raise HTTPException(status_code=400, detail="演示文稿ID与会话不匹配")
     
     # 检查演示文稿权限
@@ -386,7 +392,7 @@ async def stream_generation(
             
             # 从会话中获取生成请求参数（这里简化处理，实际应该保存在会话中）
             # 暂时使用默认参数
-            from app.schemas.presentation import GenerationRequest, GenerationOptions
+            from app.schemas.presentation import GenerationRequest
             generation_request = GenerationRequest(
                 title=presentation.title,
                 description=presentation.description or "",
@@ -394,13 +400,13 @@ async def stream_generation(
                 slide_count=8,
                 theme="default",
                 language="zh-CN",
-                generation_options=GenerationOptions(
-                    include_images=True,
-                    include_charts=False,
-                    text_model="gpt-4o",
-                    image_model="dall-e-3",
-                    temperature=0.7
-                )
+                generation_options={
+                    "include_images": True,
+                    "include_charts": False,
+                    "text_model": "gpt-4o",
+                    "image_model": "dall-e-3",
+                    "temperature": 0.7
+                }
             )
             
             # 开始流式生成
@@ -408,7 +414,7 @@ async def stream_generation(
                 generation_request, 
                 presentation_id, 
                 session_token,
-                model_name
+                ai_model_name
             ):
                 import json
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
@@ -473,43 +479,5 @@ async def get_generation_status(
     return session.to_dict()
 
 
-@router.get("/models")
-async def get_available_models(
-    current_user: User = Depends(get_current_user),
-):
-    """获取可用的AI模型列表"""
-    try:
-        # 使用AI服务获取模型配置，已经处理了安全性和过滤
-        ai_service = PresentationAIService()
-        models = ai_service.get_available_models()
-        
-        logger.info(
-            message="成功获取AI模型列表", 
-            extra_data={"model_count": {
-                "text": len(models.get("text_models", [])),
-                "image": len(models.get("image_models", [])),
-                "embedding": len(models.get("embedding_models", []))
-            }},
-            user_id=str(current_user.id),
-            operation="get_available_models"
-        )
-        
-        return models
-    
-    except Exception as e:
-        logger.error(
-            message="获取模型配置失败",
-            extra_data={"error": str(e)},
-            user_id=str(current_user.id),
-            operation="get_available_models_failed",
-            exception=e
-        )
-        
-        # 返回基本的空配置而不是引发异常
-        return {
-            "text_models": [],
-            "image_models": [],
-            "embedding_models": [],
-            "defaults": {}
-        }
+
  
