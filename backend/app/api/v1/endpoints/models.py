@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Depends
 from app.core.deps import get_current_user
 from app.core.logging import get_logger
 from app.models.user import User
-from app.services.ai import PresentationAIService
+from app.services.ai.presentation_ai_service import PresentationAIService
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -17,6 +17,7 @@ logger = get_logger(__name__)
 @router.get("/")
 async def get_available_models(
     model_type: Optional[str] = Query(None, description="模型类型 (text, image, embedding)"),
+    current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取可用AI模型列表"""
     try:
@@ -41,6 +42,7 @@ async def get_available_models(
                     "model_type": model_type, 
                     "count": len(filtered_models)
                 },
+                user_id=str(current_user.id),
                 operation="get_models_filtered"
             )
             
@@ -59,6 +61,7 @@ async def get_available_models(
                         "embedding": len(models.get("embedding_models", []))
                     }
                 },
+                user_id=str(current_user.id),
                 operation="get_all_models"
             )
             
@@ -68,6 +71,7 @@ async def get_available_models(
         logger.error(
             message="获取模型配置失败",
             extra_data={"error": str(e), "model_type": model_type},
+            user_id=str(current_user.id),
             operation="get_models_failed",
             exception=e
         )

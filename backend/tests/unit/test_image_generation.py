@@ -9,7 +9,8 @@ import json
 from unittest.mock import Mock, patch, AsyncMock
 from typing import Dict, Any, List
 
-from app.services.ai import PresentationAIService, ModelConfig
+from app.services.ai.presentation_ai_service import PresentationAIService
+from app.services.ai.base.models import ModelConfig
 from app.schemas.presentation import GenerationRequest
 from app.prompts import get_prompt_manager
 

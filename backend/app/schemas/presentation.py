@@ -6,7 +6,7 @@
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SlideContent(BaseModel):
@@ -97,7 +97,7 @@ class GenerationRequest(BaseModel):
     title: str
     description: str
     input_content: str
-    slide_count: int = 10
+    slide_count: int = Field(default=10, ge=3, le=20, description="幻灯片数量，3-20之间")
     theme: str = "default"
     language: str = "zh-CN"
     ai_model_name: Optional[str] = None  # 指定使用的AI模型名称

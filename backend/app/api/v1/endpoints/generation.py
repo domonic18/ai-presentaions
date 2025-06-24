@@ -16,7 +16,7 @@ from app.schemas.presentation import (
     GenerationResponse,
 )
 from app.services.presentation import PresentationService
-from app.services.ai import PresentationAIService
+from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.generation import session_manager
 
 router = APIRouter()

@@ -7,7 +7,7 @@ import pytest
 import asyncio
 from unittest.mock import Mock, patch, AsyncMock
 from app.core.mlflow_integration import MLflowTracker, ensure_mlflow_initialized
-from app.services.ai import PresentationAIService
+from app.services.ai.presentation_ai_service import PresentationAIService
 from app.schemas.presentation import GenerationRequest
 
 
@@ -71,8 +71,8 @@ class TestMLflowIntegration:
         session_token = "test-session-456"
         
         # 模拟API调用
-        with patch.object(ai_service, '_generate_outline', new_callable=AsyncMock) as mock_outline:
-            with patch.object(ai_service, '_generate_slide_content', new_callable=AsyncMock) as mock_content:
+        with patch.object(ai_service.outline_generator, 'generate', new_callable=AsyncMock) as mock_outline:
+            with patch.object(ai_service.slide_generator, 'generate_slide_content', new_callable=AsyncMock) as mock_content:
                 mock_outline.return_value = [
                     {"title": "标题1", "content": "内容1"},
                     {"title": "标题2", "content": "内容2"},
@@ -119,7 +119,7 @@ class TestOpenAIMLflowAutolog:
         # 确保MLflow已初始化
         ensure_mlflow_initialized()
         
-        from app.services.ai import ModelConfig
+        from app.services.ai.base.models import ModelConfig
         import openai
         
         # 创建一个测试模型配置
@@ -204,7 +204,7 @@ class TestOpenAIMLflowAutolog:
             title="集成测试演示文稿",
             description="测试完整的MLflow集成",
             input_content="这是一个简单的测试内容",
-            slide_count=1,
+            slide_count=3,
             language="zh-CN"
         )
         
