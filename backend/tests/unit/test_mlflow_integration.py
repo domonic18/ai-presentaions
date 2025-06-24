@@ -120,15 +120,15 @@ class TestMLflowConfiguration:
         
         # 测试运行上下文管理
         if tracker.is_initialized:
-            # 测试开始运行
+        # 测试开始运行
             run = tracker.start_run(run_name="test_run")
             
             # 验证返回值
             assert run is not None, "start_run应该返回运行对象"
-            
+        
             # 测试结束运行
-            tracker.end_run()
-            
+        tracker.end_run()
+        
             # 测试参数记录
             test_params = {"test_param": "test_value"}
             tracker.log_params(test_params)

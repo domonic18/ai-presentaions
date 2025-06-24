@@ -19,6 +19,11 @@ class PresentationAIService(BaseAIClient):
     
     def __init__(self):
         super().__init__()
+        
+        # 确保MLflow状态干净
+        if self.mlflow_tracker:
+            self.mlflow_tracker._ensure_clean_state()
+            
         self.outline_generator = OutlineGenerator()
         self.slide_generator = SlideGenerator()
         self.image_generator = ImageGenerator()

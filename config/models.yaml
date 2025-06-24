@@ -9,6 +9,9 @@ text_models:
     provider: "openai"
     description: "Qwen3-32B"
     enabled: true
+    # 推理参数配置
+    temperature: 0.7
+    max_tokens: 1000
 
   - name: "gpt-4.1"
     api_key: "${HK33SMART_API_KEY}"
@@ -16,6 +19,9 @@ text_models:
     provider: "openai"
     description: "GPT-4.1"
     enabled: true
+    # 推理参数配置
+    temperature: 0.6
+    max_tokens: 1200
 
   # 示例：其他服务商的模型配置
   # - name: "claude-3-haiku"
@@ -33,6 +39,9 @@ image_models:
     provider: "openai"
     description: "Kolors - 经典图像生成模型"
     enabled: true
+    # 图像生成参数（如果支持）
+    quality: "standard"
+    size: "1024x1024"
 
   - name: "dall-e-3"
     api_key: "${HK33SMART_API_KEY}"
@@ -40,7 +49,10 @@ image_models:
     provider: "openai"
     description: "DALL-E 3 - 高质量图像生成"
     enabled: false
-    
+    # 图像生成参数
+    quality: "hd"
+    size: "1024x1024"
+
   # 示例：其他图像生成服务
   # - name: "midjourney"
   #   api_key: "${MIDJOURNEY_API_KEY}"

@@ -35,8 +35,8 @@ class TestStreaming:
                 timeout=5      # 添加超时
             )
             assert response.status_code == 200
-            
-            # 验证响应头
+        
+        # 验证响应头
             assert response.headers.get("content-type") == "text/event-stream; charset=utf-8"
             assert "Cache-Control" in response.headers
             assert "Connection" in response.headers
@@ -193,7 +193,7 @@ class TestStreaming:
             # 验证CORS头（如果配置了）
             if "Access-Control-Allow-Origin" in headers:
                 assert headers.get("Access-Control-Allow-Origin") is not None
-                
+                    
             # 立即关闭连接
             response.close()
         except requests.RequestException as e:
@@ -247,6 +247,7 @@ class TestStreaming:
             assert response2.status_code == 200
             response2.close()
             
+            # 验证两个会话token不同
             assert session_token1 != session_token2
         except requests.RequestException as e:
             # 如果发生请求异常，记录并跳过
@@ -269,7 +270,7 @@ class TestStreaming:
         session_token = create_response.json()["session_token"]
         
         try:
-            # 第一次访问
+        # 第一次访问
             response1 = client.session.get(
                 f"{client.base_url}/generate/stream/{session_token}",
                 stream=False,
@@ -277,14 +278,14 @@ class TestStreaming:
             )
             assert response1.status_code == 200
             response1.close()
-            
+        
             # 第二次访问同一会话
             response2 = client.session.get(
                 f"{client.base_url}/generate/stream/{session_token}",
                 stream=False,
                 timeout=5
             )
-            # 根据实现可能有不同的行为，这里接受多种可能的状态码
+        # 根据实现可能有不同的行为，这里接受多种可能的状态码
             assert response2.status_code in [200, 404, 409]
             response2.close()
         except requests.RequestException as e:

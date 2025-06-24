@@ -80,45 +80,49 @@ class ImageGenerator(BaseGenerator):
         """调用图像生成API，包含MLflow追踪"""
         # 确保MLflow已初始化
         if self.mlflow_tracker.is_initialized:
-            # 开始一个嵌套的MLflow运行用于这次图像生成调用
+            # 安全地开始一个嵌套的MLflow运行用于这次图像生成调用
             run_name = f"{model_config.name}_ImageGeneration"
-            run = self.mlflow_tracker.start_run(run_name=run_name)
+            run = self.mlflow_tracker.start_nested_run(run_name=run_name)
             
             try:
-                # 记录调用参数
-                self.mlflow_tracker.log_params({
-                    "model_name": model_config.name,
-                    "model_provider": model_config.provider,
-                    "prompt_length": len(prompt),
-                    "generator_class": self.__class__.__name__,
-                    "image_size": "1024x1024",  # 默认图像尺寸
-                    "quality": "standard"       # 默认质量
-                })
+                # 只有在成功启动运行时才记录参数
+                if run:
+                    # 记录调用参数
+                    self.mlflow_tracker.log_params({
+                        "model_name": model_config.name,
+                        "model_provider": model_config.provider,
+                        "prompt_length": len(prompt),
+                        "generator_class": self.__class__.__name__,
+                        "image_size": model_config.size,
+                        "quality": model_config.quality
+                    })
                 
                 # 调用图像生成API
                 client = model_config.get_client()
                 response = await client.images.generate(
                     model=model_config.name,
                     prompt=prompt,
-                    size="1024x1024",
-                    quality="standard",
+                    size=model_config.size,
+                    quality=model_config.quality,
                     n=1
                 )
                 
                 # 获取生成的图像URL
                 image_url = response.data[0].url if response.data else None
                 
-                # 记录响应指标
-                self.mlflow_tracker.log_metrics({
-                    "success": 1.0 if image_url else 0.0,
-                    "response_data_count": len(response.data) if response.data else 0,
-                    "prompt_chars": len(prompt)
-                })
+                # 只有在成功启动运行时才记录指标
+                if run:
+                    # 记录响应指标
+                    self.mlflow_tracker.log_metrics({
+                        "success": 1.0 if image_url else 0.0,
+                        "response_data_count": len(response.data) if response.data else 0,
+                        "prompt_chars": len(prompt)
+                    })
                 
                 return image_url
                 
             finally:
-                # 结束MLflow运行
+                # 只有在成功启动运行时才结束运行
                 if run:
                     self.mlflow_tracker.end_run()
         else:
@@ -132,8 +136,8 @@ class ImageGenerator(BaseGenerator):
             response = await client.images.generate(
                 model=model_config.name,
                 prompt=prompt,
-                size="1024x1024",
-                quality="standard",
+                size=model_config.size,
+                quality=model_config.quality,
                 n=1
             )
             return response.data[0].url if response.data else None 

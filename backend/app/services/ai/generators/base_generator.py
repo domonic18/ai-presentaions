@@ -23,25 +23,31 @@ class BaseGenerator(BaseAIClient):
         model_config: ModelConfig,
         system_prompt: str,
         user_prompt: str,
-        temperature: float = 0.7,
-        max_tokens: int = 1000
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None
     ) -> str:
         """调用AI模型生成内容，包含MLflow追踪"""
+        # 使用模型配置中的参数，如果没有传入具体值的话
+        actual_temperature = temperature if temperature is not None else model_config.temperature
+        actual_max_tokens = max_tokens if max_tokens is not None else model_config.max_tokens
+        
         # 确保MLflow已初始化
         if self.mlflow_tracker.is_initialized:
-            # 开始一个嵌套的MLflow运行用于这次AI调用
+            # 安全地开始一个嵌套的MLflow运行用于这次AI调用
             run_name = f"{model_config.name}_{self.__class__.__name__}"
-            run = self.mlflow_tracker.start_run(run_name=run_name)
+            run = self.mlflow_tracker.start_nested_run(run_name=run_name)
             
             try:
-                # 记录调用参数
-                self.mlflow_tracker.log_params({
-                    "model_name": model_config.name,
-                    "model_provider": model_config.provider,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                    "generator_class": self.__class__.__name__
-                })
+                # 只有在成功启动运行时才记录参数
+                if run:
+                    # 记录调用参数
+                    self.mlflow_tracker.log_params({
+                        "model_name": model_config.name,
+                        "model_provider": model_config.provider,
+                        "temperature": actual_temperature,
+                        "max_tokens": actual_max_tokens,
+                        "generator_class": self.__class__.__name__
+                    })
                 
                 # 调用AI模型
                 client = model_config.get_client()
@@ -51,23 +57,25 @@ class BaseGenerator(BaseAIClient):
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt}
                     ],
-                    temperature=temperature,
-                    max_tokens=max_tokens
+                    temperature=actual_temperature,
+                    max_tokens=actual_max_tokens
                 )
                 
-                # 记录响应指标
-                content = response.choices[0].message.content
-                self.mlflow_tracker.log_metrics({
-                    "response_length": len(content) if content else 0,
-                    "prompt_tokens": response.usage.prompt_tokens if hasattr(response, 'usage') and response.usage else 0,
-                    "completion_tokens": response.usage.completion_tokens if hasattr(response, 'usage') and response.usage else 0,
-                    "total_tokens": response.usage.total_tokens if hasattr(response, 'usage') and response.usage else 0
-                })
+                # 只有在成功启动运行时才记录指标
+                if run:
+                    # 记录响应指标
+                    content = response.choices[0].message.content
+                    self.mlflow_tracker.log_metrics({
+                        "response_length": len(content) if content else 0,
+                        "prompt_tokens": response.usage.prompt_tokens if hasattr(response, 'usage') and response.usage else 0,
+                        "completion_tokens": response.usage.completion_tokens if hasattr(response, 'usage') and response.usage else 0,
+                        "total_tokens": response.usage.total_tokens if hasattr(response, 'usage') and response.usage else 0
+                    })
                 
-                return content
+                return response.choices[0].message.content
                 
             finally:
-                # 结束MLflow运行
+                # 只有在成功启动运行时才结束运行
                 if run:
                     self.mlflow_tracker.end_run()
         else:
@@ -84,8 +92,8 @@ class BaseGenerator(BaseAIClient):
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ],
-                temperature=temperature,
-                max_tokens=max_tokens
+                temperature=actual_temperature,
+                max_tokens=actual_max_tokens
             )
             return response.choices[0].message.content
     

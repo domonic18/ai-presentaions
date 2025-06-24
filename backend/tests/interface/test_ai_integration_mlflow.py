@@ -270,8 +270,8 @@ class TestOpenAIMLflowAutolog:
         
         # 测试在AI服务上下文中的运行管理
         if tracker.is_initialized:
-            # 测试开始运行
-            run = tracker.start_run("ai_test_run")
+            # 测试安全开始运行
+            run = tracker.start_nested_run("ai_test_run")
             
             # 记录AI相关参数
             tracker.log_params({

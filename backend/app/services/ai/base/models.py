@@ -16,6 +16,14 @@ class ModelConfig:
         self.enabled = config_dict.get("enabled", True)
         self.provider = config_dict.get("provider", "openai")
         self.description = config_dict.get("description", "")
+        
+        # 文本生成参数
+        self.temperature = config_dict.get("temperature", 0.7)
+        self.max_tokens = config_dict.get("max_tokens", 1000)
+        
+        # 图像生成参数
+        self.quality = config_dict.get("quality", "standard")
+        self.size = config_dict.get("size", "1024x1024")
     
     def get_client(self) -> openai.AsyncOpenAI:
         """获取异步OpenAI客户端"""

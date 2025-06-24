@@ -20,6 +20,7 @@ class MLflowTracker:
     def __init__(self):
         self.is_initialized = False
         self.autolog_enabled = False
+        self._ensure_clean_state()
         
     def initialize(self):
         """初始化MLflow"""
@@ -121,7 +122,7 @@ class MLflowTracker:
             )
             return False
     
-    def start_run(self, run_name: Optional[str] = None, tags: Optional[Dict[str, Any]] = None):
+    def start_run(self, run_name: Optional[str] = None, tags: Optional[Dict[str, Any]] = None, nested: bool = False):
         """开始MLflow运行"""
         if not self.is_initialized:
             self.initialize()
@@ -130,10 +131,23 @@ class MLflowTracker:
             return None
             
         try:
-            run = mlflow.start_run(run_name=run_name, tags=tags)
+            # 如果已有活跃运行且不是嵌套运行，则启动嵌套运行
+            if self.is_run_active() and not nested:
+                logger.info(
+                    message="检测到活跃的MLflow运行，启动嵌套运行",
+                    extra_data={"run_name": run_name},
+                    operation="mlflow_nested_run_start"
+                )
+                nested = True
+            
+            run = mlflow.start_run(run_name=run_name, tags=tags, nested=nested)
             logger.info(
                 message="开始MLflow运行",
-                extra_data={"run_id": run.info.run_id, "run_name": run_name},
+                extra_data={
+                    "run_id": run.info.run_id, 
+                    "run_name": run_name,
+                    "nested": nested
+                },
                 operation="mlflow_run_start"
             )
             return run
@@ -226,11 +240,80 @@ class MLflowTracker:
         try:
             return mlflow.active_run()
         except Exception:
-            return None
+                             return None
+    
+    def _ensure_clean_state(self):
+        """确保MLflow处于干净状态，结束任何未关闭的运行"""
+        try:
+            # 检查是否有活跃的运行
+            active_run = mlflow.active_run()
+            if active_run:
+                logger.warning(
+                    message="检测到未关闭的MLflow运行，正在清理",
+                    extra_data={"run_id": active_run.info.run_id},
+                    operation="mlflow_cleanup_active_run"
+                )
+                mlflow.end_run()
+        except Exception as e:
+            # 忽略清理过程中的错误
+            logger.warning(
+                message="MLflow状态清理时出现错误，将忽略",
+                extra_data={"error": str(e)},
+                operation="mlflow_cleanup_error"
+            )
     
     def is_run_active(self) -> bool:
         """检查是否有活跃的MLflow运行"""
         return self.get_active_run() is not None
+    
+    def start_nested_run(self, run_name: Optional[str] = None, tags: Optional[Dict[str, Any]] = None):
+        """安全地启动嵌套运行，如果没有父运行则启动普通运行"""
+        if not self.is_initialized:
+            self.initialize()
+            
+        if not self.is_initialized:
+            return None
+            
+        try:
+            # 总是尝试启动嵌套运行，MLflow会自动处理是否需要嵌套
+            run = mlflow.start_run(run_name=run_name, tags=tags, nested=True)
+            logger.info(
+                message="启动嵌套MLflow运行",
+                extra_data={
+                    "run_id": run.info.run_id, 
+                    "run_name": run_name
+                },
+                operation="mlflow_nested_run_start"
+            )
+            return run
+        except Exception as e:
+            # 如果嵌套失败，尝试普通运行
+            try:
+                if self.is_run_active():
+                    logger.warning(
+                        message="嵌套运行失败，跳过MLflow记录",
+                        extra_data={"error": str(e)},
+                        operation="mlflow_nested_run_skip"
+                    )
+                    return None
+                else:
+                    run = mlflow.start_run(run_name=run_name, tags=tags, nested=False)
+                    logger.info(
+                        message="启动普通MLflow运行",
+                        extra_data={
+                            "run_id": run.info.run_id, 
+                            "run_name": run_name
+                        },
+                        operation="mlflow_normal_run_start"
+                    )
+                    return run
+            except Exception as e2:
+                logger.error(
+                    message="启动MLflow运行完全失败",
+                    operation="mlflow_run_start_complete_failure",
+                    exception=e2
+                )
+                return None
 
 
 # 全局MLflow跟踪器实例

@@ -31,13 +31,13 @@ class TitleGenerator(BaseGenerator):
         system_prompt = "你是一个专业的标题生成专家。请根据给定的文章内容生成一个简洁、吸引人的标题。"
         user_prompt = f"请为以下内容生成一个合适的标题：\n\n{content[:1000]}"
         
-        # 调用AI模型
+        # 调用AI模型（对于标题生成，使用较高的temperature和较小的max_tokens）
         response_text = await self._call_ai_model(
             model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
-            temperature=0.8,
-            max_tokens=100
+            temperature=0.8,  # 标题生成需要更高的创造性
+            max_tokens=100    # 标题通常较短
         )
         
         return response_text.strip().strip('"').strip()
