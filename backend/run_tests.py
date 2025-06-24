@@ -15,7 +15,7 @@ from pathlib import Path
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
-from tests.test_database import create_test_database, setup_test_database, truncate_test_tables
+from tests.unit.test_database import create_test_database, setup_test_database, truncate_test_tables
 
 
 def check_server_running(url: str = "http://localhost:8000", timeout: int = 5) -> bool:

@@ -34,8 +34,8 @@ class TestFiles:
         assert "file_url" in data
         assert "file_name" in data
         assert "file_size" in data
-        assert "content_type" in data
-        assert data["content_type"] == "image/png"
+        assert "mime_type" in data
+        assert data["mime_type"] == "image/png"
     
     def test_upload_document_success(self, authenticated_user):
         """测试上传文档成功"""
@@ -51,7 +51,7 @@ class TestFiles:
         assert response.status_code == 200
         data = response.json()
         assert "file_url" in data
-        assert data["content_type"] == "text/plain"
+        assert data["mime_type"] == "text/plain"
     
     def test_upload_file_too_large(self, authenticated_user):
         """测试上传文件过大"""

@@ -15,7 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.user import User
-from tests.test_database import create_test_database, setup_test_database, truncate_test_tables
+from tests.unit.test_database import create_test_database, setup_test_database, truncate_test_tables
 
 
 # 测试服务器配置
@@ -243,6 +243,16 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "presentations: 幻灯片管理测试")
     config.addinivalue_line("markers", "files: 文件上传测试")
     config.addinivalue_line("markers", "slow: 慢速测试")
+    config.addinivalue_line("markers", "models: AI模型相关测试")
+    config.addinivalue_line("markers", "generation: 内容生成相关测试")
+    config.addinivalue_line("markers", "streaming: 流式生成测试")
+    config.addinivalue_line("markers", "ai_service: AI服务单元测试")
+    config.addinivalue_line("markers", "config: 配置相关测试")
+    config.addinivalue_line("markers", "image_generation: 图像生成测试")
+    config.addinivalue_line("markers", "text_generation: 文本生成测试")
+    config.addinivalue_line("markers", "mlflow: MLflow集成测试")
+    config.addinivalue_line("markers", "openai: OpenAI API集成测试")
+    config.addinivalue_line("markers", "unit: 单元测试")
 
 
 # 测试运行前的检查

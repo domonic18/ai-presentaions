@@ -23,7 +23,7 @@ class TestPromptTemplateLoading:
     def setup_method(self):
         """测试前准备"""
         self.prompt_manager = get_prompt_manager()
-        self.prompts_dir = Path(__file__).parent.parent / "app" / "prompts"
+        self.prompts_dir = Path(__file__).parent.parent.parent / "app" / "prompts"
     
     def test_prompt_manager_initialization(self):
         """测试Prompt管理器初始化"""
