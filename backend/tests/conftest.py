@@ -245,6 +245,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "slow: 慢速测试")
     config.addinivalue_line("markers", "models: AI模型相关测试")
     config.addinivalue_line("markers", "generation: 内容生成相关测试")
+    config.addinivalue_line("markers", "outline: 大纲生成相关测试")
     config.addinivalue_line("markers", "streaming: 流式生成测试")
     config.addinivalue_line("markers", "ai_service: AI服务单元测试")
     config.addinivalue_line("markers", "config: 配置相关测试")

@@ -243,22 +243,21 @@ class TestGeneration:
         assert data["status"] == "created"
     
     def test_create_generation_with_invalid_slide_count(self, authenticated_user):
-        """测试创建生成任务时使用无效的幻灯片数量"""
+        """测试无效的幻灯片数量"""
         client = authenticated_user["client"]
         
-        # 测试幻灯片数量过大
-        invalid_data = {
-            "title": "无效幻灯片数量测试",
-            "description": "测试无效的幻灯片数量",
+        # 测试过少的幻灯片数量
+        generation_data = {
+            "title": "测试幻灯片",
+            "description": "测试描述",
             "input_content": "测试内容",
-            "slide_count": 1000  # 假设这个数量超出了限制
+            "slide_count": 1  # 小于最小值3
         }
         
-        response = client.post("/generate/create", json=invalid_data)
-        # 可能返回200（被调整为合理范围）或422（验证错误）
-        assert response.status_code in [200, 422]
+        response = client.post("/generate/create", json=generation_data)
+        assert response.status_code == 422
         
-        # 测试幻灯片数量为0
-        invalid_data["slide_count"] = 0
-        response = client.post("/generate/create", json=invalid_data)
-        assert response.status_code in [200, 422] 
+        # 测试过多的幻灯片数量
+        generation_data["slide_count"] = 25  # 大于最大值20
+        response = client.post("/generate/create", json=generation_data)
+        assert response.status_code == 422 
