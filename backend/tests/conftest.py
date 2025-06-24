@@ -29,14 +29,18 @@ os.environ["DB_NAME"] = "ai_ppt_test_db"
 class HTTPTestClient:
     """HTTP测试客户端类 - 封装HTTP请求"""
     
-    def __init__(self, base_url: str = TEST_API_BASE):
+    def __init__(self, base_url: str = TEST_API_BASE, default_timeout: int = 180):
         self.base_url = base_url
+        self.default_timeout = default_timeout
         self.session = requests.Session()
         self.session.headers.update({"Content-Type": "application/json"})
     
     def request(self, method: str, path: str, **kwargs) -> requests.Response:
         """发送HTTP请求"""
         url = f"{self.base_url}{path}"
+        # 如果没有指定timeout，使用默认超时
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = self.default_timeout
         return self.session.request(method, url, **kwargs)
     
     def get(self, path: str, **kwargs) -> requests.Response:
@@ -68,6 +72,10 @@ class HTTPTestClient:
         if "headers" in kwargs:
             headers.update(kwargs["headers"])
             del kwargs["headers"]
+        
+        # 设置默认超时
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = self.default_timeout
         
         # 直接使用requests.post，让它自动设置multipart Content-Type
         return requests.post(url, files=files, headers=headers, **kwargs)

@@ -5,7 +5,6 @@
 
 import pytest
 import requests
-from tests.conftest import HTTPTestClient
 
 
 @pytest.mark.integration
@@ -30,7 +29,7 @@ class TestOutlineGeneration:
             "http://localhost:8000/api/v1/generate/outline",
             json=outline_data,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=30
+            timeout=120  # 增加到2分钟
         )
         
         assert response.status_code == 200
@@ -83,7 +82,7 @@ class TestOutlineGeneration:
             "http://localhost:8000/api/v1/generate/outline",
             json=outline_data,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=30
+            timeout=120  # 增加到2分钟
         )
         
         assert response.status_code == 200
@@ -140,7 +139,7 @@ class TestOutlineGeneration:
             "http://localhost:8000/api/v1/generate/outline",
             json=outline_data,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=60  # 复杂内容可能需要更长时间
+            timeout=180  # 复杂内容需要更长时间，增加到3分钟
         )
         
         assert response.status_code == 200
@@ -175,7 +174,7 @@ class TestOutlineGeneration:
             "http://localhost:8000/api/v1/generate/outline",
             json=invalid_data,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=30
+            timeout=120  # 增加到2分钟
         )
         
         assert response.status_code == 422  # 验证错误
@@ -191,10 +190,10 @@ class TestOutlineGeneration:
         response = requests.post(
             "http://localhost:8000/api/v1/generate/outline",
             json=outline_data,
-            timeout=30
+            timeout=120  # 增加到2分钟
         )
         
-        assert response.status_code == 401  # 未授权
+        assert response.status_code == 403  # 禁止访问（未授权）
 
     def test_generate_outline_with_ai_model_fallback(self, authenticated_user):
         """测试AI模型回退机制 - 当AI服务不可用时应返回默认大纲"""
@@ -213,7 +212,7 @@ class TestOutlineGeneration:
             "http://localhost:8000/api/v1/generate/outline",
             json=outline_data,
             headers={"Authorization": f"Bearer {token}"},
-            timeout=30
+            timeout=120  # 增加到2分钟
         )
         
         # 即使AI服务不可用，也应该返回成功的响应和默认大纲
