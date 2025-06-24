@@ -93,6 +93,75 @@ async def create_generation_task(
         raise HTTPException(status_code=500, detail=f"生成任务创建失败: {str(e)}") from e
 
 
+@router.post("/outline")
+async def generate_outline(
+    request: Request,
+    generation_request: GenerationRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """生成幻灯片大纲"""
+    
+    logger.info(
+        message="大纲生成请求",
+        extra_data={
+            "title": generation_request.title,
+            "slide_count": generation_request.slide_count,
+            "language": generation_request.language,
+            "ai_model": generation_request.ai_model_name
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="outline_generation_request"
+    )
+    
+    try:
+        # 初始化AI服务
+        ai_service = PresentationAIService()
+        
+        # 使用新的独立大纲生成方法（支持MLflow跟踪）
+        outline = await ai_service.generate_outline_standalone(
+            generation_request, 
+            generation_request.ai_model_name
+        )
+        
+        logger.info(
+            message="大纲生成成功",
+            extra_data={
+                "outline_count": len(outline),
+                "slide_count": generation_request.slide_count,
+                "ai_model": generation_request.ai_model_name
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_generation_success"
+        )
+        
+        return {
+            "outline": outline,
+            "slide_count": len(outline),
+            "status": "success"
+        }
+    
+    except Exception as e:
+        logger.error(
+            message="大纲生成失败",
+            extra_data={
+                "title": generation_request.title,
+                "slide_count": generation_request.slide_count,
+                "error": str(e)
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_generation_error",
+            exception=e
+        )
+        
+        raise HTTPException(
+            status_code=500,
+            detail="大纲生成失败，请重试"
+        )
+
+
 @router.get("/stream/{session_token}")
 async def stream_generation(
     session_token: str = Path(..., description="会话token"),

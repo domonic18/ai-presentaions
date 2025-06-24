@@ -41,7 +41,6 @@ async def get_available_models(
                     "model_type": model_type, 
                     "count": len(filtered_models)
                 },
-                user_id=str(current_user.id),
                 operation="get_models_filtered"
             )
             
