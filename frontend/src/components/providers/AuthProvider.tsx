@@ -50,7 +50,11 @@ const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     );
 
     // 如果认证状态发生变化（从未认证变为已认证）
-    if (isAuthenticated && !previousIsAuthenticated.current && isAuthRoute) {
+    if (
+      isAuthenticated &&
+      previousIsAuthenticated.current === false &&
+      isAuthRoute
+    ) {
       // 用户刚刚登录成功，重定向到dashboard
       router.push("/dashboard");
     } else if (!isAuthenticated && isProtectedRoute) {

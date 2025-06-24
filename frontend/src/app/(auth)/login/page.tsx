@@ -40,7 +40,8 @@ const LoginPage: React.FC = () => {
   const onSubmit = async (data: LoginFormData) => {
     try {
       await dispatch(login(data)).unwrap();
-      // 登录成功后，AuthProvider会自动处理重定向
+      // 登录成功后，手动重定向到dashboard
+      window.location.href = "/dashboard";
     } catch (err) {
       // 错误已经在Redux中处理
       console.error("登录失败:", err);
