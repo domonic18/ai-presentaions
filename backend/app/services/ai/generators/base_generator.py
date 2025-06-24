@@ -26,18 +26,68 @@ class BaseGenerator(BaseAIClient):
         temperature: float = 0.7,
         max_tokens: int = 1000
     ) -> str:
-        """调用AI模型生成内容"""
-        client = model_config.get_client()
-        response = await client.chat.completions.create(
-            model=model_config.name,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=temperature,
-            max_tokens=max_tokens
-        )
-        return response.choices[0].message.content
+        """调用AI模型生成内容，包含MLflow追踪"""
+        # 确保MLflow已初始化
+        if self.mlflow_tracker.is_initialized:
+            # 开始一个嵌套的MLflow运行用于这次AI调用
+            run_name = f"{model_config.name}_{self.__class__.__name__}"
+            run = self.mlflow_tracker.start_run(run_name=run_name)
+            
+            try:
+                # 记录调用参数
+                self.mlflow_tracker.log_params({
+                    "model_name": model_config.name,
+                    "model_provider": model_config.provider,
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                    "generator_class": self.__class__.__name__
+                })
+                
+                # 调用AI模型
+                client = model_config.get_client()
+                response = await client.chat.completions.create(
+                    model=model_config.name,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=temperature,
+                    max_tokens=max_tokens
+                )
+                
+                # 记录响应指标
+                content = response.choices[0].message.content
+                self.mlflow_tracker.log_metrics({
+                    "response_length": len(content) if content else 0,
+                    "prompt_tokens": response.usage.prompt_tokens if hasattr(response, 'usage') and response.usage else 0,
+                    "completion_tokens": response.usage.completion_tokens if hasattr(response, 'usage') and response.usage else 0,
+                    "total_tokens": response.usage.total_tokens if hasattr(response, 'usage') and response.usage else 0
+                })
+                
+                return content
+                
+            finally:
+                # 结束MLflow运行
+                if run:
+                    self.mlflow_tracker.end_run()
+        else:
+            # 如果MLflow未初始化，直接调用模型
+            logger.warning(
+                message="MLflow未初始化，AI调用将不被追踪",
+                extra_data={"model_name": model_config.name},
+                operation="ai_call_no_tracking"
+            )
+            client = model_config.get_client()
+            response = await client.chat.completions.create(
+                model=model_config.name,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            return response.choices[0].message.content
     
     def _parse_json_response(self, response_text: str) -> Any:
         """解析JSON响应，支持markdown代码块清理和格式修复"""
