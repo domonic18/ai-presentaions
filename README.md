@@ -47,7 +47,7 @@
 2. **配置环境变量**
    ```bash
    # 复制环境变量文件
-   cp config/development.env .env
+   cp .env.example .env
    
    # 编辑配置文件，添加OpenAI API Key等
    vim .env

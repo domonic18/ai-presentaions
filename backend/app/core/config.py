@@ -14,7 +14,11 @@ from pydantic import field_validator, ConfigDict
 
 
 class Settings(BaseSettings):
-    """应用配置类"""
+    """应用配置类
+    
+    统一从项目根目录的.env文件加载所有配置
+    配置文件路径: <项目根目录>/.env
+    """
     
     # 基础配置
     app_name: str = "AI幻灯片助手"
@@ -221,8 +225,14 @@ class Settings(BaseSettings):
             return ["http://localhost:3000"]
     
     model_config = ConfigDict(
-        env_file=".env",
-        case_sensitive=False
+        # 统一从项目根目录的.env文件读取配置
+        env_file="../.env",  # 从backend目录向上查找项目根目录的.env文件
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        # 允许额外的字段（用于兼容性）
+        extra="allow",
+        # 验证默认值
+        validate_default=True
     )
 
 
