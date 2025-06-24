@@ -1,4 +1,5 @@
-import {
+import type {
+  AIModel,
   AIModelsResponse,
   AuthTokens,
   GenerateRequest,
@@ -31,8 +32,8 @@ export const authService = {
     return response.data as AuthTokens;
   },
 
-  register: async (userData: RegisterRequest): Promise<User> => {
-    const response = await apiClient.post<User>("/auth/register", userData);
+  register: async (data: RegisterRequest): Promise<User> => {
+    const response = await apiClient.post<User>("/auth/register", data);
 
     if (response.error) {
       throw new Error(response.error.message);
@@ -54,22 +55,20 @@ export const authService = {
 
 // 演示文稿服务
 export const presentationService = {
-  list: async (
-    params: {
-      page?: number;
-      limit?: number;
-      search?: string;
-    } = {}
-  ): Promise<PaginatedResponse<Presentation>> => {
-    const searchParams = new URLSearchParams();
-    if (params.page) searchParams.append("page", params.page.toString());
-    if (params.limit) searchParams.append("limit", params.limit.toString());
-    if (params.search) searchParams.append("search", params.search);
+  // 获取演示文稿列表
+  getList: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  }): Promise<PaginatedResponse<Presentation>> => {
+    const queryParams = new URLSearchParams();
+    if (params?.page) queryParams.append("page", params.page.toString());
+    if (params?.limit) queryParams.append("limit", params.limit.toString());
+    if (params?.search) queryParams.append("search", params.search);
 
-    const url = `/presentations${
-      searchParams.toString() ? `?${searchParams}` : ""
-    }`;
-    const response = await apiClient.get<PaginatedResponse<Presentation>>(url);
+    const response = await apiClient.get<PaginatedResponse<Presentation>>(
+      `/presentations?${queryParams.toString()}`
+    );
 
     if (response.error) {
       throw new Error(response.error.message);
@@ -78,6 +77,7 @@ export const presentationService = {
     return response.data as PaginatedResponse<Presentation>;
   },
 
+  // 获取演示文稿详情
   getDetail: async (id: string): Promise<PresentationDetail> => {
     const response = await apiClient.get<PresentationDetail>(
       `/presentations/${id}`
@@ -90,22 +90,13 @@ export const presentationService = {
     return response.data as PresentationDetail;
   },
 
-  delete: async (id: string): Promise<void> => {
-    const response = await apiClient.delete(`/presentations/${id}`);
-
-    if (response.error) {
-      throw new Error(response.error.message);
-    }
-  },
-
-  update: async (
-    id: string,
-    data: Partial<Presentation>
-  ): Promise<Presentation> => {
-    const response = await apiClient.put<Presentation>(
-      `/presentations/${id}`,
-      data
-    );
+  // 创建演示文稿
+  create: async (data: {
+    title: string;
+    description: string;
+    theme_id?: string;
+  }): Promise<Presentation> => {
+    const response = await apiClient.post<Presentation>("/presentations", data);
 
     if (response.error) {
       throw new Error(response.error.message);
@@ -114,6 +105,37 @@ export const presentationService = {
     return response.data as Presentation;
   },
 
+  // 更新演示文稿
+  update: async (
+    id: string,
+    data: Partial<{
+      title: string;
+      description: string;
+      theme_id: string;
+    }>
+  ): Promise<PresentationDetail> => {
+    const response = await apiClient.put<PresentationDetail>(
+      `/presentations/${id}`,
+      data
+    );
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+
+    return response.data as PresentationDetail;
+  },
+
+  // 删除演示文稿
+  delete: async (id: string): Promise<void> => {
+    const response = await apiClient.delete(`/presentations/${id}`);
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+  },
+
+  // AI生成演示文稿
   generate: async (data: GenerateRequest): Promise<GenerateResponse> => {
     const response = await apiClient.post<GenerateResponse>(
       "/generate/create",
@@ -127,6 +149,7 @@ export const presentationService = {
     return response.data as GenerateResponse;
   },
 
+  // 获取生成状态
   getGenerationStatus: async (
     sessionToken: string
   ): Promise<GenerationStatus> => {
@@ -154,23 +177,73 @@ export const presentationService = {
 
 // AI模型服务
 export const modelService = {
+  // 获取可用模型列表
   getModels: async (type?: "text" | "image"): Promise<AIModelsResponse> => {
-    const searchParams = new URLSearchParams();
-    if (type) searchParams.append("type", type);
-
-    const url = `/models${searchParams.toString() ? `?${searchParams}` : ""}`;
-    const response = await apiClient.get<AIModelsResponse>(url);
+    const queryParams = type ? `?type=${type}` : "";
+    const response = await apiClient.get<AIModelsResponse>(
+      `/models${queryParams}`
+    );
 
     if (response.error) {
       throw new Error(response.error.message);
     }
 
-    return response.data as AIModelsResponse;
+    const data = response.data as AIModelsResponse;
+
+    // 如果请求了特定类型，但返回的是完整结构，则进行转换
+    if (type && data.text_models && !data.models) {
+      let models: AIModel[] = [];
+
+      if (type === "text" && data.text_models) {
+        models = data.text_models;
+      } else if (type === "image" && data.image_models) {
+        models = data.image_models;
+      }
+
+      return {
+        models,
+        type,
+      };
+    }
+
+    return data;
   },
 };
 
-// 文件上传服务
+// 主题服务
+export const themeService = {
+  // 获取可用主题列表
+  getThemes: async (): Promise<ThemesResponse> => {
+    const response = await apiClient.get<ThemesResponse>("/themes");
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+
+    return response.data as ThemesResponse;
+  },
+
+  // 应用主题到演示文稿
+  applyTheme: async (
+    presentationId: string,
+    themeId: string
+  ): Promise<PresentationDetail> => {
+    const response = await apiClient.put<PresentationDetail>(
+      `/presentations/${presentationId}/theme`,
+      { theme_id: themeId }
+    );
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+
+    return response.data as PresentationDetail;
+  },
+};
+
+// 文件服务
 export const fileService = {
+  // 上传文件
   upload: async (file: File): Promise<UploadResponse> => {
     const formData = new FormData();
     formData.append("file", file);
@@ -190,20 +263,11 @@ export const fileService = {
 
 // 图标服务
 export const iconService = {
-  search: async (
-    queries: string[],
-    limit = 5,
-    categories?: string[]
-  ): Promise<IconSearchResponse> => {
-    const requestData: IconSearchRequest = {
-      queries,
-      limit,
-      categories,
-    };
-
+  // 搜索图标
+  search: async (data: IconSearchRequest): Promise<IconSearchResponse> => {
     const response = await apiClient.post<IconSearchResponse>(
       "/icons/search",
-      requestData
+      data
     );
 
     if (response.error) {
@@ -223,18 +287,5 @@ export const iconService = {
     }
 
     return response.data as { categories: string[] };
-  },
-};
-
-// 主题服务
-export const themeService = {
-  getThemes: async (): Promise<ThemesResponse> => {
-    const response = await apiClient.get<ThemesResponse>("/themes");
-
-    if (response.error) {
-      throw new Error(response.error.message);
-    }
-
-    return response.data as ThemesResponse;
   },
 };

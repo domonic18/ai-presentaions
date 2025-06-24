@@ -2,33 +2,11 @@
 
 import { ArrowLeft, Download, Eye, Share2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
-
-interface StreamEvent {
-  type: "status" | "chunk" | "complete" | "error";
-  status?: string;
-  chunk?: string;
-  slide_index?: number;
-  element_type?: string;
-  error?: string;
-  presentation?: {
-    id: string;
-  };
-}
-
-interface SlideContent {
-  title: string;
-  content: string;
-  image_url?: string;
-}
-
-interface ModelInfo {
-  name: string;
-  provider: string;
-  description: string;
-  enabled: boolean;
-}
+import { useStreamGeneration } from "../../../hooks/useStreamGeneration";
+import { modelService } from "../../../lib/api/services";
+import { AIModel } from "../../../types";
 
 const EditorPage: React.FC = () => {
   const params = useParams();
@@ -37,71 +15,38 @@ const EditorPage: React.FC = () => {
   const presentationId = params.id as string;
   const sessionToken = searchParams.get("session");
 
-  const [slides, setSlides] = useState<SlideContent[]>([]);
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [status, setStatus] = useState<string>("准备开始生成...");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isCompleted, setIsCompleted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [availableModels, setAvailableModels] = useState<{
-    text_models: Array<ModelInfo>;
-    image_models: Array<ModelInfo>;
-    embedding_models: Array<ModelInfo>;
-    defaults?: {
-      text_model?: string;
-      image_model?: string;
-      embedding_model?: string;
-    };
-  } | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string | null>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
+  const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>("");
 
-  // 初始化幻灯片数组和获取模型列表
+  // 使用流式生成Hook
+  const {
+    slides,
+    status,
+    isGenerating,
+    isCompleted,
+    error,
+    currentSlide,
+    setCurrentSlide,
+    startGeneration,
+    stopGeneration,
+  } = useStreamGeneration({
+    presentationId,
+    sessionToken: sessionToken || "",
+    selectedModel,
+    initialSlideCount: 8,
+  });
+
+  // 获取可用模型列表
   useEffect(() => {
-    // 初始化8张空白幻灯片
-    const initialSlides: SlideContent[] = Array.from({ length: 8 }, (_, i) => ({
-      title: `幻灯片 ${i + 1}`,
-      content: "正在生成内容...",
-    }));
-    setSlides(initialSlides);
-
-    // 获取可用的模型列表
     const fetchModels = async () => {
       try {
-        const response = await fetch(
-          `${
-            process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-          }/api/v1/presentations/models`,
-          {
-            credentials: "include",
-          }
-        );
-        if (response.ok) {
-          const models = await response.json();
-          setAvailableModels(models);
+        const response = await modelService.getModels("text");
+        setAvailableModels(response.models);
 
-          // 智能选择默认模型
-          if (models.text_models && models.text_models.length > 0) {
-            // 首先尝试使用配置的默认模型
-            const defaultModelName = models.defaults?.text_model;
-            const defaultModel = defaultModelName
-              ? models.text_models.find(
-                  (m: ModelInfo) => m.name === defaultModelName && m.enabled
-                )
-              : null;
-
-            if (defaultModel) {
-              setSelectedModel(defaultModel.name);
-            } else {
-              // 如果没有配置默认模型或默认模型不可用，选择第一个启用的模型
-              const firstEnabledModel = models.text_models.find(
-                (m: ModelInfo) => m.enabled
-              );
-              if (firstEnabledModel) {
-                setSelectedModel(firstEnabledModel.name);
-              }
-            }
-          }
+        // 选择第一个可用的文本模型
+        const firstAvailableModel = response.models.find((m) => m.is_available);
+        if (firstAvailableModel) {
+          setSelectedModel(firstAvailableModel.name);
         }
       } catch (error) {
         console.error("获取模型列表失败:", error);
@@ -111,129 +56,20 @@ const EditorPage: React.FC = () => {
     fetchModels();
   }, []);
 
-  // 开始流式生成
+  // 自动开始生成
   useEffect(() => {
-    if (!sessionToken || !presentationId) {
-      setError("缺少会话参数");
-      return;
+    if (sessionToken && presentationId && selectedModel) {
+      // 延迟一秒开始生成，让用户看到界面
+      const timer = setTimeout(() => {
+        startGeneration();
+      }, 1000);
+
+      return () => clearTimeout(timer);
     }
-
-    const startStreaming = () => {
-      setIsGenerating(true);
-      setError(null);
-
-      const modelParam = selectedModel
-        ? `&model_name=${encodeURIComponent(selectedModel)}`
-        : "";
-      const eventSource = new EventSource(
-        `${
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-        }/api/v1/presentations/generate/stream?presentation_id=${presentationId}&session_token=${sessionToken}${modelParam}`,
-        {
-          withCredentials: true,
-        }
-      );
-
-      eventSourceRef.current = eventSource;
-
-      eventSource.onmessage = (event) => {
-        try {
-          const data: StreamEvent = JSON.parse(event.data);
-          handleStreamEvent(data);
-        } catch (err) {
-          console.error("解析SSE事件失败:", err);
-        }
-      };
-
-      eventSource.onerror = (error) => {
-        console.error("SSE连接错误:", error);
-        setError("连接中断，请重试");
-        setIsGenerating(false);
-        eventSource.close();
-      };
-    };
-
-    // 延迟一秒开始生成，让用户看到界面
-    const timer = setTimeout(startStreaming, 1000);
-
-    return () => {
-      clearTimeout(timer);
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
-    };
-  }, [presentationId, sessionToken, selectedModel]);
-
-  const handleStreamEvent = (event: StreamEvent) => {
-    switch (event.type) {
-      case "status":
-        setStatus(event.status || "处理中...");
-        break;
-
-      case "chunk":
-        if (event.slide_index !== undefined && event.chunk) {
-          setSlides((prevSlides) => {
-            const newSlides = [...prevSlides];
-            const slideIndex = event.slide_index!;
-
-            if (slideIndex < newSlides.length) {
-              if (event.element_type === "title") {
-                // 流式更新标题
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  title:
-                    (newSlides[slideIndex].title === `幻灯片 ${slideIndex + 1}`
-                      ? ""
-                      : newSlides[slideIndex].title) + event.chunk!,
-                };
-              } else if (event.element_type === "content") {
-                // 流式更新内容
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  content:
-                    (newSlides[slideIndex].content === "正在生成内容..."
-                      ? ""
-                      : newSlides[slideIndex].content) + event.chunk!,
-                };
-              } else if (event.element_type === "image") {
-                // 添加图片
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  image_url: event.chunk!,
-                };
-              }
-
-              // 自动切换到当前生成的幻灯片
-              setCurrentSlide(slideIndex);
-            }
-            return newSlides;
-          });
-        }
-        break;
-
-      case "complete":
-        setStatus("生成完成！");
-        setIsGenerating(false);
-        setIsCompleted(true);
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-        }
-        break;
-
-      case "error":
-        setError(event.error || "生成过程中出现错误");
-        setIsGenerating(false);
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-        }
-        break;
-    }
-  };
+  }, [sessionToken, presentationId, selectedModel, startGeneration]);
 
   const handleBack = () => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-    }
+    stopGeneration();
     router.push("/dashboard");
   };
 
@@ -252,15 +88,38 @@ const EditorPage: React.FC = () => {
     console.log("分享演示文稿");
   };
 
+  if (!sessionToken || !presentationId) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-red-600 mb-2">参数错误</h2>
+          <p className="text-gray-600 mb-4">缺少必要的会话参数</p>
+          <Button onClick={handleBack} variant="primary">
+            返回控制台
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (error) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-xl font-semibold text-red-600 mb-2">生成失败</h2>
           <p className="text-gray-600 mb-4">{error}</p>
-          <Button onClick={handleBack} variant="primary">
-            返回控制台
-          </Button>
+          <div className="space-x-4">
+            <Button onClick={handleBack} variant="outline">
+              返回控制台
+            </Button>
+            <Button
+              onClick={startGeneration}
+              variant="primary"
+              disabled={isGenerating}
+            >
+              重新生成
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -296,18 +155,18 @@ const EditorPage: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-3">
-              {availableModels && availableModels.text_models.length > 0 && (
+              {availableModels.length > 0 && (
                 <div className="flex items-center space-x-2 mr-4">
                   <label className="text-sm text-gray-600">模型：</label>
                   <select
-                    value={selectedModel || ""}
+                    value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
                     disabled={isGenerating}
                     className="px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed"
                   >
-                    {availableModels.text_models.map((model) => (
+                    {availableModels.map((model) => (
                       <option key={model.name} value={model.name}>
-                        {model.name} ({model.provider})
+                        {model.name} - {model.provider}
                       </option>
                     ))}
                   </select>

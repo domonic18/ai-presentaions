@@ -32,7 +32,7 @@ const initialState: PresentationState = {
 export const fetchPresentations = createAsyncThunk(
   "presentation/fetchPresentations",
   async (params: { page?: number; limit?: number; search?: string } = {}) => {
-    return await presentationService.list(params);
+    return await presentationService.getList(params);
   }
 );
 
@@ -140,11 +140,21 @@ const presentationSlice = createSlice({
         state.error = null;
       })
       .addCase(updatePresentation.fulfilled, (state, action) => {
+        // 将PresentationDetail转换为Presentation用于列表显示
+        const presentationDetail = action.payload;
         const index = state.presentations.findIndex(
-          (p) => p.id === action.payload.id
+          (p) => p.id === presentationDetail.presentation.id
         );
         if (index !== -1) {
-          state.presentations[index] = action.payload;
+          // 只更新基本字段，保持列表项的结构
+          state.presentations[index] = {
+            ...state.presentations[index],
+            title: presentationDetail.presentation.title,
+            description: presentationDetail.presentation.description,
+            theme_id:
+              presentationDetail.presentation.theme_settings?.name || "",
+            updated_at: presentationDetail.presentation.updated_at,
+          };
         }
       })
       .addCase(updatePresentation.rejected, (state, action) => {

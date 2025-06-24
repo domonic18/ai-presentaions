@@ -87,18 +87,31 @@ export interface PaginatedResponse<T> {
 // AI模型相关类型
 export interface AIModel {
   name: string;
-  type: "text" | "image";
+  type?: "text" | "image" | "embedding";
   provider: string;
-  capabilities: string[];
+  capabilities?: string[];
   cost_per_token?: number;
   cost_per_image?: number;
   max_tokens?: number;
   supported_sizes?: string[];
-  is_available: boolean;
+  is_available?: boolean;
+  enabled?: boolean;
 }
 
 export interface AIModelsResponse {
-  models: AIModel[];
+  // 当请求特定类型时的响应格式
+  models?: AIModel[];
+  type?: string;
+
+  // 当请求所有模型时的响应格式
+  text_models?: AIModel[];
+  image_models?: AIModel[];
+  embedding_models?: AIModel[];
+  defaults?: {
+    text_model?: string;
+    image_model?: string;
+    embedding_model?: string;
+  };
 }
 
 // 生成相关类型

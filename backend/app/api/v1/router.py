@@ -5,7 +5,7 @@ API路由聚合模块
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, files, presentations, users, models, icons, generation
+from app.api.v1.endpoints import auth, files, presentations, users, models, icons, generation, themes
 
 api_router = APIRouter()
 
@@ -16,4 +16,5 @@ api_router.include_router(presentations.router, prefix="/presentations", tags=["
 api_router.include_router(generation.router, prefix="/generate", tags=["AI生成"])
 api_router.include_router(files.router, prefix="/files", tags=["文件"])
 api_router.include_router(models.router, prefix="/models", tags=["AI模型"])
+api_router.include_router(themes.router, prefix="/themes", tags=["主题"])
 api_router.include_router(icons.router, prefix="/icons", tags=["图标"]) 

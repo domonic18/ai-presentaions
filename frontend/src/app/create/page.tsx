@@ -1,14 +1,18 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Upload } from "lucide-react";
+import { ArrowLeft, CheckCircle, Sparkles, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import Button from "../../components/ui/Button";
-import { presentationService } from "../../lib/api/services";
-import { GenerateRequest } from "../../types";
+import {
+  modelService,
+  presentationService,
+  themeService,
+} from "../../lib/api/services";
+import { AIModel, GenerateRequest, Theme } from "../../types";
 
 // 表单验证架构
 const createSchema = z.object({
@@ -30,6 +34,7 @@ const createSchema = z.object({
     .min(1, "请输入幻灯片描述")
     .max(1000, "描述不能超过1000个字符"),
   theme: z.string().min(1, "请选择主题"),
+  ai_model_name: z.string().optional(),
 });
 
 type CreateFormData = z.infer<typeof createSchema>;
@@ -58,11 +63,24 @@ const LANGUAGE_OPTIONS = [
   { value: "ja-JP", label: "日本語" },
 ];
 
+// 大纲项目类型
+interface OutlineItem {
+  index: number;
+  title: string;
+  description: string;
+  layout_type: string;
+}
+
 const CreatePage: React.FC = () => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(1);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
+  const [availableThemes, setAvailableThemes] = useState<Theme[]>([]);
+  const [selectedTheme, setSelectedTheme] = useState<string>("default");
+  const [generatingOutline, setGeneratingOutline] = useState(false);
 
   const {
     register,
@@ -83,7 +101,95 @@ const CreatePage: React.FC = () => {
     },
   });
 
-  const watchedContent = watch("input_content");
+  const watchedValues = watch();
+
+  // 加载可用模型和主题
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [modelsResponse, themesResponse] = await Promise.all([
+          modelService.getModels("text"),
+          themeService.getThemes(),
+        ]);
+        setAvailableModels(modelsResponse.models);
+        setAvailableThemes(themesResponse.themes);
+      } catch (error) {
+        console.error("加载数据失败:", error);
+      }
+    };
+    loadData();
+  }, []);
+
+  // 生成大纲
+  const generateOutline = async () => {
+    if (!watchedValues.input_content || !watchedValues.title) {
+      setError("root", { message: "请先填写标题和内容" });
+      return;
+    }
+
+    setGeneratingOutline(true);
+    try {
+      // 模拟生成大纲的过程
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      // 根据内容生成大纲
+      const mockOutline: OutlineItem[] = [
+        {
+          index: 1,
+          title: "封面页",
+          description: `${watchedValues.title} - 主题介绍`,
+          layout_type: "title_slide",
+        },
+        {
+          index: 2,
+          title: "目录",
+          description: "演示文稿结构概览",
+          layout_type: "content_list",
+        },
+        {
+          index: 3,
+          title: "核心概念",
+          description: "基于输入内容的核心要点",
+          layout_type: "text_image",
+        },
+        {
+          index: 4,
+          title: "详细分析",
+          description: "深入解析主要内容",
+          layout_type: "multi_list",
+        },
+        {
+          index: 5,
+          title: "总结",
+          description: "要点总结和结论",
+          layout_type: "conclusion",
+        },
+      ];
+
+      // 根据用户选择的张数调整大纲
+      const targetCount = watchedValues.slide_count;
+      if (targetCount > 5) {
+        // 添加更多幻灯片
+        for (let i = 6; i <= targetCount; i++) {
+          mockOutline.push({
+            index: i,
+            title: `内容 ${i - 2}`,
+            description: `基于输入内容生成的第 ${i - 2} 部分`,
+            layout_type: "content",
+          });
+        }
+      } else if (targetCount < 5) {
+        // 减少幻灯片
+        mockOutline.splice(targetCount);
+      }
+
+      setOutline(mockOutline);
+    } catch {
+      setError("root", { message: "生成大纲失败，请重试" });
+    } finally {
+      setGeneratingOutline(false);
+    }
+  };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -100,7 +206,25 @@ const CreatePage: React.FC = () => {
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    if (step === 1) {
+      // 验证第一步的必填字段
+      if (
+        !watchedValues.title ||
+        !watchedValues.description ||
+        !watchedValues.input_content
+      ) {
+        setError("root", { message: "请填写完整的标题、描述和内容" });
+        return;
+      }
+    } else if (step === 2) {
+      // 如果还没有生成大纲，先生成大纲
+      if (outline.length === 0) {
+        await generateOutline();
+        return;
+      }
+    }
+
     if (step < 4) {
       setStep(step + 1);
     }
@@ -114,6 +238,11 @@ const CreatePage: React.FC = () => {
     }
   };
 
+  const handleThemeSelect = (themeId: string) => {
+    setSelectedTheme(themeId);
+    setValue("theme", themeId);
+  };
+
   const onSubmit = async (data: CreateFormData) => {
     setIsLoading(true);
     try {
@@ -122,7 +251,7 @@ const CreatePage: React.FC = () => {
         generation_options: {
           include_images: true,
           include_charts: false,
-          text_model: "GPT-4o",
+          text_model: data.ai_model_name || "GPT-4o",
           image_model: "DALL-E-3",
           temperature: 0.7,
         },
@@ -172,7 +301,11 @@ const CreatePage: React.FC = () => {
                         : "bg-white border-gray-300 text-gray-500 hover:border-gray-400"
                     }`}
                   >
-                    {currentStep.id}
+                    {step > currentStep.id ? (
+                      <CheckCircle className="w-5 h-5" />
+                    ) : (
+                      currentStep.id
+                    )}
                   </div>
                   <span
                     className={`mt-2 text-sm font-medium transition-colors duration-200 ${
@@ -196,8 +329,47 @@ const CreatePage: React.FC = () => {
 
         {/* Step Content */}
         <div className="max-w-4xl mx-auto">
+          {/* 步骤1: 内容输入 */}
           {step === 1 && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+              {/* 基础信息 */}
+              <div className="grid grid-cols-1 gap-6 mb-8">
+                <div>
+                  <label className="block text-sm font-medium text-gray-800 mb-3">
+                    演示文稿标题 *
+                  </label>
+                  <input
+                    {...register("title")}
+                    type="text"
+                    placeholder="请输入演示文稿标题"
+                    className="w-full px-4 py-3 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  />
+                  {errors.title && (
+                    <p className="mt-2 text-sm text-red-500 flex items-center">
+                      <span className="mr-1">⚠</span>
+                      {errors.title.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-800 mb-3">
+                    演示文稿描述 *
+                  </label>
+                  <textarea
+                    {...register("description")}
+                    placeholder="请简要描述您的演示文稿内容和目标"
+                    className="w-full h-24 px-4 py-3 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none transition-colors"
+                  />
+                  {errors.description && (
+                    <p className="mt-2 text-sm text-red-500 flex items-center">
+                      <span className="mr-1">⚠</span>
+                      {errors.description.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
               {/* 幻灯片数量和语言选择 */}
               <div className="grid grid-cols-2 gap-8 mb-8">
                 <div>
@@ -218,12 +390,6 @@ const CreatePage: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  {errors.slide_count && (
-                    <p className="mt-2 text-sm text-red-500 flex items-center">
-                      <span className="mr-1">⚠</span>
-                      {errors.slide_count.message}
-                    </p>
-                  )}
                 </div>
 
                 <div>
@@ -244,19 +410,13 @@ const CreatePage: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  {errors.language && (
-                    <p className="mt-2 text-sm text-red-500 flex items-center">
-                      <span className="mr-1">⚠</span>
-                      {errors.language.message}
-                    </p>
-                  )}
                 </div>
               </div>
 
               {/* 内容输入框 */}
               <div className="mb-8">
                 <label className="block text-sm font-medium text-gray-800 mb-3">
-                  内容文本
+                  内容文本 *
                 </label>
                 <textarea
                   {...register("input_content")}
@@ -272,7 +432,7 @@ const CreatePage: React.FC = () => {
                   )}
                   <div className="text-sm text-gray-500 ml-auto">
                     <span className="text-gray-700 font-medium">
-                      {watchedContent?.length || 0}
+                      {watchedValues.input_content?.length || 0}
                     </span>
                     <span className="text-gray-400"> / 50,000</span>
                   </div>
@@ -282,7 +442,7 @@ const CreatePage: React.FC = () => {
               {/* 文件上传区域 */}
               <div className="mb-8">
                 <h3 className="text-sm font-medium text-gray-800 mb-4">
-                  支持文档
+                  支持文档上传（可选）
                 </h3>
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 hover:bg-blue-50 transition-all duration-200">
                   <Upload className="mx-auto h-12 w-12 text-gray-400 mb-4" />
@@ -319,18 +479,25 @@ const CreatePage: React.FC = () => {
                 </div>
               </div>
 
+              {/* 错误提示 */}
+              {errors.root && (
+                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md">
+                  <p className="text-sm text-red-600">{errors.root.message}</p>
+                </div>
+              )}
+
               {/* 下一步按钮 */}
               <div className="flex justify-end">
                 <Button
                   onClick={handleNext}
                   variant="primary"
                   size="lg"
-                  disabled={!watchedContent || watchedContent.length < 10}
-                  className={`${
-                    !watchedContent || watchedContent.length < 10
-                      ? "opacity-50 cursor-not-allowed"
-                      : "hover:bg-blue-700 shadow-md hover:shadow-lg"
-                  } transition-all duration-200`}
+                  disabled={
+                    !watchedValues.title ||
+                    !watchedValues.description ||
+                    !watchedValues.input_content
+                  }
+                  className="hover:bg-blue-700 shadow-md hover:shadow-lg transition-all duration-200"
                 >
                   下一步
                 </Button>
@@ -338,15 +505,228 @@ const CreatePage: React.FC = () => {
             </div>
           )}
 
-          {/* 其他步骤的占位内容 */}
-          {step > 1 && (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-              <h2 className="text-xl font-semibold text-gray-800 mb-4">
-                {STEPS[step - 1]?.name}
-              </h2>
-              <p className="text-gray-600 mb-8">
-                此步骤正在开发中，将在后续版本中提供完整功能
-              </p>
+          {/* 步骤2: 大纲确认 */}
+          {step === 2 && (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+              <div className="text-center mb-8">
+                <h2 className="text-xl font-semibold text-gray-800 mb-2">
+                  确认演示大纲
+                </h2>
+                <p className="text-gray-600">
+                  基于您的内容，我们为您生成了以下大纲，您可以进行调整
+                </p>
+              </div>
+
+              {outline.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="mb-6">
+                    <Sparkles className="mx-auto h-12 w-12 text-blue-500 animate-pulse" />
+                  </div>
+                  <Button
+                    onClick={generateOutline}
+                    variant="primary"
+                    loading={generatingOutline}
+                    className="hover:bg-blue-700"
+                  >
+                    {generatingOutline ? "正在生成大纲..." : "生成演示大纲"}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-4 mb-8">
+                    {outline.map((item) => (
+                      <div
+                        key={item.index}
+                        className="flex items-start p-4 bg-gray-50 rounded-lg border border-gray-200 hover:border-blue-300 transition-colors"
+                      >
+                        <div className="flex-shrink-0 w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-medium mr-4">
+                          {item.index}
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="text-lg font-medium text-gray-900 mb-1">
+                            {item.title}
+                          </h3>
+                          <p className="text-gray-600 text-sm">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-between">
+                    <Button
+                      onClick={handleBack}
+                      variant="outline"
+                      className="hover:border-gray-400 hover:text-gray-700"
+                    >
+                      上一步
+                    </Button>
+                    <div className="space-x-4">
+                      <Button
+                        onClick={generateOutline}
+                        variant="outline"
+                        loading={generatingOutline}
+                        className="hover:border-blue-500 hover:text-blue-600"
+                      >
+                        重新生成
+                      </Button>
+                      <Button
+                        onClick={handleNext}
+                        variant="primary"
+                        className="hover:bg-blue-700 shadow-md hover:shadow-lg"
+                      >
+                        确认大纲
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* 步骤3: 主题选择 */}
+          {step === 3 && (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+              <div className="text-center mb-8">
+                <h2 className="text-xl font-semibold text-gray-800 mb-2">
+                  选择演示主题
+                </h2>
+                <p className="text-gray-600">
+                  选择一个适合您演示内容的主题风格
+                </p>
+              </div>
+
+              {/* AI模型选择 */}
+              {availableModels.length > 0 && (
+                <div className="mb-8">
+                  <label className="block text-sm font-medium text-gray-800 mb-3">
+                    AI模型选择（可选）
+                  </label>
+                  <select
+                    {...register("ai_model_name")}
+                    className="w-full px-3 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  >
+                    <option value="">使用默认模型</option>
+                    {availableModels.map((model) => (
+                      <option key={model.name} value={model.name}>
+                        {model.name} - {model.provider}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* 主题选择网格 */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mb-8">
+                {availableThemes.length > 0 ? (
+                  availableThemes.map((theme) => (
+                    <div
+                      key={theme.id}
+                      className={`relative cursor-pointer rounded-lg border-2 transition-all duration-200 hover:shadow-md ${
+                        selectedTheme === theme.id
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                      onClick={() => handleThemeSelect(theme.id)}
+                    >
+                      <div className="p-4">
+                        <div
+                          className="w-full h-32 rounded-md mb-3"
+                          style={{
+                            background: `linear-gradient(135deg, ${theme.color_scheme.primary}, ${theme.color_scheme.secondary})`,
+                          }}
+                        />
+                        <h3 className="text-sm font-medium text-gray-900 mb-1">
+                          {theme.name}
+                        </h3>
+                        <p className="text-xs text-gray-600">
+                          {theme.description}
+                        </p>
+                      </div>
+                      {selectedTheme === theme.id && (
+                        <div className="absolute top-2 right-2">
+                          <CheckCircle className="w-5 h-5 text-blue-500" />
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  // 默认主题选项
+                  <>
+                    <div
+                      className={`relative cursor-pointer rounded-lg border-2 transition-all duration-200 hover:shadow-md ${
+                        selectedTheme === "default"
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                      onClick={() => handleThemeSelect("default")}
+                    >
+                      <div className="p-4">
+                        <div className="w-full h-32 bg-gradient-to-br from-blue-500 to-blue-600 rounded-md mb-3" />
+                        <h3 className="text-sm font-medium text-gray-900 mb-1">
+                          默认主题
+                        </h3>
+                        <p className="text-xs text-gray-600">
+                          简洁专业的商务风格
+                        </p>
+                      </div>
+                      {selectedTheme === "default" && (
+                        <div className="absolute top-2 right-2">
+                          <CheckCircle className="w-5 h-5 text-blue-500" />
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className={`relative cursor-pointer rounded-lg border-2 transition-all duration-200 hover:shadow-md ${
+                        selectedTheme === "creative"
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                      onClick={() => handleThemeSelect("creative")}
+                    >
+                      <div className="p-4">
+                        <div className="w-full h-32 bg-gradient-to-br from-purple-500 to-pink-500 rounded-md mb-3" />
+                        <h3 className="text-sm font-medium text-gray-900 mb-1">
+                          创意主题
+                        </h3>
+                        <p className="text-xs text-gray-600">
+                          活泼创新的设计风格
+                        </p>
+                      </div>
+                      {selectedTheme === "creative" && (
+                        <div className="absolute top-2 right-2">
+                          <CheckCircle className="w-5 h-5 text-blue-500" />
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className={`relative cursor-pointer rounded-lg border-2 transition-all duration-200 hover:shadow-md ${
+                        selectedTheme === "minimal"
+                          ? "border-blue-500 bg-blue-50"
+                          : "border-gray-200 hover:border-gray-300"
+                      }`}
+                      onClick={() => handleThemeSelect("minimal")}
+                    >
+                      <div className="p-4">
+                        <div className="w-full h-32 bg-gradient-to-br from-gray-600 to-gray-700 rounded-md mb-3" />
+                        <h3 className="text-sm font-medium text-gray-900 mb-1">
+                          简约主题
+                        </h3>
+                        <p className="text-xs text-gray-600">
+                          极简主义设计风格
+                        </p>
+                      </div>
+                      {selectedTheme === "minimal" && (
+                        <div className="absolute top-2 right-2">
+                          <CheckCircle className="w-5 h-5 text-blue-500" />
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
               <div className="flex justify-between">
                 <Button
                   onClick={handleBack}
@@ -355,24 +735,109 @@ const CreatePage: React.FC = () => {
                 >
                   上一步
                 </Button>
-                {step < 4 ? (
-                  <Button
-                    onClick={handleNext}
-                    variant="primary"
-                    className="hover:bg-blue-700 shadow-md hover:shadow-lg"
-                  >
-                    下一步
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleSubmit(onSubmit)}
-                    variant="primary"
-                    loading={isLoading}
-                    className="hover:bg-blue-700 shadow-md hover:shadow-lg"
-                  >
-                    开始生成
-                  </Button>
-                )}
+                <Button
+                  onClick={handleNext}
+                  variant="primary"
+                  className="hover:bg-blue-700 shadow-md hover:shadow-lg"
+                >
+                  确认主题
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* 步骤4: 生成幻灯片 */}
+          {step === 4 && (
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+              <div className="text-center mb-8">
+                <h2 className="text-xl font-semibold text-gray-800 mb-2">
+                  准备生成幻灯片
+                </h2>
+                <p className="text-gray-600">
+                  确认以下信息，然后开始AI生成您的演示文稿
+                </p>
+              </div>
+
+              {/* 生成配置总结 */}
+              <div className="bg-gray-50 rounded-lg p-6 mb-8">
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <h3 className="text-sm font-medium text-gray-800 mb-2">
+                      基础信息
+                    </h3>
+                    <div className="space-y-2 text-sm text-gray-600">
+                      <p>
+                        <span className="font-medium">标题:</span>{" "}
+                        {watchedValues.title}
+                      </p>
+                      <p>
+                        <span className="font-medium">描述:</span>{" "}
+                        {watchedValues.description}
+                      </p>
+                      <p>
+                        <span className="font-medium">幻灯片数量:</span>{" "}
+                        {watchedValues.slide_count} 张
+                      </p>
+                      <p>
+                        <span className="font-medium">语言:</span>{" "}
+                        {
+                          LANGUAGE_OPTIONS.find(
+                            (opt) => opt.value === watchedValues.language
+                          )?.label
+                        }
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-gray-800 mb-2">
+                      生成设置
+                    </h3>
+                    <div className="space-y-2 text-sm text-gray-600">
+                      <p>
+                        <span className="font-medium">主题:</span>{" "}
+                        {availableThemes.find((t) => t.id === selectedTheme)
+                          ?.name || "默认主题"}
+                      </p>
+                      <p>
+                        <span className="font-medium">AI模型:</span>{" "}
+                        {watchedValues.ai_model_name || "默认模型"}
+                      </p>
+                      <p>
+                        <span className="font-medium">包含图片:</span> 是
+                      </p>
+                      <p>
+                        <span className="font-medium">预计时间:</span> 2-3 分钟
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 错误提示 */}
+              {errors.root && (
+                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md">
+                  <p className="text-sm text-red-600">{errors.root.message}</p>
+                </div>
+              )}
+
+              <div className="flex justify-between">
+                <Button
+                  onClick={handleBack}
+                  variant="outline"
+                  className="hover:border-gray-400 hover:text-gray-700"
+                >
+                  上一步
+                </Button>
+                <Button
+                  onClick={handleSubmit(onSubmit)}
+                  variant="primary"
+                  loading={isLoading}
+                  icon={Sparkles}
+                  size="lg"
+                  className="hover:bg-blue-700 shadow-md hover:shadow-lg"
+                >
+                  {isLoading ? "正在生成..." : "开始生成幻灯片"}
+                </Button>
               </div>
             </div>
           )}
