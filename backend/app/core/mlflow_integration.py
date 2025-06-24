@@ -26,6 +26,15 @@ class MLflowTracker:
         if self.is_initialized:
             return
             
+        # 检查是否启用MLflow
+        if not settings.enable_mlflow:
+            logger.info(
+                message="MLflow跟踪已被禁用",
+                extra_data={"enable_mlflow": settings.enable_mlflow},
+                operation="mlflow_disabled"
+            )
+            return
+            
         try:
             # 检查MLflow版本
             if Version(mlflow.__version__) < Version("2.15.1"):

@@ -81,6 +81,9 @@ class PresentationAIService:
         self.mlflow_tracker = get_mlflow_tracker()
         self.prompt_manager = get_prompt_manager()
         
+        # 初始化MLflow跟踪
+        self._initialize_mlflow()
+        
         # 获取可用模型配置
         self._load_model_configs()
         
@@ -91,6 +94,36 @@ class PresentationAIService:
         # 为了保持向后兼容，保留旧的属性名
         self.text_model_configs = self.text_models
         self.image_model_configs = self.image_models
+    
+    def _initialize_mlflow(self):
+        """初始化MLflow跟踪"""
+        try:
+            # 初始化MLflow跟踪器
+            self.mlflow_tracker.initialize()
+            
+            # 如果MLflow初始化成功，启用OpenAI自动记录
+            if self.mlflow_tracker.is_initialized:
+                self.mlflow_tracker.enable_openai_autolog()
+                logger.info(
+                    message="MLflow跟踪已启用",
+                    extra_data={
+                        "tracking_uri": settings.mlflow_tracking_uri,
+                        "experiment_name": settings.mlflow_experiment_name,
+                        "autolog_enabled": self.mlflow_tracker.autolog_enabled
+                    },
+                    operation="ai_service_mlflow_init"
+                )
+            else:
+                logger.warning(
+                    message="MLflow跟踪未能初始化，将在没有跟踪的情况下运行",
+                    operation="ai_service_mlflow_init_failed"
+                )
+        except Exception as e:
+            logger.error(
+                message="初始化MLflow跟踪时出现错误",
+                operation="ai_service_mlflow_init_error",
+                exception=e
+            )
     
     def _load_model_configs(self):
         """加载模型配置"""
@@ -490,34 +523,58 @@ class PresentationAIService:
     
     def _create_default_outline(self, request: GenerationRequest) -> List[Dict[str, Any]]:
         """创建默认大纲"""
-        return self._create_default_outline_list(request.slide_count, request.title)
+        return self._create_default_outline_list(request.slide_count, request.title, request.input_content)
     
-    def _create_default_outline_list(self, slide_count: int, title: str = "演示文稿") -> List[Dict[str, Any]]:
+    def _create_default_outline_list(self, slide_count: int, title: str = "演示文稿", content: str = "") -> List[Dict[str, Any]]:
         """创建默认大纲列表"""
         outline = []
-        for i in range(slide_count):
-            if i == 0:
-                outline.append({
-                    "title": title,
-                    "points": ["演示开始"],
-                    "needs_image": True,
-                    "slide_type": 1
-                })
-            elif i == slide_count - 1:
-                outline.append({
-                    "title": "谢谢观看",
-                    "points": ["总结", "问答"],
-                    "needs_image": False,
-                    "slide_type": 2
-                })
-            else:
-                outline.append({
-                    "title": f"内容 {i}",
-                    "points": ["主要内容"],
-                    "needs_image": i % 3 == 0,
-                    "slide_type": 2
-                })
-        return outline
+        
+        # 根据内容生成更智能的大纲
+        if "AI" in title or "人工智能" in title or "机器学习" in title:
+            # AI主题的大纲
+            ai_topics = [
+                {"title": f"{title}", "points": ["引言", "背景介绍"], "needs_image": True, "slide_type": 1},
+                {"title": "技术概述", "points": ["核心概念", "技术原理"], "needs_image": True, "slide_type": 2},
+                {"title": "应用场景", "points": ["实际应用", "案例分析"], "needs_image": True, "slide_type": 3},
+                {"title": "发展趋势", "points": ["未来展望", "技术挑战"], "needs_image": False, "slide_type": 2},
+                {"title": "总结", "points": ["要点回顾", "谢谢聆听"], "needs_image": False, "slide_type": 4}
+            ]
+            return ai_topics[:slide_count]
+        elif "区块链" in title:
+            # 区块链主题的大纲
+            blockchain_topics = [
+                {"title": f"{title}", "points": ["介绍", "概述"], "needs_image": True, "slide_type": 1},
+                {"title": "技术原理", "points": ["分布式账本", "密码学哈希", "共识机制"], "needs_image": True, "slide_type": 2},
+                {"title": "应用场景", "points": ["数字货币", "供应链管理", "金融服务"], "needs_image": True, "slide_type": 3},
+                {"title": "发展趋势", "points": ["技术成熟", "监管政策", "行业应用"], "needs_image": False, "slide_type": 2},
+                {"title": "结论", "points": ["总结", "展望"], "needs_image": False, "slide_type": 4}
+            ]
+            return blockchain_topics[:slide_count]
+        else:
+            # 通用大纲
+            for i in range(slide_count):
+                if i == 0:
+                    outline.append({
+                        "title": title,
+                        "points": ["欢迎", "议程概览"],
+                        "needs_image": True,
+                        "slide_type": 1
+                    })
+                elif i == slide_count - 1:
+                    outline.append({
+                        "title": "谢谢观看",
+                        "points": ["总结", "问答环节"],
+                        "needs_image": False,
+                        "slide_type": 4
+                    })
+                else:
+                    outline.append({
+                        "title": f"主要内容 {i}",
+                        "points": [f"要点 {i}.1", f"要点 {i}.2"],
+                        "needs_image": i % 3 == 0,
+                        "slide_type": 2
+                    })
+            return outline
     
     def _create_default_slide_content(self, slide_index: int) -> Dict[str, Any]:
         """创建默认幻灯片内容"""
@@ -525,4 +582,67 @@ class PresentationAIService:
             "title": f"幻灯片 {slide_index + 1}",
             "content": "这里是幻灯片的主要内容。",
             "image_prompt": "专业演示图片" if slide_index % 3 == 0 else None
-        } 
+        }
+
+    async def generate_outline_standalone(
+        self,
+        request: GenerationRequest,
+        ai_model_name: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """独立生成幻灯片大纲（支持MLflow跟踪）"""
+        logger.ai_operation(
+            operation="开始独立生成大纲",
+            details={
+                "slide_count": request.slide_count,
+                "ai_model_name": ai_model_name,
+                "title": request.title
+            }
+        )
+        
+        # 获取要使用的模型配置
+        text_model = self.get_text_model_by_name(ai_model_name) if ai_model_name else self.default_text_model
+        
+        if not text_model:
+            logger.error(
+                message="没有可用的文本生成模型配置",
+                operation="outline_generation_no_model"
+            )
+            return self._create_default_outline(request)
+        
+        # 如果MLflow已初始化，使用MLflow上下文
+        if self.mlflow_tracker.is_initialized:
+            import mlflow
+            
+            run_name = f"outline_generation_{request.title[:20]}"
+            tags = {
+                "operation": "outline_generation",
+                "model_name": text_model.name,
+                "slide_count": str(request.slide_count),
+                "language": request.language
+            }
+            
+            with mlflow.start_run(run_name=run_name, tags=tags) as mlflow_run:
+                # 记录生成参数
+                params = {
+                    "model_name": text_model.name,
+                    "slide_count": request.slide_count,
+                    "language": request.language,
+                    "title": request.title,
+                    "content_length": len(request.input_content) if request.input_content else 0
+                }
+                mlflow.log_params(params)
+                
+                # 执行大纲生成
+                outline = await self._generate_outline(request, text_model)
+                
+                # 记录成功指标
+                metrics = {
+                    "outline_generation_success": 1.0,
+                    "outline_items_count": float(len(outline))
+                }
+                mlflow.log_metrics(metrics)
+                
+                return outline
+        else:
+            # 如果MLflow未初始化，直接执行生成
+            return await self._generate_outline(request, text_model) 

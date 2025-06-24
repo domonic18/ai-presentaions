@@ -189,6 +189,7 @@ class Settings(BaseSettings):
         return f"http://{self.chroma_host}:{self.chroma_port}"
     
     # MLflow配置
+    enable_mlflow: bool = True  # 是否启用MLflow跟踪
     mlflow_tracking_uri: str = "http://localhost:5001"
     mlflow_experiment_name: str = "ai_ppt_experiments"
     
