@@ -50,27 +50,24 @@ python main.py
 ```bash
 cd backend
 
-# 运行所有测试
-python run_tests.py
+# 运行所有快速测试（推荐）
+python scripts/run_tests.py fast
 
-# 运行特定测试文件
-python run_tests.py -f test_auth.py
-python run_tests.py -f test_presentations.py
-python run_tests.py -f test_ai_service.py
+# 运行特定类型的测试
+python scripts/run_tests.py unit          # 单元测试
+python scripts/run_tests.py interface     # 接口测试
+python scripts/run_tests.py ai            # AI集成测试
+python scripts/run_tests.py all           # 所有测试
 
-# 运行特定标记的测试
-python run_tests.py -m auth          # 认证测试
-python run_tests.py -m integration   # 集成测试
-python run_tests.py -m unit          # 单元测试
-python run_tests.py -m models        # AI模型测试
-python run_tests.py -m generation    # AI生成测试
-python run_tests.py -m streaming     # 流式生成测试
+# 运行特定模块的测试
+python scripts/run_tests.py module auth           # 认证模块测试
+python scripts/run_tests.py module integration    # 集成测试
+python scripts/run_tests.py module models         # AI模型测试
+python scripts/run_tests.py module generation     # AI生成测试
+python scripts/run_tests.py module streaming      # 流式生成测试
 
-# 只设置测试环境（不运行测试）
-python run_tests.py -s
-
-# 安静模式
-python run_tests.py -q
+# 运行覆盖率测试
+python scripts/run_tests.py coverage
 ```
 
 ### 方法二：直接使用pytest
@@ -292,7 +289,7 @@ jobs:
     - name: Run tests
       run: |
         cd backend
-        python run_tests.py
+        python scripts/run_tests.py fast
 ```
 
 ## 测试数据管理

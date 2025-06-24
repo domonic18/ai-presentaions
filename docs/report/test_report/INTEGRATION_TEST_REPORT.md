@@ -97,18 +97,17 @@
 
 ### 基础命令
 ```bash
-# 运行所有集成测试
-python run_tests.py
+# 运行所有快速测试（推荐）
+python scripts/run_tests.py fast
 
-# 运行特定文件
-python run_tests.py -f test_auth.py
-python run_tests.py -f test_basic.py
+# 运行特定类型的测试
+python scripts/run_tests.py unit          # 单元测试
+python scripts/run_tests.py interface     # 接口测试
+python scripts/run_tests.py ai            # AI集成测试
+python scripts/run_tests.py all           # 所有测试
 
-# 仅设置测试环境
-python run_tests.py --setup
-
-# 静默模式
-python run_tests.py --quiet
+# 运行特定模块的测试
+python scripts/run_tests.py module auth   # 认证模块测试
 ```
 
 ### VSCode调试

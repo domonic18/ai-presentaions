@@ -18,7 +18,9 @@ def run_command(cmd: List[str], description: str) -> int:
     print(f"命令: {' '.join(cmd)}")
     print(f"{'='*60}")
     
-    result = subprocess.run(cmd, cwd=os.path.dirname(os.path.abspath(__file__)) + "/..")
+    # 从项目根目录运行，确保能找到pyproject.toml配置
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    result = subprocess.run(cmd, cwd=project_root)
     
     if result.returncode == 0:
         print(f"✅ {description} - 成功")
