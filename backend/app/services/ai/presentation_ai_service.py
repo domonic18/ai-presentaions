@@ -104,4 +104,10 @@ class PresentationAIService(BaseAIClient):
         ai_model_name: Optional[str] = None
     ) -> Optional[str]:
         """根据文字生成图片"""
-        return await self.image_generator.generate_image(text_prompt, ai_model_name) 
+        return await self.image_generator.generate_image(text_prompt, ai_model_name)
+    
+    async def _generate_image(self, prompt: str, model_config) -> Optional[str]:
+        """生成图片（向后兼容方法）"""
+        # 为了保持测试兼容性，这个方法委托给ImageGenerator
+        model_name = model_config.name if model_config else None
+        return await self.image_generator.generate_image(prompt, model_name) 

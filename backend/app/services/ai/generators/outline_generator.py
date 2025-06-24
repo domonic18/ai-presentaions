@@ -21,9 +21,9 @@ class OutlineGenerator(BaseGenerator):
         """生成幻灯片大纲"""
         logger.ai_operation(
             operation="开始生成大纲",
+            model_name=model_name,
             details={
                 "slide_count": request.slide_count,
-                "model_name": model_name,
                 "title": request.title
             }
         )
