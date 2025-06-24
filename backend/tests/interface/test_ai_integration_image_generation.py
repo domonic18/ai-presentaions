@@ -60,9 +60,9 @@ class TestImageGenerationAIIntegration:
             image_model = self.ai_service.image_models[0]
             
             # 测试图像生成
-            result = await self.ai_service._generate_image(
+            result = await self.ai_service.generate_image_from_text(
                 "一个现代化的办公室",
-                image_model
+                image_model.name
             )
             
             # 验证结果
@@ -90,9 +90,9 @@ class TestImageGenerationAIIntegration:
         
         # 测试每个可用的图像模型
         for image_model in self.ai_service.image_models:
-            result = await self.ai_service._generate_image(
+            result = await self.ai_service.generate_image_from_text(
                 f"测试图片 - {image_model.name}",
-                image_model
+                image_model.name
             )
             
             assert result is not None, f"模型 {image_model.name} 应该能够生成图像"
@@ -102,12 +102,13 @@ class TestImageGenerationAIIntegration:
     async def test_image_generation_error_handling(self):
         """测试图像生成错误处理"""
         # 测试空提示词
-        result = await self.ai_service._generate_image("", self.ai_service.default_image_model)
+        default_model_name = self.ai_service.default_image_model.name if self.ai_service.default_image_model else None
+        result = await self.ai_service.generate_image_from_text("", default_model_name)
         # 当前实现可能会返回占位图片或None，取决于具体实现
         assert result is not None or result is None, "空提示词应该有明确的处理结果"
         
         # 测试None模型配置
-        result = await self.ai_service._generate_image("测试图片", None)
+        result = await self.ai_service.generate_image_from_text("测试图片", None)
         assert result is None, "None模型配置应该返回None"
     
     @pytest.mark.asyncio
@@ -130,7 +131,7 @@ class TestImageGenerationAIIntegration:
         
         # 并发执行图像生成
         tasks = [
-            self.ai_service._generate_image(prompt, image_model)
+            self.ai_service.generate_image_from_text(prompt, image_model.name)
             for prompt in image_prompts
         ]
         
@@ -164,9 +165,9 @@ class TestImageGenerationAIIntegration:
         import time
         start_time = time.time()
         
-        result = await self.ai_service._generate_image(
+        result = await self.ai_service.generate_image_from_text(
             "性能测试图片",
-            image_model
+            image_model.name
         )
         
         end_time = time.time()
@@ -242,9 +243,9 @@ class TestImageGenerationAIIntegration:
         image_model = self.ai_service.image_models[0]
         
         # 测试图像生成并验证MLflow追踪
-        result = await self.ai_service._generate_image(
+        result = await self.ai_service.generate_image_from_text(
             "MLflow追踪测试图片",
-            image_model
+            image_model.name
         )
         
         # 验证生成结果

@@ -200,13 +200,13 @@ class TestPresentationAIService:
     def test_model_initialization(self, ai_service):
         """测试AI服务初始化"""
         # 验证模型配置列表被正确初始化
-        assert hasattr(ai_service, "text_model_configs")
-        assert hasattr(ai_service, "image_model_configs")
-        assert isinstance(ai_service.text_model_configs, list)
-        assert isinstance(ai_service.image_model_configs, list)
+        assert hasattr(ai_service, "text_models")
+        assert hasattr(ai_service, "image_models")
+        assert isinstance(ai_service.text_models, list)
+        assert isinstance(ai_service.image_models, list)
         
         # 验证每个配置都是ModelConfig实例
-        for config in ai_service.text_model_configs:
+        for config in ai_service.text_models:
             assert isinstance(config, ModelConfig)
             assert hasattr(config, "name")
             assert hasattr(config, "api_key")

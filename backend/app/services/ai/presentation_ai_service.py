@@ -28,10 +28,6 @@ class PresentationAIService(BaseAIClient):
         self.slide_generator = SlideGenerator()
         self.image_generator = ImageGenerator()
         self.title_generator = TitleGenerator()
-        
-        # 为了保持向后兼容，保留旧的属性名
-        self.text_model_configs = self.text_models
-        self.image_model_configs = self.image_models
 
     async def generate_content_stream(
         self,
@@ -56,7 +52,7 @@ class PresentationAIService(BaseAIClient):
         outline = await self.outline_generator.generate(request, ai_model_name)
         
         # 生成每一页幻灯片
-        for slide_index in range(len(outline)):
+        for slide_index, slide_info in enumerate(outline):
             yield StatusUpdate(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
             
             # 生成幻灯片内容
@@ -71,10 +67,10 @@ class PresentationAIService(BaseAIClient):
             ).to_dict()
             
             # 如果需要图片，生成图片
-            if outline[slide_index].get('needs_image', False):
+            if slide_info.get('needs_image', False):
                 yield StatusUpdate(f"正在为第 {slide_index + 1} 页生成图片...").to_dict()
                 
-                image_prompt = slide_content.get('image_prompt', outline[slide_index].get('title', ''))
+                image_prompt = slide_content.get('image_prompt', slide_info.get('title', ''))
                 image_url = await self.image_generator.generate_image(image_prompt, ai_model_name)
                 
                 if image_url:
@@ -109,10 +105,4 @@ class PresentationAIService(BaseAIClient):
         ai_model_name: Optional[str] = None
     ) -> Optional[str]:
         """根据文字生成图片"""
-        return await self.image_generator.generate_image(text_prompt, ai_model_name)
-    
-    async def _generate_image(self, prompt: str, model_config) -> Optional[str]:
-        """生成图片（向后兼容方法）"""
-        # 为了保持测试兼容性，这个方法委托给ImageGenerator
-        model_name = model_config.name if model_config else None
-        return await self.image_generator.generate_image(prompt, model_name) 
+        return await self.image_generator.generate_image(text_prompt, ai_model_name) 

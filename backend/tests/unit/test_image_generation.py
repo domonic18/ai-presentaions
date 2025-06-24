@@ -248,8 +248,8 @@ class TestImageGenerationLogic:
         assert hasattr(self.ai_service, 'image_generator'), "AI服务应该有图像生成器"
         assert self.ai_service.image_generator is not None, "图像生成器不应该为空"
         
-        # 验证向后兼容的方法存在
-        assert hasattr(self.ai_service, '_generate_image'), "应该有向后兼容的_generate_image方法"
+        # 验证图像生成方法存在
+        assert hasattr(self.ai_service, 'generate_image_from_text'), "应该有generate_image_from_text方法"
     
     def test_generate_image_from_text_interface(self):
         """测试文生图接口定义"""
