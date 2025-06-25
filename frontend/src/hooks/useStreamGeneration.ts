@@ -61,38 +61,50 @@ export const useStreamGeneration = ({
       })
     );
     setSlides(initialSlides);
+    console.log("🎬 初始化幻灯片:", initialSlides.length, "页");
   }, [initialSlideCount]);
 
   const handleStreamEvent = useCallback((event: StreamEvent) => {
+    console.log("📨 收到SSE事件:", event);
+
     switch (event.type) {
       case "status":
         setStatus(event.status || "处理中...");
+        console.log("📊 状态更新:", event.status);
         break;
 
       case "chunk":
         if (event.slide_index !== undefined && event.chunk) {
+          console.log(
+            `📝 更新第${event.slide_index + 1}页 ${event.element_type}:`,
+            event.chunk.slice(0, 50) + "..."
+          );
           setSlides((prevSlides) => {
             const newSlides = [...prevSlides];
             const slideIndex = event.slide_index!;
 
-            if (slideIndex < newSlides.length) {
+            // 确保slideIndex在有效范围内
+            if (slideIndex >= 0 && slideIndex < newSlides.length) {
               if (event.element_type === "title") {
                 // 流式更新标题
+                const currentTitle = newSlides[slideIndex].title;
+                const isInitialTitle =
+                  currentTitle === `幻灯片 ${slideIndex + 1}`;
                 newSlides[slideIndex] = {
                   ...newSlides[slideIndex],
-                  title:
-                    (newSlides[slideIndex].title === `幻灯片 ${slideIndex + 1}`
-                      ? ""
-                      : newSlides[slideIndex].title) + event.chunk!,
+                  title: isInitialTitle
+                    ? event.chunk!
+                    : currentTitle + event.chunk!,
                 };
               } else if (event.element_type === "content") {
                 // 流式更新内容
+                const currentContent = newSlides[slideIndex].content;
+                const isInitialContent = currentContent === "正在生成内容...";
                 newSlides[slideIndex] = {
                   ...newSlides[slideIndex],
-                  content:
-                    (newSlides[slideIndex].content === "正在生成内容..."
-                      ? ""
-                      : newSlides[slideIndex].content) + event.chunk!,
+                  content: isInitialContent
+                    ? event.chunk!
+                    : currentContent + event.chunk!,
                 };
               } else if (event.element_type === "image") {
                 // 添加图片
@@ -111,32 +123,49 @@ export const useStreamGeneration = ({
         break;
 
       case "complete":
+        console.log("✅ 生成完成!");
         setStatus("生成完成！");
         setIsGenerating(false);
         setIsCompleted(true);
         if (eventSourceRef.current) {
           eventSourceRef.current.close();
+          eventSourceRef.current = null;
         }
         break;
 
       case "error":
-        setError(event.error || "生成过程中出现错误");
+        const errorMessage = event.error || "生成过程中出现错误";
+        console.error("❌ SSE错误事件:", errorMessage);
+        setError(errorMessage);
         setIsGenerating(false);
         if (eventSourceRef.current) {
           eventSourceRef.current.close();
+          eventSourceRef.current = null;
         }
         break;
     }
   }, []);
 
   const startGeneration = useCallback(() => {
+    console.log("🚀 开始SSE流式生成...");
+
     if (!sessionToken || !presentationId) {
+      console.error("❌ 缺少会话参数:", { sessionToken, presentationId });
       setError("缺少会话参数");
       return;
     }
 
+    // 如果已经在生成中，先停止当前连接
+    if (eventSourceRef.current) {
+      console.log("🔄 停止现有SSE连接...");
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
+
     setIsGenerating(true);
     setError(null);
+    setIsCompleted(false);
+    setStatus("连接中...");
 
     // 获取认证token
     const authData = localStorage.getItem("auth_tokens");
@@ -146,59 +175,137 @@ export const useStreamGeneration = ({
       try {
         const tokens = JSON.parse(authData);
         accessToken = tokens.access_token;
+        console.log("🔑 获取认证令牌成功");
       } catch (error) {
-        console.error("解析认证信息失败:", error);
+        console.error("❌ 解析认证信息失败:", error);
+        setError("认证信息无效，请重新登录");
+        setIsGenerating(false);
+        return;
       }
+    } else {
+      console.error("❌ 未找到认证信息");
+      setError("未找到认证信息，请重新登录");
+      setIsGenerating(false);
+      return;
     }
 
-    const modelParam = selectedModel
-      ? `&ai_model_name=${encodeURIComponent(selectedModel)}`
-      : "";
+    // 构建SSE URL - 修复路径问题，使用正确的后端路由路径
+    const baseUrl = "http://localhost:8000/api/v1"; // 开发模式直接连接后端
 
-    const authParam = accessToken
-      ? `&access_token=${encodeURIComponent(accessToken)}`
-      : "";
+    const params = new URLSearchParams({
+      presentation_id: presentationId,
+      access_token: accessToken,
+    });
 
-    const baseUrl =
-      process.env.NODE_ENV === "development"
-        ? "/api/v1"
-        : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+    if (selectedModel) {
+      params.append("ai_model_name", selectedModel);
+    }
 
-    const eventSource = new EventSource(
-      `${baseUrl}/generate/stream/${sessionToken}?presentation_id=${presentationId}${modelParam}${authParam}`
-    );
+    // 修复：使用正确的路由路径，保持/generate/stream/前缀
+    const sseUrl = `${baseUrl}/generate/stream/${sessionToken}?${params.toString()}`;
 
-    eventSourceRef.current = eventSource;
+    console.log("🔗 SSE连接URL:", sseUrl);
+    console.log("📋 连接参数:", {
+      presentationId,
+      sessionToken,
+      selectedModel,
+      hasAccessToken: !!accessToken,
+    });
 
-    eventSource.onmessage = (event) => {
-      try {
-        const data: StreamEvent = JSON.parse(event.data);
-        handleStreamEvent(data);
-      } catch (err) {
-        console.error("解析SSE事件失败:", err);
-      }
-    };
+    try {
+      console.log("🎯 创建EventSource实例...");
+      const eventSource = new EventSource(sseUrl);
+      eventSourceRef.current = eventSource;
 
-    eventSource.onerror = (error) => {
-      console.error("SSE连接错误:", error);
-      setError("连接中断，请重试");
+      console.log("📡 EventSource已创建，当前状态:", eventSource.readyState);
+      console.log("📊 EventSource状态码说明:", {
+        CONNECTING: EventSource.CONNECTING,
+        OPEN: EventSource.OPEN,
+        CLOSED: EventSource.CLOSED,
+      });
+
+      eventSource.onopen = () => {
+        console.log("✅ SSE连接已建立");
+        console.log("📊 连接状态:", eventSource.readyState);
+        setStatus("连接成功，开始生成...");
+        clearTimeout(timeout);
+      };
+
+      eventSource.onmessage = (event) => {
+        console.log("📨 收到SSE原始消息:", event.data);
+        try {
+          const data: StreamEvent = JSON.parse(event.data);
+          console.log("✅ 解析后的数据:", data);
+          handleStreamEvent(data);
+        } catch (err) {
+          console.error("❌ 解析SSE事件失败:", err, "原始数据:", event.data);
+          setError("数据解析错误");
+        }
+      };
+
+      eventSource.onerror = (error) => {
+        console.error("❌ SSE连接错误:", error);
+        console.error("📊 SSE连接状态:", eventSource.readyState);
+        console.error("📊 状态码说明:", {
+          CONNECTING: EventSource.CONNECTING,
+          OPEN: EventSource.OPEN,
+          CLOSED: EventSource.CLOSED,
+          current: eventSource.readyState,
+        });
+
+        // 检查连接状态
+        if (eventSource.readyState === EventSource.CONNECTING) {
+          console.log("🔄 正在重连...");
+          setStatus("正在重连...");
+        } else if (eventSource.readyState === EventSource.CLOSED) {
+          console.log("🔴 连接已关闭");
+          setError("连接已关闭，请重试");
+          setIsGenerating(false);
+        } else {
+          console.log("⚠️ 连接出现其他问题");
+          setError("连接出现问题，请重试");
+          setIsGenerating(false);
+        }
+      };
+
+      // 连接超时检测
+      const timeout = setTimeout(() => {
+        console.log("⏰ 检查连接超时，当前状态:", eventSource.readyState);
+        if (
+          eventSourceRef.current &&
+          eventSourceRef.current.readyState === EventSource.CONNECTING
+        ) {
+          console.error("⏱️ SSE连接超时");
+          setError("连接超时，请检查网络或后端服务");
+          setIsGenerating(false);
+          eventSourceRef.current.close();
+          eventSourceRef.current = null;
+        }
+      }, 15000); // 15秒超时
+    } catch (err) {
+      console.error("❌ 创建SSE连接失败:", err);
+      setError("无法建立连接，请重试");
       setIsGenerating(false);
-      eventSource.close();
-    };
+    }
   }, [presentationId, sessionToken, selectedModel, handleStreamEvent]);
 
   const stopGeneration = useCallback(() => {
+    console.log("🛑 手动停止SSE连接");
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
+      eventSourceRef.current = null;
     }
     setIsGenerating(false);
+    setStatus("已停止生成");
   }, []);
 
   // 清理函数
   useEffect(() => {
     return () => {
       if (eventSourceRef.current) {
+        console.log("🧹 清理SSE连接");
         eventSourceRef.current.close();
+        eventSourceRef.current = null;
       }
     };
   }, []);

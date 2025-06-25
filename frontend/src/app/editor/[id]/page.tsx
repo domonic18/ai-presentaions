@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Download, Eye, Share2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, RefreshCw, Share2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
@@ -17,6 +17,7 @@ const EditorPage: React.FC = () => {
 
   const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("");
+  const [autoStarted, setAutoStarted] = useState(false);
 
   // 使用流式生成Hook
   const {
@@ -57,9 +58,22 @@ const EditorPage: React.FC = () => {
     fetchModels();
   }, []);
 
-  // 自动开始生成
+  // 自动开始生成（只执行一次）
   useEffect(() => {
-    if (sessionToken && presentationId && selectedModel) {
+    if (
+      sessionToken &&
+      presentationId &&
+      selectedModel &&
+      !autoStarted &&
+      !isGenerating &&
+      !isCompleted
+    ) {
+      console.log("自动开始生成:", {
+        sessionToken,
+        presentationId,
+        selectedModel,
+      });
+      setAutoStarted(true);
       // 延迟一秒开始生成，让用户看到界面
       const timer = setTimeout(() => {
         startGeneration();
@@ -67,7 +81,15 @@ const EditorPage: React.FC = () => {
 
       return () => clearTimeout(timer);
     }
-  }, [sessionToken, presentationId, selectedModel, startGeneration]);
+  }, [
+    sessionToken,
+    presentationId,
+    selectedModel,
+    autoStarted,
+    isGenerating,
+    isCompleted,
+    startGeneration,
+  ]);
 
   const handleBack = () => {
     stopGeneration();
@@ -89,15 +111,35 @@ const EditorPage: React.FC = () => {
     console.log("分享演示文稿");
   };
 
+  const handleRegenerate = () => {
+    if (sessionToken && presentationId) {
+      startGeneration();
+    }
+  };
+
+  const handleModelChange = (newModel: string) => {
+    setSelectedModel(newModel);
+    // 如果正在生成，停止当前生成
+    if (isGenerating) {
+      stopGeneration();
+    }
+  };
+
   if (!sessionToken || !presentationId) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold text-red-600 mb-2">参数错误</h2>
-          <p className="text-gray-600 mb-4">缺少必要的会话参数</p>
-          <Button onClick={handleBack} variant="primary">
-            返回控制台
-          </Button>
+        <div className="text-center max-w-md mx-auto p-8">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+            <h2 className="text-xl font-semibold text-red-600 mb-2">
+              参数错误
+            </h2>
+            <p className="text-gray-600 mb-4">
+              缺少必要的会话参数，无法开始生成
+            </p>
+            <Button onClick={handleBack} variant="primary">
+              返回控制台
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -106,20 +148,25 @@ const EditorPage: React.FC = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold text-red-600 mb-2">生成失败</h2>
-          <p className="text-gray-600 mb-4">{error}</p>
-          <div className="space-x-4">
-            <Button onClick={handleBack} variant="outline">
-              返回控制台
-            </Button>
-            <Button
-              onClick={startGeneration}
-              variant="primary"
-              disabled={isGenerating}
-            >
-              重新生成
-            </Button>
+        <div className="text-center max-w-md mx-auto p-8">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+            <h2 className="text-xl font-semibold text-red-600 mb-2">
+              生成失败
+            </h2>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <div className="space-x-4">
+              <Button onClick={handleBack} variant="outline">
+                返回控制台
+              </Button>
+              <Button
+                onClick={handleRegenerate}
+                variant="primary"
+                disabled={isGenerating}
+                icon={RefreshCw}
+              >
+                重新生成
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -147,6 +194,8 @@ const EditorPage: React.FC = () => {
                         ? "bg-orange-400 animate-pulse"
                         : isCompleted
                         ? "bg-green-400"
+                        : error
+                        ? "bg-red-400"
                         : "bg-gray-400"
                     }`}
                   ></div>
@@ -156,12 +205,13 @@ const EditorPage: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-3">
+              {/* AI模型选择 */}
               {availableModels.length > 0 && (
                 <div className="flex items-center space-x-2 mr-4">
                   <label className="text-sm text-gray-600">模型：</label>
                   <select
                     value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
+                    onChange={(e) => handleModelChange(e.target.value)}
                     disabled={isGenerating}
                     className="px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed"
                   >
@@ -173,11 +223,23 @@ const EditorPage: React.FC = () => {
                   </select>
                 </div>
               )}
+
+              {/* 重新生成按钮 */}
+              <Button
+                variant="outline"
+                icon={RefreshCw}
+                onClick={handleRegenerate}
+                disabled={isGenerating}
+                className="hover:border-blue-500 hover:text-blue-600"
+              >
+                {isGenerating ? "生成中..." : "重新生成"}
+              </Button>
+
               <Button
                 variant="outline"
                 icon={Eye}
                 onClick={handlePreview}
-                disabled={isGenerating}
+                disabled={isGenerating || slides.length === 0}
               >
                 预览
               </Button>
@@ -185,7 +247,7 @@ const EditorPage: React.FC = () => {
                 variant="outline"
                 icon={Download}
                 onClick={handleDownload}
-                disabled={isGenerating}
+                disabled={isGenerating || slides.length === 0}
               >
                 下载
               </Button>
@@ -193,7 +255,7 @@ const EditorPage: React.FC = () => {
                 variant="outline"
                 icon={Share2}
                 onClick={handleShare}
-                disabled={isGenerating}
+                disabled={isGenerating || slides.length === 0}
               >
                 分享
               </Button>
@@ -207,9 +269,16 @@ const EditorPage: React.FC = () => {
           {/* 幻灯片缩略图列表 */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-4">
-                幻灯片 ({slides.length})
-              </h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-medium text-gray-900">
+                  幻灯片 ({slides.length})
+                </h3>
+                {isGenerating && (
+                  <div className="text-xs text-blue-600 animate-pulse">
+                    生成中...
+                  </div>
+                )}
+              </div>
               <div className="space-y-3">
                 {slides.map((slide, index) => (
                   <div
@@ -221,8 +290,13 @@ const EditorPage: React.FC = () => {
                     }`}
                     onClick={() => setCurrentSlide(index)}
                   >
-                    <div className="text-xs font-medium text-gray-600 mb-1">
-                      {index + 1}
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="text-xs font-medium text-gray-600">
+                        {index + 1}
+                      </div>
+                      {isGenerating && currentSlide === index && (
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                      )}
                     </div>
                     <div className="text-sm font-medium text-gray-900 truncate">
                       {slide.title}
@@ -293,6 +367,87 @@ const EditorPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* 生成状态栏 */}
+              {(isGenerating || error) && (
+                <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center space-x-3">
+                      <div
+                        className={`w-3 h-3 rounded-full ${
+                          isGenerating
+                            ? "bg-blue-500 animate-pulse"
+                            : error
+                            ? "bg-red-500"
+                            : "bg-green-500"
+                        }`}
+                      />
+                      <span className="text-sm font-medium text-gray-900">
+                        {isGenerating
+                          ? "正在生成内容..."
+                          : error
+                          ? "生成出错"
+                          : "生成完成"}
+                      </span>
+                    </div>
+                    {isGenerating && (
+                      <Button
+                        onClick={stopGeneration}
+                        variant="outline"
+                        size="sm"
+                        className="text-red-600 border-red-200 hover:bg-red-50"
+                      >
+                        停止生成
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* 状态信息 */}
+                  <div className="mb-3">
+                    <p className="text-sm text-gray-600">{status}</p>
+                  </div>
+
+                  {/* 进度条 */}
+                  {isGenerating && (
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div
+                        className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.min(
+                            ((currentSlide + 1) / slides.length) * 100,
+                            100
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {/* 错误信息 */}
+                  {error && (
+                    <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md">
+                      <p className="text-sm text-red-600">{error}</p>
+                      <div className="mt-2 flex space-x-2">
+                        <Button
+                          onClick={handleRegenerate}
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 border-red-200 hover:bg-red-50"
+                        >
+                          重新生成
+                        </Button>
+                        <Button
+                          onClick={() => window.location.reload()}
+                          variant="ghost"
+                          size="sm"
+                          className="text-gray-600"
+                        >
+                          刷新页面
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 导航按钮 */}
               <div className="flex justify-between items-center mt-6">

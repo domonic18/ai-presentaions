@@ -41,6 +41,11 @@ const SSEDebugPage: React.FC = () => {
     type: "info",
   });
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [isConnected, setIsConnected] = useState(false);
+  const [isGenerationComplete, setIsGenerationComplete] = useState(false);
+  const [generationStartTime, setGenerationStartTime] = useState<Date | null>(
+    null
+  );
 
   const [accessToken, setAccessToken] = useState("");
   const [presentationId, setPresentationId] = useState("");
@@ -48,6 +53,7 @@ const SSEDebugPage: React.FC = () => {
 
   const logsContainerRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const connectionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const addLog = (message: string, type: LogEntry["type"] = "info") => {
     const timestamp = new Date().toLocaleTimeString();
@@ -307,6 +313,17 @@ const SSEDebugPage: React.FC = () => {
       eventSourceRef.current = null;
     }
 
+    // 清理之前的超时定时器
+    if (connectionTimeoutRef.current) {
+      clearTimeout(connectionTimeoutRef.current);
+      connectionTimeoutRef.current = null;
+    }
+
+    // 重置状态
+    setIsConnected(false);
+    setIsGenerationComplete(false);
+    setGenerationStartTime(new Date());
+
     addLog("🚀 开始测试SSE连接...");
     updateStatus("正在建立SSE连接...", "info");
 
@@ -330,9 +347,25 @@ const SSEDebugPage: React.FC = () => {
     );
 
     eventSource.onopen = function () {
+      setIsConnected(true);
       addLog("✅ SSE连接已建立!", "success");
-      updateStatus("SSE连接成功", "success");
+      updateStatus("SSE连接成功，正在等待生成结果...", "success");
       addLog(`   连接状态: ${eventSource.readyState}`, "success");
+
+      // 设置超时保护：如果10分钟内没有完成，自动关闭
+      connectionTimeoutRef.current = setTimeout(() => {
+        if (
+          eventSourceRef.current &&
+          eventSourceRef.current.readyState !== EventSource.CLOSED &&
+          !isGenerationComplete
+        ) {
+          addLog("⏱️ 生成超时（10分钟），自动关闭连接", "error");
+          eventSourceRef.current.close();
+          eventSourceRef.current = null;
+          setIsConnected(false);
+          updateStatus("生成超时", "error");
+        }
+      }, 10 * 60 * 1000); // 10分钟
     };
 
     eventSource.onmessage = function (event) {
@@ -341,11 +374,45 @@ const SSEDebugPage: React.FC = () => {
         const data = JSON.parse(event.data);
         addLog(`   解析后数据: ${JSON.stringify(data, null, 2)}`, "success");
 
-        // 如果是完成事件，关闭连接
-        if (data.type === "complete") {
-          addLog("🎉 生成完成，自动关闭连接", "success");
+        // 根据消息类型更新状态
+        if (data.type === "status") {
+          updateStatus(data.status, "info");
+        } else if (data.type === "slide") {
+          updateStatus(`正在生成: ${data.title || "幻灯片"}`, "info");
+        } else if (data.type === "complete") {
+          setIsGenerationComplete(true);
+          setIsConnected(false);
+
+          // 计算生成用时
+          if (generationStartTime) {
+            const duration = Math.round(
+              (new Date().getTime() - generationStartTime.getTime()) / 1000
+            );
+            addLog(`🎉 生成完成！耗时: ${duration}秒`, "success");
+          } else {
+            addLog("🎉 生成完成！", "success");
+          }
+
+          // 清理超时定时器
+          if (connectionTimeoutRef.current) {
+            clearTimeout(connectionTimeoutRef.current);
+            connectionTimeoutRef.current = null;
+          }
+
           eventSource.close();
           updateStatus("生成完成", "success");
+        } else if (data.type === "error") {
+          addLog(`❌ 生成错误: ${data.error || "未知错误"}`, "error");
+          updateStatus("生成失败", "error");
+
+          // 发生错误时也要清理连接
+          if (connectionTimeoutRef.current) {
+            clearTimeout(connectionTimeoutRef.current);
+            connectionTimeoutRef.current = null;
+          }
+
+          setIsConnected(false);
+          eventSource.close();
         }
       } catch (e: unknown) {
         const errorMessage = e instanceof Error ? e.message : String(e);
@@ -354,6 +421,7 @@ const SSEDebugPage: React.FC = () => {
     };
 
     eventSource.onerror = function () {
+      setIsConnected(false);
       addLog(`❌ SSE连接错误!`, "error");
       addLog(`   连接状态: ${eventSource.readyState}`, "error");
 
@@ -364,24 +432,17 @@ const SSEDebugPage: React.FC = () => {
       } else if (eventSource.readyState === EventSource.CLOSED) {
         addLog("🔴 连接已关闭", "error");
         updateStatus("SSE连接已关闭", "error");
+
+        // 清理超时定时器
+        if (connectionTimeoutRef.current) {
+          clearTimeout(connectionTimeoutRef.current);
+          connectionTimeoutRef.current = null;
+        }
       } else {
         addLog("⚠️ 连接出现其他问题", "error");
         updateStatus("SSE连接错误", "error");
       }
     };
-
-    // 30秒后自动关闭测试连接
-    setTimeout(() => {
-      if (
-        eventSourceRef.current &&
-        eventSourceRef.current.readyState !== EventSource.CLOSED
-      ) {
-        addLog("⏱️ 30秒测试时间结束，关闭连接");
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-        updateStatus("测试完成", "info");
-      }
-    }, 30000);
   };
 
   const stopSSE = () => {
@@ -389,6 +450,14 @@ const SSEDebugPage: React.FC = () => {
       addLog("🛑 手动停止SSE连接");
       eventSourceRef.current.close();
       eventSourceRef.current = null;
+      setIsConnected(false);
+
+      // 清理超时定时器
+      if (connectionTimeoutRef.current) {
+        clearTimeout(connectionTimeoutRef.current);
+        connectionTimeoutRef.current = null;
+      }
+
       updateStatus("已停止连接", "info");
     } else {
       addLog("ℹ️ 没有活跃的SSE连接");
@@ -400,6 +469,9 @@ const SSEDebugPage: React.FC = () => {
     return () => {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
+      }
+      if (connectionTimeoutRef.current) {
+        clearTimeout(connectionTimeoutRef.current);
       }
     };
   }, []);
@@ -535,14 +607,15 @@ const SSEDebugPage: React.FC = () => {
             </button>
             <button
               onClick={testSSE}
-              disabled={!accessToken || !sessionToken}
+              disabled={!accessToken || !sessionToken || isConnected}
               className="px-6 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
             >
-              3. 🚀 测试SSE连接
+              3. 🚀 {isConnected ? "正在连接中..." : "测试SSE连接"}
             </button>
             <button
               onClick={stopSSE}
-              className="px-6 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors"
+              disabled={!isConnected}
+              className="px-6 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
             >
               🛑 停止SSE连接
             </button>
@@ -593,6 +666,47 @@ const SSEDebugPage: React.FC = () => {
                 </span>
                 <div className="text-gray-600 break-all">
                   {sessionToken || "未创建"}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SSE连接状态 */}
+          {(isConnected || isGenerationComplete) && (
+            <div className="mt-4 p-3 rounded-md border">
+              <h4 className="text-sm font-medium text-gray-700 mb-2">
+                SSE连接状态
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="font-medium text-gray-600">连接状态:</span>
+                  <div
+                    className={`${
+                      isConnected
+                        ? "text-green-600"
+                        : isGenerationComplete
+                        ? "text-blue-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {isConnected
+                      ? "🟢 已连接"
+                      : isGenerationComplete
+                      ? "🔵 已完成"
+                      : "🔴 已断开"}
+                  </div>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-600">开始时间:</span>
+                  <div className="text-gray-600">
+                    {generationStartTime
+                      ? generationStartTime.toLocaleTimeString()
+                      : "未开始"}
+                  </div>
+                </div>
+                <div>
+                  <span className="font-medium text-gray-600">选择模型:</span>
+                  <div className="text-gray-600">{selectedModel}</div>
                 </div>
               </div>
             </div>
@@ -650,11 +764,15 @@ const SSEDebugPage: React.FC = () => {
             </p>
             <p>
               <strong>步骤5：</strong>{" "}
-              点击&ldquo;测试SSE连接&rdquo;开始流式生成测试
+              点击&ldquo;测试SSE连接&rdquo;开始流式生成测试，连接将持续到生成完成
             </p>
             <p>
               <strong>注意：</strong>{" "}
               请确保后端服务已启动（http://localhost:8000）并且AI模型API密钥配置正确
+            </p>
+            <p>
+              <strong>改进：</strong>{" "}
+              移除了30秒自动断开限制，连接将持续到生成完成或手动停止（最长10分钟保护）
             </p>
           </div>
         </div>
