@@ -19,13 +19,47 @@ class MockEmbeddingService:
     
     def __init__(self):
         self.embedding_dimension = 1536  # 模拟OpenAI embedding维度
+        # 定义语义相似的词汇组
+        self.semantic_groups = {
+            "ai": ["人工智能技术", "AI技术", "人工智能", "artificial intelligence"],
+            "ml": ["机器学习算法", "ML模型", "机器学习", "machine learning"],  
+            "data": ["数据分析", "数据挖掘", "数据科学", "data science", "数据可视化", "图表", "统计"],
+            "dl": ["深度学习", "神经网络", "deep learning"],
+            "nlp": ["自然语言处理", "文本处理", "natural language processing"],
+            "docs": ["文档", "文档管理", "document", "file", "文件", "纸张"],
+            "office": ["办公", "工作", "office", "business"],
+            "user": ["用户", "人员", "账户", "用户管理", "people"],
+            "system": ["设置", "配置", "参数", "系统配置", "system"],
+            "time": ["日历", "时间", "日期", "时间安排", "calendar"],
+            "chart": ["chart", "图表", "数据", "统计", "可视化"]
+        }
         
     async def generate_embedding(self, text: str) -> List[float]:
         """生成模拟embedding向量"""
-        # 基于文本内容生成确定性的模拟向量
-        hash_value = hash(text)
-        np.random.seed(abs(hash_value) % 2**31)
-        embedding = np.random.normal(0, 1, self.embedding_dimension).tolist()
+        # 检查文本属于哪个语义组
+        group_id = None
+        for gid, keywords in self.semantic_groups.items():
+            if any(keyword in text or text in keyword for keyword in keywords):
+                group_id = gid
+                break
+        
+        if group_id:
+            # 为同一语义组生成相似的向量
+            base_seed = hash(group_id) % 2**31
+            np.random.seed(base_seed)
+            base_vector = np.random.normal(0, 1, self.embedding_dimension)
+            
+            # 在基础向量上添加小的随机扰动
+            text_seed = hash(text) % 1000
+            np.random.seed(text_seed)
+            noise = np.random.normal(0, 0.1, self.embedding_dimension)
+            embedding = (base_vector + noise).tolist()
+        else:
+            # 对于不在语义组中的文本，生成随机向量
+            hash_value = hash(text)
+            np.random.seed(abs(hash_value) % 2**31)
+            embedding = np.random.normal(0, 1, self.embedding_dimension).tolist()
+        
         return embedding
     
     def cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
