@@ -137,7 +137,6 @@ GET /presentations
     {
       "id": "uuid",
       "title": "幻灯片标题",
-      "description": "幻灯片描述",
       "theme_id": "default",
       "user_id": "uuid",
       "slide_count": 10,
@@ -169,7 +168,6 @@ GET /presentations/{presentation_id}
   "presentation": {
     "id": "uuid",
     "title": "幻灯片标题",
-    "description": "幻灯片描述",
     "theme_settings": {
       "name": "default",
       "colors": {
@@ -363,26 +361,28 @@ POST /generate/create
 **请求体**:
 ```json
 {
-  "title": "幻灯片标题",
-  "description": "演示文稿描述",
-  "input_content": "用户输入的原始内容",
-  "slide_count": 10,
-  "theme": "default",
+  "title": "AI在教育领域的应用与前景",
+  "input_content": "本次演示将深入探讨人工智能技术在现代教育中的革命性应用。我们将分析AI如何通过个性化学习、智能评估、虚拟助教等方式重塑传统教育模式，提升学习效果和教学质量。同时展望AI教育的未来发展趋势，包括技术挑战、伦理考量以及政策建议。",
+  "slide_count": 8,
+  "theme": "professional",
   "language": "zh-CN",
-  "tone": "professional",
+  "tone": "educational",
   "ai_model_name": "qwen-max"
 }
 ```
 
 **参数约束**:
-- `title`: 字符串，必填，最长 200 字符
-- `description`: 字符串，可选，演示文稿描述
-- `input_content`: 字符串，必填，最长 50000 字符
+- `title`: 字符串，必填，最长 200 字符，最少 1 字符
+- `input_content`: 字符串，必填，最长 50000 字符，最少 1 字符
 - `slide_count`: 整数，可选，范围 3-20，默认 8
 - `theme`: 字符串，可选，默认 "default"
 - `language`: 枚举值，可选，["zh-CN", "en-US", "ja-JP"]，默认 "zh-CN"
 - `tone`: 字符串，可选，语调风格
 - `ai_model_name`: 字符串，可选，指定AI模型
+
+**⚠️ 重要变更**: 
+- 移除了 `description` 字段，所有描述性内容应包含在 `input_content` 中
+- 新增了字段最小长度验证，防止空字符串输入
 
 **响应**:
 ```json
@@ -518,13 +518,16 @@ POST /generate/outline
 ```json
 {
   "title": "幻灯片标题",
-  "description": "演示文稿描述",
-  "input_content": "用户输入的原始内容",
+  "input_content": "用户输入的原始内容，包含所有需要的描述和说明",
   "slide_count": 10,
   "language": "zh-CN",
   "ai_model_name": "qwen-max"
 }
 ```
+
+**说明**: 
+- 移除了 `description` 字段，所有描述性内容请包含在 `input_content` 字段中
+- `input_content` 字段应包含完整的演示文稿内容和描述信息
 
 **响应**:
 ```json
@@ -1189,4 +1192,42 @@ GET /icons/search
     }
   ]
 }
-``` 
+```
+
+---
+
+## 📝 变更历史
+
+### v1.1 (2025-06-25)
+
+**🚨 重大变更**:
+- **移除字段**: 在AI生成接口中移除 `description` 字段
+  - 受影响接口: `POST /generate/create`, `POST /generate/outline`
+  - 替代方案: 将描述内容合并到 `input_content` 字段
+  - 迁移建议: 前端调用时将原 `description` 和 `input_content` 合并传递
+
+**🔧 技术改进**:
+- **增强验证**: 为 `title` 和 `input_content` 添加最小长度验证（min_length=1）
+- **错误处理**: 空字符串输入现在返回422错误码而非200
+- **文档完善**: 添加详细的迁移指南和示例代码
+
+**🐛 问题修复**:
+- 修复了单元测试中的Mock服务语义相似度计算问题
+- 修复了Prompt模板系统中的字段引用错误
+- 修复了Schema验证逻辑，确保空值被正确拒绝
+
+**📚 文档更新**:
+- 更新了所有API示例以反映新的字段结构
+- 添加了变更说明和迁移指南
+- 完善了错误码和状态码说明
+- 优化了请求示例的实用性
+
+### v1.0 (2025-06-01)
+
+**🎉 初始版本**:
+- 完整的用户认证系统
+- 演示文稿CRUD操作
+- AI流式生成功能
+- 文件上传和管理
+- 主题和图标管理
+- 基础的API文档结构 

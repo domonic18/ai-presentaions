@@ -332,7 +332,8 @@ class TestImageGenerationInterface:
             "prompt": "完整参数测试图片，包含所有可用参数",
             "ai_model_name": selected_model,
             "quality": "hd",
-            "size": "1024x1024"
+            "size": "1024x1024",
+            "theme_prompt": "modern minimalist design"
         }
         
         response = client.post("/generate/image", json=request_data)
@@ -346,4 +347,44 @@ class TestImageGenerationInterface:
         
         # 如果指定了模型，验证模型信息
         if selected_model:
-            assert data["model"] == selected_model or data["model"] is None 
+            assert data["model"] == selected_model or data["model"] is None
+
+    def test_generate_image_with_theme_prompt(self, authenticated_user):
+        """测试主题风格提示词功能"""
+        client = authenticated_user["client"]
+        
+        # 测试不同的主题风格
+        theme_tests = [
+            {
+                "prompt": "一个现代化的办公室",
+                "theme_prompt": "professional business presentation",
+                "description": "专业商务风格"
+            },
+            {
+                "prompt": "科技创新的场景",
+                "theme_prompt": "futuristic technology style",
+                "description": "未来科技风格"
+            },
+            {
+                "prompt": "教育培训环境",
+                "theme_prompt": "academic educational setting",
+                "description": "学术教育风格"
+            }
+        ]
+        
+        for test_case in theme_tests:
+            request_data = {
+                "prompt": test_case["prompt"],
+                "theme_prompt": test_case["theme_prompt"],
+                "quality": "standard",
+                "size": "1024x1024"
+            }
+            
+            response = client.post("/generate/image", json=request_data)
+            
+            assert response.status_code == 200, f"主题风格测试失败: {test_case['description']}"
+            data = response.json()
+            
+            assert "image_url" in data
+            assert "status" in data
+            assert data["prompt"] == test_case["prompt"] 

@@ -94,8 +94,8 @@ class PresentationListResponse(BaseModel):
 
 class GenerationRequest(BaseModel):
     """内容生成请求"""
-    title: str = Field(..., max_length=200, description="幻灯片标题，最长200字符")
-    input_content: str = Field(..., max_length=50000, description="用户输入的原始内容，最长50000字符")
+    title: str = Field(..., min_length=1, max_length=200, description="幻灯片标题，最长200字符")
+    input_content: str = Field(..., min_length=1, max_length=50000, description="用户输入的原始内容，最长50000字符")
     slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量，3-20之间，默认8")
     theme: str = Field(default="default", description="主题")
     language: str = Field(default="zh-CN", description="语言，支持zh-CN, en-US, ja-JP")

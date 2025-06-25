@@ -47,7 +47,6 @@ class OutlineGenerator(BaseGenerator):
         user_prompt = self.prompt_manager.render_user_prompt(
             "presentation", "outline_generation",
             title=request.title,
-            description=request.description,
             input_content=request.input_content[:1000],
             slide_count=request.slide_count,
             language=request.language
