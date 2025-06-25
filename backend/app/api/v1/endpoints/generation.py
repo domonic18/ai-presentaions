@@ -427,6 +427,7 @@ async def generate_title(
         
         # 生成标题和子标题
         title_result = await ai_service.generate_titles(
+            presentation_service,
             title_request.presentation_id,
             title_request.ai_model_name
         )
