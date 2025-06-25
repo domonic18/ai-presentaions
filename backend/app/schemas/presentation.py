@@ -119,6 +119,14 @@ class GenerationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ImageGenerationRequest(BaseModel):
+    """图片生成请求"""
+    prompt: str = Field(..., min_length=1, description="图片生成提示词")
+    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
+    quality: Optional[str] = Field(None, description="图片质量，如standard或hd")
+    size: Optional[str] = Field(None, description="图片尺寸，如1024x1024")
+
+
 class SlideCreate(BaseModel):
     """创建幻灯片请求"""
     slide_index: int

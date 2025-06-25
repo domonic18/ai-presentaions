@@ -15,7 +15,9 @@ class ImageGenerator(BaseGenerator):
     async def generate_image(
         self,
         image_prompt: str,
-        model_name: Optional[str] = None
+        model_name: Optional[str] = None,
+        quality: Optional[str] = None,
+        size: Optional[str] = None
     ) -> Optional[str]:
         """生成图片"""
         logger.ai_operation(
@@ -49,7 +51,7 @@ class ImageGenerator(BaseGenerator):
         
         try:
             # 调用图像生成API
-            image_url = await self._call_image_api(model_config, enhanced_prompt)
+            image_url = await self._call_image_api(model_config, enhanced_prompt, quality, size)
             
             logger.ai_operation(
                 operation="图片生成成功",
@@ -76,7 +78,7 @@ class ImageGenerator(BaseGenerator):
             )
             return None
     
-    async def _call_image_api(self, model_config, prompt: str) -> Optional[str]:
+    async def _call_image_api(self, model_config, prompt: str, quality: Optional[str] = None, size: Optional[str] = None) -> Optional[str]:
         """调用图像生成API，包含MLflow追踪"""
         # 确保MLflow已初始化
         if self.mlflow_tracker.is_initialized:
@@ -102,8 +104,8 @@ class ImageGenerator(BaseGenerator):
                 response = await client.images.generate(
                     model=model_config.name,
                     prompt=prompt,
-                    size=model_config.size,
-                    quality=model_config.quality,
+                    size=size or model_config.size,
+                    quality=quality or model_config.quality,
                     n=1
                 )
                 
@@ -136,8 +138,8 @@ class ImageGenerator(BaseGenerator):
             response = await client.images.generate(
                 model=model_config.name,
                 prompt=prompt,
-                size=model_config.size,
-                quality=model_config.quality,
+                size=size or model_config.size,
+                quality=quality or model_config.quality,
                 n=1
             )
             return response.data[0].url if response.data else None 

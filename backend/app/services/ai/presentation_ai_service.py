@@ -102,7 +102,14 @@ class PresentationAIService(BaseAIClient):
     async def generate_image_from_text(
         self,
         text_prompt: str,
-        ai_model_name: Optional[str] = None
+        ai_model_name: Optional[str] = None,
+        quality: Optional[str] = None,
+        size: Optional[str] = None
     ) -> Optional[str]:
         """根据文字生成图片"""
-        return await self.image_generator.generate_image(text_prompt, ai_model_name) 
+        return await self.image_generator.generate_image(
+            text_prompt, 
+            ai_model_name,
+            quality=quality,
+            size=size
+        ) 

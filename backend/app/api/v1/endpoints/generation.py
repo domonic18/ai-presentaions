@@ -14,6 +14,7 @@ from app.models.user import User
 from app.schemas.presentation import (
     GenerationRequest,
     GenerationResponse,
+    ImageGenerationRequest,
 )
 from app.services.presentation import PresentationService
 from app.services.ai.presentation_ai_service import PresentationAIService
@@ -91,75 +92,6 @@ async def create_generation_task(
             exception=e
         )
         raise HTTPException(status_code=500, detail=f"生成任务创建失败: {str(e)}") from e
-
-
-@router.post("/outline")
-async def generate_outline(
-    request: Request,
-    generation_request: GenerationRequest,
-    current_user: User = Depends(get_current_user),
-):
-    """生成幻灯片大纲"""
-    
-    logger.info(
-        message="大纲生成请求",
-        extra_data={
-            "title": generation_request.title,
-            "slide_count": generation_request.slide_count,
-            "language": generation_request.language,
-            "ai_model": generation_request.ai_model_name
-        },
-        user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="outline_generation_request"
-    )
-    
-    try:
-        # 初始化AI服务
-        ai_service = PresentationAIService()
-        
-        # 使用新的独立大纲生成方法（支持MLflow跟踪）
-        outline = await ai_service.generate_outline_standalone(
-            generation_request, 
-            generation_request.ai_model_name
-        )
-        
-        logger.info(
-            message="大纲生成成功",
-            extra_data={
-                "outline_count": len(outline),
-                "slide_count": generation_request.slide_count,
-                "ai_model": generation_request.ai_model_name
-            },
-            user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="outline_generation_success"
-        )
-        
-        return {
-            "outline": outline,
-            "slide_count": len(outline),
-            "status": "success"
-        }
-    
-    except Exception as e:
-        logger.error(
-            message="大纲生成失败",
-            extra_data={
-                "title": generation_request.title,
-                "slide_count": generation_request.slide_count,
-                "error": str(e)
-            },
-            user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="outline_generation_error",
-            exception=e
-        )
-        
-        raise HTTPException(
-            status_code=500,
-            detail="大纲生成失败，请重试"
-        )
 
 
 @router.get("/stream/{session_token}")
@@ -302,27 +234,160 @@ async def cancel_generation(
     session_token: str = Path(..., description="会话token"),
     current_user: User = Depends(get_current_user),
 ):
-    """取消生成任务"""
-    
-    # 获取会话状态
+    """取消AI生成任务"""
+    # 验证会话
     session = await session_manager.get_session(session_token)
     if not session or session.user_id != str(current_user.id):
         raise HTTPException(status_code=404, detail="会话不存在或无权访问")
     
-    # 更新会话状态为已取消
-    await session_manager.update_session_status(
-        session_token, 
-        "cancelled", 
-        current_step="用户取消"
-    )
+    # 标记会话为已取消
+    await session_manager.update_session_status(session_token, "cancelled", current_step="用户取消")
     
     logger.user_action(
         action="取消AI生成任务",
         user_id=str(current_user.id),
-        details={
-            "session_token": session_token,
-            "presentation_id": session.presentation_id
-        }
+        details={"session_token": session_token},
+        operation="ai_generation_cancelled"
     )
     
-    return {"message": "生成任务已取消"} 
+    return {"status": "cancelled", "message": "生成任务已取消"}
+
+@router.post("/outline")
+async def generate_outline(
+    request: Request,
+    generation_request: GenerationRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """生成幻灯片大纲"""
+    
+    logger.info(
+        message="大纲生成请求",
+        extra_data={
+            "title": generation_request.title,
+            "slide_count": generation_request.slide_count,
+            "language": generation_request.language,
+            "ai_model": generation_request.ai_model_name
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="outline_generation_request"
+    )
+    
+    try:
+        # 初始化AI服务
+        ai_service = PresentationAIService()
+        
+        # 使用新的独立大纲生成方法（支持MLflow跟踪）
+        outline = await ai_service.generate_outline_standalone(
+            generation_request, 
+            generation_request.ai_model_name
+        )
+        
+        logger.info(
+            message="大纲生成成功",
+            extra_data={
+                "outline_count": len(outline),
+                "slide_count": generation_request.slide_count,
+                "ai_model": generation_request.ai_model_name
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_generation_success"
+        )
+        
+        return {
+            "outline": outline,
+            "slide_count": len(outline),
+            "status": "success"
+        }
+    
+    except Exception as e:
+        logger.error(
+            message="大纲生成失败",
+            extra_data={
+                "title": generation_request.title,
+                "slide_count": generation_request.slide_count,
+                "error": str(e)
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_generation_error",
+            exception=e
+        )
+        
+        raise HTTPException(
+            status_code=500,
+            detail="大纲生成失败，请重试"
+        )
+
+
+@router.post("/image")
+async def generate_image(
+    request: Request,
+    image_request: ImageGenerationRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """生成单张图片"""
+    
+    logger.info(
+        message="图片生成请求",
+        extra_data={
+            "prompt": image_request.prompt[:100] if image_request.prompt else "",
+            "ai_model": image_request.ai_model_name,
+            "quality": image_request.quality,
+            "size": image_request.size
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="image_generation_request"
+    )
+    
+    try:
+        # 初始化AI服务
+        ai_service = PresentationAIService()
+        
+        # 生成图片
+        image_url = await ai_service.generate_image_from_text(
+            image_request.prompt, 
+            image_request.ai_model_name,
+            quality=image_request.quality,
+            size=image_request.size
+        )
+        
+        logger.info(
+            message="图片生成成功",
+            extra_data={
+                "prompt": image_request.prompt[:100] if image_request.prompt else "",
+                "ai_model": image_request.ai_model_name,
+                "has_result": image_url is not None
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="image_generation_success"
+        )
+        
+        return {
+            "image_url": image_url,
+            "prompt": image_request.prompt,
+            "model": image_request.ai_model_name,
+            "status": "success" if image_url else "no_result"
+        }
+    
+    except Exception as e:
+        logger.error(
+            message="图片生成失败",
+            extra_data={
+                "prompt": image_request.prompt[:100] if image_request.prompt else "",
+                "ai_model": image_request.ai_model_name,
+                "error": str(e)
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="image_generation_error",
+            exception=e
+        )
+        
+        raise HTTPException(
+            status_code=500,
+            detail="图片生成失败，请重试"
+        ) 
