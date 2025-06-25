@@ -13,10 +13,11 @@ import {
   User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import { useAppDispatch, useAppSelector } from "../../hooks/redux";
+import useDebounce from "../../hooks/useDebounce";
 import { logout } from "../../store/slices/authSlice";
 import {
   deletePresentation,
@@ -34,18 +35,22 @@ const DashboardPage: React.FC = () => {
   );
   const { isAuthenticated } = useAppSelector((state: RootState) => state.auth);
 
-  const [searchTerm, setSearchTerm] = useState("");
+  // 搜索相关状态
+  const [searchInput, setSearchInput] = useState(""); // 用户输入的搜索词
   const [showDropdown, setShowDropdown] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
-  // 加载演示文稿数据
+  // 使用防抖处理搜索输入，500ms延迟
+  const debouncedSearchTerm = useDebounce(searchInput, 500);
+
+  // 首次加载和分页变化时加载演示文稿数据
   useEffect(() => {
     if (isAuthenticated) {
       dispatch(
         fetchPresentations({
           page: pagination.page,
           limit: pagination.limit,
-          search: searchTerm || undefined,
+          search: debouncedSearchTerm || undefined,
         })
       );
     }
@@ -54,7 +59,7 @@ const DashboardPage: React.FC = () => {
     isAuthenticated,
     pagination.page,
     pagination.limit,
-    searchTerm,
+    debouncedSearchTerm, // 使用防抖后的搜索词
   ]);
 
   // 点击外部关闭菜单
@@ -75,47 +80,77 @@ const DashboardPage: React.FC = () => {
     };
   }, []);
 
-  const handleCreateNew = () => {
+  // 处理新建操作
+  const handleCreateNew = useCallback(() => {
     router.push("/create");
-  };
+  }, [router]);
 
-  const handleEdit = (id: string) => {
-    router.push(`/editor/${id}`);
-  };
+  // 处理编辑操作
+  const handleEdit = useCallback(
+    (id: string) => {
+      router.push(`/editor/${id}`);
+    },
+    [router]
+  );
 
-  const handleView = (id: string) => {
-    router.push(`/play/${id}`);
-  };
+  // 处理预览操作
+  const handleView = useCallback(
+    (id: string) => {
+      router.push(`/play/${id}`);
+    },
+    [router]
+  );
 
-  const handleDelete = async (id: string) => {
-    if (confirm("确定要删除这个演示文稿吗？")) {
-      try {
-        await dispatch(deletePresentation(id)).unwrap();
-      } catch (error) {
-        console.error("删除失败:", error);
+  // 处理删除操作
+  const handleDelete = useCallback(
+    async (id: string) => {
+      if (confirm("确定要删除这个演示文稿吗？")) {
+        try {
+          await dispatch(deletePresentation(id)).unwrap();
+        } catch (error) {
+          console.error("删除失败:", error);
+        }
       }
-    }
-  };
+    },
+    [dispatch]
+  );
 
-  const handleSearch = (value: string) => {
-    setSearchTerm(value);
-    dispatch(setPagination({ page: 1 })); // 搜索时重置到第一页
-  };
+  // 处理搜索输入变化
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearchInput(value);
+      // 当搜索词改变时，重置到第一页
+      if (value !== searchInput) {
+        dispatch(setPagination({ page: 1 }));
+      }
+    },
+    [searchInput, dispatch]
+  );
 
-  const handleLogout = () => {
+  // 处理退出登录
+  const handleLogout = useCallback(() => {
     dispatch(logout());
     setShowUserMenu(false);
     router.push("/");
-  };
+  }, [dispatch, router]);
 
-  const filteredPresentations = presentations.filter(
-    (p) =>
-      p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // 使用useMemo优化演示文稿过滤
+  const filteredPresentations = useMemo(() => {
+    if (!searchInput.trim()) {
+      return presentations;
+    }
+
+    // 本地过滤：当搜索词变化但还没有防抖完成时，提供即时反馈
+    const searchTerm = searchInput.toLowerCase().trim();
+    return presentations.filter(
+      (presentation) =>
+        presentation.title.toLowerCase().includes(searchTerm) ||
+        presentation.description.toLowerCase().includes(searchTerm)
+    );
+  }, [presentations, searchInput]);
 
   // 如果正在加载数据，显示加载状态
-  if (isLoading) {
+  if (isLoading && presentations.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
@@ -213,13 +248,21 @@ const DashboardPage: React.FC = () => {
             </Button>
 
             <div className="flex items-center space-x-4">
-              <Input
-                placeholder="搜索幻灯片..."
-                icon={Search}
-                value={searchTerm}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="w-80"
-              />
+              <div className="relative">
+                <Input
+                  placeholder="搜索幻灯片..."
+                  icon={Search}
+                  value={searchInput}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  className="w-80"
+                />
+                {/* 显示搜索状态指示器 */}
+                {isLoading && searchInput.trim() && (
+                  <div className="absolute right-10 top-1/2 transform -translate-y-1/2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                  </div>
+                )}
+              </div>
               <Button variant="outline" icon={Filter}>
                 筛选
               </Button>
@@ -341,20 +384,20 @@ const DashboardPage: React.FC = () => {
           </div>
 
           {/* Empty State */}
-          {filteredPresentations.length === 0 && searchTerm && (
+          {filteredPresentations.length === 0 && searchInput.trim() && (
             <div className="text-center py-12">
               <Search className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-sm font-medium text-gray-900">
                 没有找到相关演示文稿
               </h3>
               <p className="mt-1 text-sm text-gray-500">
-                尝试使用不同的关键词搜索
+                尝试使用不同的关键词搜索 &ldquo;{searchInput}&rdquo;
               </p>
             </div>
           )}
 
           {filteredPresentations.length === 0 &&
-            !searchTerm &&
+            !searchInput.trim() &&
             presentations.length === 0 && (
               <div className="text-center py-12">
                 <Plus className="mx-auto h-12 w-12 text-gray-400" />
