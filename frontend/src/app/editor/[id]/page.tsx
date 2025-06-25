@@ -41,10 +41,11 @@ const EditorPage: React.FC = () => {
     const fetchModels = async () => {
       try {
         const response = await modelService.getModels("text");
-        setAvailableModels(response.models);
+        const models = response.models || [];
+        setAvailableModels(models);
 
         // 选择第一个可用的文本模型
-        const firstAvailableModel = response.models.find((m) => m.is_available);
+        const firstAvailableModel = models.find((m) => m.is_available);
         if (firstAvailableModel) {
           setSelectedModel(firstAvailableModel.name);
         }

@@ -7,6 +7,7 @@ import type {
   GenerationStatus,
   IconSearchRequest,
   IconSearchResponse,
+  OutlineResponse,
   PaginatedResponse,
   Presentation,
   PresentationDetail,
@@ -133,6 +134,20 @@ export const presentationService = {
     if (response.error) {
       throw new Error(response.error.message);
     }
+  },
+
+  // 生成大纲
+  generateOutline: async (data: GenerateRequest): Promise<OutlineResponse> => {
+    const response = await apiClient.post<OutlineResponse>(
+      "/generate/outline",
+      data
+    );
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+
+    return response.data as OutlineResponse;
   },
 
   // AI生成演示文稿

@@ -117,12 +117,12 @@ export interface AIModelsResponse {
 // 生成相关类型
 export interface GenerateRequest {
   title: string;
-  description: string;
   input_content: string;
   slide_count: number;
   theme: string;
   language: string;
-  generation_options: {
+  ai_model_name?: string;
+  generation_options?: {
     include_images: boolean;
     include_charts: boolean;
     text_model: string;
@@ -143,6 +143,20 @@ export interface GenerationStatus {
   progress: number;
   current_step: string;
   estimated_time_remaining: number;
+}
+
+// 大纲相关类型
+export interface OutlineItem {
+  title: string;
+  points: string[];
+  needs_image: boolean;
+  slide_type: number;
+}
+
+export interface OutlineResponse {
+  outline: OutlineItem[];
+  slide_count: number;
+  status: string;
 }
 
 // SSE流式数据类型

@@ -12,7 +12,12 @@ import {
   presentationService,
   themeService,
 } from "../../lib/api/services";
-import { AIModel, GenerateRequest, Theme } from "../../types";
+import {
+  AIModel,
+  OutlineItem as APIOutlineItem,
+  GenerateRequest,
+  Theme,
+} from "../../types";
 
 // 表单验证架构
 const createSchema = z.object({
@@ -29,10 +34,6 @@ const createSchema = z.object({
     .string()
     .min(1, "请输入幻灯片标题")
     .max(200, "标题不能超过200个字符"),
-  description: z
-    .string()
-    .min(1, "请输入幻灯片描述")
-    .max(1000, "描述不能超过1000个字符"),
   theme: z.string().min(1, "请选择主题"),
   ai_model_name: z.string().optional(),
 });
@@ -96,7 +97,6 @@ const CreatePage: React.FC = () => {
       language: "zh-CN",
       input_content: "",
       title: "",
-      description: "",
       theme: "default",
     },
   });
@@ -111,7 +111,7 @@ const CreatePage: React.FC = () => {
           modelService.getModels("text"),
           themeService.getThemes(),
         ]);
-        setAvailableModels(modelsResponse.models);
+        setAvailableModels(modelsResponse.models || []);
         setAvailableThemes(themesResponse.themes);
       } catch (error) {
         console.error("加载数据失败:", error);
@@ -129,62 +129,38 @@ const CreatePage: React.FC = () => {
 
     setGeneratingOutline(true);
     try {
-      // 模拟生成大纲的过程
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // 调用后端API生成大纲
+      const generateRequest: GenerateRequest = {
+        title: watchedValues.title,
+        input_content: watchedValues.input_content,
+        slide_count: watchedValues.slide_count,
+        theme: watchedValues.theme,
+        language: watchedValues.language,
+        ai_model_name: watchedValues.ai_model_name,
+        generation_options: {
+          include_images: true,
+          include_charts: false,
+          text_model: watchedValues.ai_model_name || "GPT-4o",
+          image_model: "DALL-E-3",
+          temperature: 0.7,
+        },
+      };
 
-      // 根据内容生成大纲
-      const mockOutline: OutlineItem[] = [
-        {
-          index: 1,
-          title: "封面页",
-          description: `${watchedValues.title} - 主题介绍`,
-          layout_type: "title_slide",
-        },
-        {
-          index: 2,
-          title: "目录",
-          description: "演示文稿结构概览",
-          layout_type: "content_list",
-        },
-        {
-          index: 3,
-          title: "核心概念",
-          description: "基于输入内容的核心要点",
-          layout_type: "text_image",
-        },
-        {
-          index: 4,
-          title: "详细分析",
-          description: "深入解析主要内容",
-          layout_type: "multi_list",
-        },
-        {
-          index: 5,
-          title: "总结",
-          description: "要点总结和结论",
-          layout_type: "conclusion",
-        },
-      ];
+      const result = await presentationService.generateOutline(generateRequest);
 
-      // 根据用户选择的张数调整大纲
-      const targetCount = watchedValues.slide_count;
-      if (targetCount > 5) {
-        // 添加更多幻灯片
-        for (let i = 6; i <= targetCount; i++) {
-          mockOutline.push({
-            index: i,
-            title: `内容 ${i - 2}`,
-            description: `基于输入内容生成的第 ${i - 2} 部分`,
-            layout_type: "content",
-          });
-        }
-      } else if (targetCount < 5) {
-        // 减少幻灯片
-        mockOutline.splice(targetCount);
-      }
+      // 转换API响应格式为组件需要的格式
+      const convertedOutline: OutlineItem[] = result.outline.map(
+        (item: APIOutlineItem, index: number) => ({
+          index: index + 1,
+          title: item.title,
+          description: item.points.join("、"),
+          layout_type: `type_${item.slide_type}`,
+        })
+      );
 
-      setOutline(mockOutline);
-    } catch {
+      setOutline(convertedOutline);
+    } catch (error) {
+      console.error("生成大纲失败:", error);
       setError("root", { message: "生成大纲失败，请重试" });
     } finally {
       setGeneratingOutline(false);
@@ -209,12 +185,8 @@ const CreatePage: React.FC = () => {
   const handleNext = async () => {
     if (step === 1) {
       // 验证第一步的必填字段
-      if (
-        !watchedValues.title ||
-        !watchedValues.description ||
-        !watchedValues.input_content
-      ) {
-        setError("root", { message: "请填写完整的标题、描述和内容" });
+      if (!watchedValues.title || !watchedValues.input_content) {
+        setError("root", { message: "请填写完整的标题和内容" });
         return;
       }
     } else if (step === 2) {
@@ -351,23 +323,6 @@ const CreatePage: React.FC = () => {
                     </p>
                   )}
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-800 mb-3">
-                    演示文稿描述 *
-                  </label>
-                  <textarea
-                    {...register("description")}
-                    placeholder="请简要描述您的演示文稿内容和目标"
-                    className="w-full h-24 px-4 py-3 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none transition-colors"
-                  />
-                  {errors.description && (
-                    <p className="mt-2 text-sm text-red-500 flex items-center">
-                      <span className="mr-1">⚠</span>
-                      {errors.description.message}
-                    </p>
-                  )}
-                </div>
               </div>
 
               {/* 幻灯片数量和语言选择 */}
@@ -416,11 +371,14 @@ const CreatePage: React.FC = () => {
               {/* 内容输入框 */}
               <div className="mb-8">
                 <label className="block text-sm font-medium text-gray-800 mb-3">
-                  内容文本 *
+                  演示文稿内容和描述 *
                 </label>
+                <p className="text-sm text-gray-600 mb-3">
+                  请详细描述您想要创建的演示文稿内容，包括主题、目标、要点等信息。这些信息将帮助AI生成更准确的幻灯片。
+                </p>
                 <textarea
                   {...register("input_content")}
-                  placeholder="请输入您的演示文稿内容，或描述您想要创建的幻灯片主题..."
+                  placeholder="请输入演示文稿的标题、内容描述和详细信息。例如：演示主题是什么？目标是什么？包含哪些要点？希望传达什么信息？..."
                   className="w-full h-64 px-4 py-3 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none transition-colors"
                 />
                 <div className="flex justify-between items-center mt-2">
@@ -493,9 +451,7 @@ const CreatePage: React.FC = () => {
                   variant="primary"
                   size="lg"
                   disabled={
-                    !watchedValues.title ||
-                    !watchedValues.description ||
-                    !watchedValues.input_content
+                    !watchedValues.title || !watchedValues.input_content
                   }
                   className="hover:bg-blue-700 shadow-md hover:shadow-lg transition-all duration-200"
                 >
@@ -769,10 +725,6 @@ const CreatePage: React.FC = () => {
                       <p>
                         <span className="font-medium">标题:</span>{" "}
                         {watchedValues.title}
-                      </p>
-                      <p>
-                        <span className="font-medium">描述:</span>{" "}
-                        {watchedValues.description}
                       </p>
                       <p>
                         <span className="font-medium">幻灯片数量:</span>{" "}
