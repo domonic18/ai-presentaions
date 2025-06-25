@@ -265,7 +265,7 @@ class TestGeneration:
         }
         
         create_response = client.post("/presentations", json=presentation_data)
-        assert create_response.status_code == 200
+        assert create_response.status_code == 201
         presentation_id = create_response.json()["id"]
         
         # 生成标题
@@ -308,7 +308,7 @@ class TestGeneration:
             }
             
             create_response = client.post("/presentations", json=presentation_data)
-            assert create_response.status_code == 200
+            assert create_response.status_code == 201
             presentation_id = create_response.json()["id"]
             
             # 生成标题
@@ -370,7 +370,7 @@ class TestGeneration:
         }
         
         create_response = client.post("/presentations", json=presentation_data)
-        assert create_response.status_code == 200
+        assert create_response.status_code == 201
         presentation_id = create_response.json()["id"]
         
         # 用户2登录并尝试为用户1的演示文稿生成标题
