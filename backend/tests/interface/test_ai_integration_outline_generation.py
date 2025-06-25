@@ -1,22 +1,21 @@
 """
-大纲生成AI集成测试
-专门测试与大模型实际交互的大纲生成功能
-这些测试可能运行时间较长，适合在CI的二级流水线中执行
+大纲生成接口集成测试
+专门测试 /generate/outline 接口的基本功能
+包含各种复杂场景和边界情况测试
 """
 
 import pytest
-import requests
+from tests.conftest import HTTPTestClient
 
 
 @pytest.mark.integration
-@pytest.mark.ai_interaction
 @pytest.mark.outline
-class TestOutlineGenerationAIIntegration:
-    """大纲生成AI集成测试类"""
+class TestOutlineGenerationInterface:
+    """大纲生成接口集成测试类"""
     
-    def test_generate_outline_success_with_ai(self, authenticated_user):
-        """测试生成大纲成功（实际AI交互）"""
-        token = authenticated_user["token"]
+    def test_generate_outline_success(self, authenticated_user):
+        """测试生成大纲成功"""
+        client = authenticated_user["client"]
         
         outline_data = {
             "title": "AI技术发展趋势",
@@ -27,12 +26,7 @@ class TestOutlineGenerationAIIntegration:
             "language": "zh-CN"
         }
         
-        response = requests.post(
-            "http://localhost:8000/api/v1/generate/outline",
-            json=outline_data,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=120  # AI交互需要较长时间
-        )
+        response = client.post("/generate/outline", json=outline_data)
         
         assert response.status_code == 200
         data = response.json()
@@ -70,10 +64,9 @@ class TestOutlineGenerationAIIntegration:
             # 验证幻灯片类型在合理范围内
             assert 1 <= item["slide_type"] <= 11
 
-    @pytest.mark.slow
     def test_generate_outline_with_complex_content(self, authenticated_user):
-        """测试复杂内容的大纲生成（实际使用大模型）"""
-        token = authenticated_user["token"]
+        """测试复杂内容的大纲生成"""
+        client = authenticated_user["client"]
         
         # 准备复杂的输入内容
         complex_content = """
@@ -108,12 +101,7 @@ class TestOutlineGenerationAIIntegration:
             "language": "zh-CN"
         }
         
-        response = requests.post(
-            "http://localhost:8000/api/v1/generate/outline",
-            json=outline_data,
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=180  # 复杂内容需要更长时间
-        )
+        response = client.post("/generate/outline", json=outline_data)
         
         assert response.status_code == 200
         data = response.json()
@@ -129,13 +117,15 @@ class TestOutlineGenerationAIIntegration:
         assert len(outline) > 0
         assert len(outline) <= outline_data["slide_count"]
         
-        # 由于是区块链主题，验证是否生成了相关的大纲
-        outline_text = " ".join([item["title"] for item in outline])
-        # 应该包含区块链相关的关键词或者是智能的默认大纲
-        assert len(outline_text) > 0
+        # 验证大纲结构
+        for item in outline:
+            assert "title" in item
+            assert "points" in item
+            assert "needs_image" in item
+            assert "slide_type" in item
 
     def test_generate_outline_with_ai_model_specified(self, authenticated_user):
-        """测试指定AI模型生成大纲（实际AI交互）"""
+        """测试指定AI模型生成大纲"""
         client = authenticated_user["client"]
         
         # 首先获取可用模型
@@ -171,13 +161,10 @@ class TestOutlineGenerationAIIntegration:
             outline = data["outline"]
             for item in outline:
                 # 标题应该与机器学习主题相关
-                title = item["title"].lower()
-                # 至少应该包含一些相关的关键词
                 assert len(item["points"]) >= 1, "每个大纲项应该至少有一个要点"
     
-    @pytest.mark.slow
-    def test_generate_outline_different_languages_ai(self, authenticated_user):
-        """测试不同语言的大纲生成（实际AI交互）"""
+    def test_generate_outline_different_languages(self, authenticated_user):
+        """测试不同语言的大纲生成"""
         client = authenticated_user["client"]
         
         test_cases = [
@@ -201,102 +188,163 @@ class TestOutlineGenerationAIIntegration:
                 "description": test_case["description"],
                 "input_content": test_case["content"],
                 "slide_count": 3,
+                "theme": "technology",
                 "language": test_case["language"]
             }
             
-            response = client.post("/generate/outline", json=outline_data, timeout=120)
+            response = client.post("/generate/outline", json=outline_data)
             
-            assert response.status_code == 200
+            assert response.status_code == 200, f"语言 {test_case['language']} 测试失败"
+            
             data = response.json()
             assert "outline" in data
+            assert data["status"] == "success"
             assert len(data["outline"]) > 0
-            
-            # 验证生成的大纲不为空
-            for item in data["outline"]:
-                assert len(item["title"].strip()) > 0
-                assert len(item["points"]) > 0
-    
-    @pytest.mark.slow
-    def test_generate_outline_various_slide_counts_ai(self, authenticated_user):
-        """测试不同幻灯片数量的大纲生成（实际AI交互）"""
+
+    def test_generate_outline_various_slide_counts(self, authenticated_user):
+        """测试不同幻灯片数量的大纲生成"""
         client = authenticated_user["client"]
         
+        # 测试不同的幻灯片数量
         slide_counts = [3, 5, 8, 10]
         
-        for slide_count in slide_counts:
+        for count in slide_counts:
             outline_data = {
-                "title": f"测试{slide_count}张幻灯片",
-                "description": f"生成包含{slide_count}张幻灯片的大纲",
-                "input_content": "人工智能技术的发展历程包括了从早期的符号主义到现在的深度学习等多个阶段。早期的AI研究主要基于符号逻辑和专家系统，后来发展出机器学习方法，近年来深度学习技术取得了突破性进展。",
-                "slide_count": slide_count,
+                "title": f"测试演示文稿-{count}页",
+                "description": f"测试生成{count}页幻灯片的大纲",
+                "input_content": "这是一个测试内容，用于验证系统能够生成不同数量的幻灯片大纲。内容包括技术介绍、应用场景、发展趋势等多个方面。",
+                "slide_count": count,
+                "theme": "business",
                 "language": "zh-CN"
             }
             
-            response = client.post("/generate/outline", json=outline_data, timeout=120)
+            response = client.post("/generate/outline", json=outline_data)
             
-            assert response.status_code == 200
+            assert response.status_code == 200, f"幻灯片数量 {count} 测试失败"
+            
             data = response.json()
             assert "outline" in data
+            assert data["status"] == "success"
             
-            # 验证生成的大纲数量合理
-            outline_count = len(data["outline"])
-            assert outline_count > 0
-            assert outline_count <= slide_count + 2  # 允许一定的浮动范围
-            
-            # 验证每个大纲项都有合理的内容
-            for i, item in enumerate(data["outline"]):
-                assert len(item["title"]) > 0, f"第{i+1}个大纲项标题不能为空"
-                assert len(item["points"]) > 0, f"第{i+1}个大纲项要点不能为空"
-    
-    def test_generate_outline_with_special_characters_ai(self, authenticated_user):
-        """测试包含特殊字符的大纲生成（实际AI交互）"""
+            # 验证生成的大纲数量不超过请求的数量
+            outline = data["outline"]
+            assert len(outline) > 0
+            assert len(outline) <= count
+
+    def test_generate_outline_with_special_characters(self, authenticated_user):
+        """测试包含特殊字符的大纲生成"""
         client = authenticated_user["client"]
         
         outline_data = {
-            "title": "特殊字符测试：AI & ML 技术 (2024)",
-            "description": "测试系统对特殊字符的处理能力，包括：符号、数字、英文等",
-            "input_content": "人工智能(AI)和机器学习(ML)是当今科技发展的重要方向。AI技术包括：1)自然语言处理(NLP)；2)计算机视觉(CV)；3)语音识别(ASR)等。这些技术在各个领域都有广泛应用，比如：金融、医疗、教育、交通等。预计到2030年，AI市场规模将达到$1.5万亿美元。",
+            "title": "特殊字符测试！@#￥%……&*（）",
+            "description": "测试包含特殊字符的内容处理能力：？，。、；''""【】",
+            "input_content": "这是一个包含特殊字符的测试内容！@#￥%……&*（）。系统应该能够正确处理这些字符：？，。、；''""【】，并生成正常的大纲结构。测试内容还包括英文字符：Hello World! Test content with symbols: ~`!@#$%^&*()_+-={}[]\\|;':\",./<>?",
             "slide_count": 4,
+            "theme": "modern",
             "language": "zh-CN"
         }
         
-        response = client.post("/generate/outline", json=outline_data, timeout=120)
+        response = client.post("/generate/outline", json=outline_data)
         
         assert response.status_code == 200
         data = response.json()
+        
+        # 验证基本结构
         assert "outline" in data
+        assert data["status"] == "success"
         assert len(data["outline"]) > 0
         
-        # 验证系统能够正确处理特殊字符
-        for item in data["outline"]:
-            assert len(item["title"]) > 0
-            assert len(item["points"]) > 0
-            # 确保没有因为特殊字符导致的解析错误
-            assert isinstance(item["title"], str)
-            assert isinstance(item["points"], list)
-    
-    @pytest.mark.slow
-    def test_generate_outline_error_handling_ai(self, authenticated_user):
-        """测试大纲生成的错误处理（实际AI交互）"""
+        # 验证特殊字符被正确处理
+        outline = data["outline"]
+        for item in outline:
+            # 标题应该不为空且包含有效内容
+            assert len(item["title"].strip()) > 0
+            assert item["title"] != outline_data["title"]  # 应该是处理后的标题，不是原样复制
+
+    def test_generate_outline_error_handling(self, authenticated_user):
+        """测试大纲生成的错误处理"""
         client = authenticated_user["client"]
         
-        # 测试过长的内容
-        very_long_content = "这是一个很长的内容。" * 1000  # 创建一个很长的字符串
+        # 测试缺少必要字段
+        invalid_data = {
+            "description": "缺少标题的测试"
+        }
+        
+        response = client.post("/generate/outline", json=invalid_data)
+        assert response.status_code == 422  # 验证错误
+        
+        # 测试无效的幻灯片数量
+        invalid_slide_count_data = {
+            "title": "无效幻灯片数量测试",
+            "description": "测试无效的幻灯片数量",
+            "input_content": "测试内容",
+            "slide_count": -1  # 无效的数量
+        }
+        
+        response = client.post("/generate/outline", json=invalid_slide_count_data)
+        # 应该返回422（验证错误）或者200（系统处理为默认值）
+        assert response.status_code in [200, 422]
+        
+        # 测试空内容
+        empty_content_data = {
+            "title": "空内容测试",
+            "description": "测试空内容的处理",
+            "input_content": "",
+            "slide_count": 3
+        }
+        
+        response = client.post("/generate/outline", json=empty_content_data)
+        assert response.status_code == 200  # 应该能处理空内容并返回默认大纲
+
+    def test_generate_outline_unauthorized(self, client: HTTPTestClient):
+        """测试未授权访问"""
+        outline_data = {
+            "title": "测试标题",
+            "description": "测试描述",
+            "input_content": "测试内容"
+        }
+        
+        response = client.post("/generate/outline", json=outline_data)
+        assert response.status_code in [401, 403]  # 未授权或禁止访问
+
+    def test_generate_outline_response_format(self, authenticated_user):
+        """测试大纲生成的响应格式完整性"""
+        client = authenticated_user["client"]
         
         outline_data = {
-            "title": "超长内容测试",
-            "description": "测试系统对超长内容的处理",
-            "input_content": very_long_content,
+            "title": "响应格式测试",
+            "description": "测试大纲生成响应的格式完整性",
+            "input_content": "这是一个用于测试响应格式的内容。包含技术概念、应用场景和实现方法等多个方面的信息。",
             "slide_count": 5,
+            "theme": "professional",
             "language": "zh-CN"
         }
         
-        response = client.post("/generate/outline", json=outline_data, timeout=120)
+        response = client.post("/generate/outline", json=outline_data)
         
-        # 系统应该能够处理或者返回合理的错误
-        assert response.status_code in [200, 400, 422, 500]
+        assert response.status_code == 200
+        data = response.json()
         
-        if response.status_code == 200:
-            data = response.json()
-            assert "outline" in data
-            assert len(data["outline"]) > 0 
+        # 验证顶级字段
+        required_top_fields = ["outline", "slide_count", "status"]
+        for field in required_top_fields:
+            assert field in data, f"响应缺少必需字段: {field}"
+        
+        # 验证大纲项的完整性
+        outline = data["outline"]
+        required_item_fields = ["title", "points", "needs_image", "slide_type"]
+        
+        for i, item in enumerate(outline):
+            for field in required_item_fields:
+                assert field in item, f"大纲项 {i} 缺少必需字段: {field}"
+            
+            # 验证字段类型
+            assert isinstance(item["title"], str), f"大纲项 {i} 的title应该是字符串"
+            assert isinstance(item["points"], list), f"大纲项 {i} 的points应该是列表"
+            assert isinstance(item["needs_image"], bool), f"大纲项 {i} 的needs_image应该是布尔值"
+            assert isinstance(item["slide_type"], int), f"大纲项 {i} 的slide_type应该是整数"
+            
+            # 验证points列表的内容
+            for j, point in enumerate(item["points"]):
+                assert isinstance(point, str), f"大纲项 {i} 的第 {j} 个要点应该是字符串"
+                assert len(point.strip()) > 0, f"大纲项 {i} 的第 {j} 个要点不应为空" 
