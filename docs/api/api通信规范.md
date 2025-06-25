@@ -12,8 +12,9 @@ AI幻灯片助手提供RESTful API接口，支持用户认证、幻灯片管理�
 - **文件管理** (`/files`): 文件上传和管理
 - **AI模型** (`/models`): 可用模型查询
 - **图标服务** (`/icons`): 图标搜索和管理
+- **主题管理** (`/themes`): 主题配置和管理
 
-**Base URL**: `https://api.ai-ppt-assistant.com/api/v1`
+**Base URL**: `http://localhost:8000/api/v1` (开发环境)
 
 **认证方式**: Bearer Token (JWT)
 
@@ -42,6 +43,7 @@ POST /auth/register
 **说明**: 
 - 密码长度至少8个字符
 - 邮箱格式会自动转换为小写
+- 返回状态码: 201
 
 **响应**:
 ```json
@@ -52,8 +54,8 @@ POST /auth/register
   "is_active": true,
   "is_superuser": false,
   "preferences": {},
-  "created_at": "2024-01-01T00:00:00",
-  "updated_at": "2024-01-01T00:00:00"
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
 
@@ -96,10 +98,25 @@ GET /users/me
   "is_active": true,
   "is_superuser": false,
   "preferences": {},
-  "created_at": "2024-01-01T00:00:00",
-  "updated_at": "2024-01-01T00:00:00"
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
+
+### 更新当前用户信息
+```http
+PUT /users/me
+```
+
+**请求体**:
+```json
+{
+  "full_name": "新姓名",
+  "preferences": {"theme": "dark"}
+}
+```
+
+**响应**: 返回更新后的用户信息
 
 ## 幻灯片管理接口
 
@@ -109,9 +126,9 @@ GET /presentations
 ```
 
 **查询参数**:
-- `page`: 页码 (默认: 1)
-- `limit`: 每页数量 (默认: 10)
-- `search`: 搜索关键词
+- `page`: 页码 (默认: 1, 最小: 1)
+- `limit`: 每页数量 (默认: 10, 范围: 1-100)
+- `search`: 搜索关键词 (可选)
 
 **响应**:
 ```json
@@ -125,8 +142,8 @@ GET /presentations
       "user_id": "uuid",
       "slide_count": 10,
       "is_public": false,
-      "created_at": "2024-01-01T00:00:00",
-      "updated_at": "2024-01-01T00:00:00"
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
     }
   ],
   "pagination": {
@@ -154,14 +171,14 @@ GET /presentations/{presentation_id}
     "title": "幻灯片标题",
     "description": "幻灯片描述",
     "theme_settings": {
-      "name": "默认主题",
+      "name": "default",
       "colors": {
         "primary": "#4339e6",
         "secondary": "#f5f7fb"
       }
     },
-    "created_at": "2024-01-01T00:00:00",
-    "updated_at": "2024-01-01T00:00:00"
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
   },
   "slides": [
     {
@@ -260,30 +277,79 @@ GET /models
 ```
 
 **查询参数**:
-- `type`: 模型类型 (text, image)
+- `type`: 模型类型 (text, image, embedding)，可选
 
 **响应**:
+
+当指定模型类型时:
 ```json
 {
   "models": [
     {
-      "name": "GPT-4o",
+      "name": "qwen-max",
       "type": "text",
-      "provider": "OpenAI",
+      "provider": "Alibaba",
       "capabilities": ["generation", "analysis"],
-      "cost_per_token": 0.00003,
-      "max_tokens": 128000,
-      "is_available": true
-    },
-    {
-      "name": "DALL-E-3",
-      "type": "image",
-      "provider": "OpenAI",
-      "supported_sizes": ["1024x1024", "1792x1024"],
-      "cost_per_image": 0.040,
+      "max_tokens": 8000,
       "is_available": true
     }
-  ]
+  ],
+  "type": "text"
+}
+```
+
+当不指定类型时:
+```json
+{
+  "text_models": [
+    {
+      "name": "qwen-max",
+      "type": "text",
+      "provider": "Alibaba",
+      "capabilities": ["generation", "analysis"], 
+      "max_tokens": 8000,
+      "is_available": true
+    }
+  ],
+  "image_models": [
+    {
+      "name": "DALL-E-3",
+      "type": "image", 
+      "provider": "OpenAI",
+      "supported_sizes": ["1024x1024", "1792x1024"],
+      "is_available": true
+    }
+  ],
+  "embedding_models": [
+    {
+      "name": "text-embedding-ada-002",
+      "type": "embedding",
+      "provider": "OpenAI",
+      "dimensions": 1536,
+      "is_available": true
+    }
+  ],
+  "defaults": {
+    "text_model": "qwen-max",
+    "image_model": "DALL-E-3",
+    "embedding_model": "text-embedding-ada-002"
+  }
+}
+```
+
+### 获取默认模型配置
+```http
+GET /models/defaults
+```
+
+**响应**:
+```json
+{
+  "defaults": {
+    "text_model": "qwen-max",
+    "image_model": "DALL-E-3", 
+    "embedding_model": "text-embedding-ada-002"
+  }
 }
 ```
 
@@ -298,17 +364,19 @@ POST /generate/create
 ```json
 {
   "title": "幻灯片标题",
+  "description": "演示文稿描述",
   "input_content": "用户输入的原始内容",
   "slide_count": 10,
   "theme": "default",
   "language": "zh-CN",
   "tone": "professional",
-  "ai_model_name": "GPT-4o"
+  "ai_model_name": "qwen-max"
 }
 ```
 
 **参数约束**:
 - `title`: 字符串，必填，最长 200 字符
+- `description`: 字符串，可选，演示文稿描述
 - `input_content`: 字符串，必填，最长 50000 字符
 - `slide_count`: 整数，可选，范围 3-20，默认 8
 - `theme`: 字符串，可选，默认 "default"
@@ -433,14 +501,50 @@ DELETE /generate/cancel/{session_token}
 **路径参数**:
 - `session_token`: 生成会话令牌
 
-**说明**: 取消正在进行的生成任务
+**响应**:
+```json
+{
+  "status": "cancelled",
+  "message": "生成任务已取消"
+}
+```
+
+### 生成幻灯片大纲
+```http
+POST /generate/outline
+```
+
+**请求体**:
+```json
+{
+  "title": "幻灯片标题",
+  "description": "演示文稿描述",
+  "input_content": "用户输入的原始内容",
+  "slide_count": 10,
+  "language": "zh-CN",
+  "ai_model_name": "qwen-max"
+}
+```
 
 **响应**:
 ```json
 {
-  "message": "生成任务已取消",
-  "session_token": "session_uuid",
-  "cancelled_at": "2024-01-01T00:00:00Z"
+  "outline": [
+    {
+      "slide_index": 0,
+      "title": "幻灯片标题",
+      "content_type": "title_slide",
+      "main_points": ["要点1", "要点2"]
+    },
+    {
+      "slide_index": 1,
+      "title": "第一章节",
+      "content_type": "content", 
+      "main_points": ["内容要点1", "内容要点2"]
+    }
+  ],
+  "slide_count": 10,
+  "status": "success"
 }
 ```
 
@@ -455,9 +559,17 @@ POST /generate/image
   "prompt": "一个现代化的办公室",
   "ai_model_name": "DALL-E-3",
   "quality": "standard",
-  "size": "1024x1024"
+  "size": "1024x1024",
+  "theme_prompt": "商务风格"
 }
 ```
+
+**参数说明**:
+- `prompt`: 图片描述提示词，必填
+- `ai_model_name`: AI模型名称，可选
+- `quality`: 图片质量，可选，["standard", "hd"]
+- `size`: 图片尺寸，可选，["1024x1024", "1792x1024", "1024x1792"]
+- `theme_prompt`: 主题风格提示词，可选
 
 **响应**:
 ```json
@@ -474,7 +586,7 @@ POST /generate/image
 POST /generate/title
 ```
 
-**说明**: 根据已有演示文稿的需求和摘要，生成主标题和每页幻灯片的子标题。
+**说明**: 根据已有演示文稿的内容，生成主标题和每页幻灯片的子标题。
 
 **请求体**:
 ```json
@@ -572,7 +684,7 @@ POST /presentations
 }
 ```
 
-**响应**:
+**响应**: 201 Created
 ```json
 {
   "id": "uuid",
@@ -582,8 +694,8 @@ POST /presentations
   "user_id": "uuid",
   "slide_count": 0,
   "is_public": false,
-  "created_at": "2024-01-01T00:00:00",
-  "updated_at": "2024-01-01T00:00:00"
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
 
@@ -604,26 +716,7 @@ PUT /presentations/{presentation_id}
 }
 ```
 
-**响应**:
-```json
-{
-  "presentation": {
-    "id": "uuid",
-    "title": "更新后的标题",
-    "description": "更新后的描述",
-    "theme_settings": {
-      "name": "business",
-      "colors": {
-        "primary": "#4339e6",
-        "secondary": "#f5f7fb"
-      }
-    },
-    "created_at": "2024-01-01T00:00:00",
-    "updated_at": "2024-01-01T00:00:00"
-  },
-  "slides": []
-}
-```
+**响应**: 返回完整的演示文稿详情
 
 ### 删除演示文稿
 ```http
@@ -663,19 +756,19 @@ POST /files/upload
 - `file`: 上传的文件
 
 **参数约束**:
-- 图片文件: 最大 10MB，支持类型 ["image/jpeg", "image/png", "image/webp", "image/gif"]
-- 文档文件: 最大 50MB，支持类型 ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"]
+- 图片文件: 最大 10MB，支持类型 ["jpg", "jpeg", "png", "webp", "gif"]
+- 文档文件: 最大 50MB，支持类型 ["pdf", "docx", "txt"]
 
 **响应**:
 ```json
 {
   "file_id": "uuid",
-  "file_url": "https://example.com/uploads/file.jpg",
+  "file_url": "http://localhost:8000/uploads/file.jpg",
   "file_name": "original_name.jpg",
   "file_size": 1024000,
   "mime_type": "image/jpeg",
   "scan_status": "clean",
-  "upload_timestamp": "2024-01-01T00:00:00"
+  "upload_timestamp": "2024-01-01T00:00:00Z"
 }
 ```
 
@@ -793,19 +886,40 @@ GET /themes
 {
   "themes": [
     {
-      "id": "uuid",
-      "name": "商务主题",
-      "description": "适合商务演示的专业主题",
-      "preview_url": "https://example.com/theme-preview.jpg",
+      "id": "default",
+      "name": "默认主题",
+      "description": "简洁大方的默认主题",
+      "preview_url": "/themes/default/preview.jpg",
       "color_scheme": {
-        "primary": "#2563eb",
-        "secondary": "#f1f5f9"
+        "primary": "#3B82F6",
+        "secondary": "#64748B"
+      },
+      "is_system": true
+    },
+    {
+      "id": "business",
+      "name": "商务主题",
+      "description": "专业商务风格主题",
+      "preview_url": "/themes/business/preview.jpg",
+      "color_scheme": {
+        "primary": "#1E40AF",
+        "secondary": "#475569"
       },
       "is_system": true
     }
   ]
 }
 ```
+
+### 获取主题详情
+```http
+GET /themes/{theme_id}
+```
+
+**路径参数**:
+- `theme_id`: 主题ID
+
+**响应**: 返回单个主题的详细信息
 
 ### 应用主题
 ```http
@@ -948,17 +1062,76 @@ POST /presentations/{presentation_id}/share
 - `reason`: 错误原因描述
 - `validation_rules`: 验证规则信息（仅验证错误时包含）
 
-## 请求限制
+## 请求限制和说明
 
-- **认证**: 所有API（除注册/登录外）都需要Bearer Token认证
-- **频率限制**: 
-  - 普通接口: 100次/分钟
-  - 生成接口: 10次/小时
-  - 上传接口: 50次/小时
-- **文件大小限制**:
-  - 图片: 最大10MB
-  - 文档: 最大50MB
-- **幻灯片数量限制**: 单个演示文稿最多100张幻灯片 
+### 认证要求
+- 所有API（除注册/登录外）都需要Bearer Token认证
+- Token在请求头中传递: `Authorization: Bearer {token}`
+
+### 频率限制
+- 普通接口: 100次/分钟
+- 生成接口: 10次/小时
+- 上传接口: 50次/小时
+
+### 文件大小限制
+- 图片: 最大10MB
+- 文档: 最大50MB
+
+### 业务限制
+- 单个演示文稿最多100张幻灯片
+- 幻灯片生成数量: 3-20张
+- 输入内容最大50000字符
+
+### 开发环境配置
+- **Base URL**: `http://localhost:8000/api/v1`
+- **API文档**: `http://localhost:8000/api/v1/docs`
+- **静态文件**: `http://localhost:8000/uploads/`
+
+### 实现状态说明
+
+**✅ 完全实现的功能**:
+- 用户认证和授权
+- 演示文稿CRUD操作
+- AI流式生成
+- 文件上传处理
+- 图标搜索 (模拟数据)
+- 主题管理
+- 图片生成
+- 标题生成
+
+**⚠️ 部分实现的功能**:
+- 大纲生成 (有实现问题，需要修复)
+- 向量搜索 (相似度计算异常)
+
+**📋 待实现的功能**:
+- 幻灯片导出为PPTX
+- 分享链接生成
+- 高级主题配置
+- 批量操作接口
+
+### 前端联调注意事项
+
+1. **状态码处理**: 严格按照HTTP状态码判断请求结果
+2. **流式接口**: SSE接口需要特殊处理，支持断线重连
+3. **文件上传**: 使用FormData格式，注意文件大小限制
+4. **错误处理**: 统一处理错误响应格式
+5. **认证状态**: 妥善处理Token过期和刷新
+6. **请求超时**: 生成接口可能耗时较长，设置合适的超时时间
+
+### 测试建议
+
+建议前端开发时先测试以下稳定接口:
+1. 认证流程 (`/auth/register`, `/auth/login`)
+2. 用户信息 (`/users/me`)
+3. 演示文稿管理 (`/presentations`)
+4. 文件上传 (`/files/upload`)
+5. 模型配置 (`/models`)
+6. 主题管理 (`/themes`)
+
+对于AI生成功能，建议循序渐进:
+1. 先测试基础生成任务创建
+2. 再测试流式生成接口
+3. 最后测试高级功能（图片、标题生成）
 
 ## 图片与图标服务
 
