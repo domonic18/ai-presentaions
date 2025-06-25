@@ -119,8 +119,7 @@ class TestPresentationPrompts:
         # 测试用的生成请求
         self.test_request = GenerationRequest(
             title="人工智能在教育领域的应用",
-            description="探讨AI技术如何改变传统教育模式，提升学习效果",
-            input_content="人工智能技术正在revolutionize教育行业，从个性化学习到智能评估，AI为教育带来了新的可能性。",
+            input_content="人工智能技术正在revolutionize教育行业，从个性化学习到智能评估，AI为教育带来了新的可能性。探讨AI技术如何改变传统教育模式，提升学习效果。",
             slide_count=8,
             theme="educational",
             language="zh-CN"
@@ -158,7 +157,6 @@ class TestPresentationPrompts:
         user_prompt = self.prompt_manager.render_user_prompt(
             "presentation", "outline_generation",
             title=self.test_request.title,
-            description=self.test_request.description,
             input_content=self.test_request.input_content,
             slide_count=self.test_request.slide_count,
             language=self.test_request.language
@@ -167,7 +165,7 @@ class TestPresentationPrompts:
         assert user_prompt is not None, "用户提示词应该能够渲染"
         assert len(user_prompt) > 0, "用户提示词不应该为空"
         assert self.test_request.title in user_prompt, "用户提示词应该包含标题"
-        assert self.test_request.description in user_prompt, "用户提示词应该包含描述"
+        assert "传统教育模式" in user_prompt, "用户提示词应该包含输入内容"
     
     def test_slide_content_template(self):
         """测试幻灯片内容生成模板"""
@@ -432,13 +430,13 @@ class TestPromptQualityAndDebugging:
             
             generation_request = GenerationRequest(
                 title="AI教育应用",
-                description="AI在教育领域的创新应用",
-                input_content="探索AI技术如何改变教育",
+                input_content="探索AI技术如何改变教育，包括AI在教育领域的创新应用",
                 slide_count=5,
                 language="zh-CN"
             )
             
-            outline = await self.ai_service._generate_outline(generation_request, text_model)
+            # 使用公开的方法进行测试
+            outline = await self.ai_service.generate_outline_standalone(generation_request, text_model.name)
             
             # 验证生成结果质量
             assert isinstance(outline, list), "大纲应该是列表格式"
@@ -541,7 +539,6 @@ class TestPromptQualityAndDebugging:
         test_params = {
             # 通用参数
             "title": "测试标题",
-            "description": "测试描述",
             "language": "zh-CN",
             "slide_count": 5,
             
