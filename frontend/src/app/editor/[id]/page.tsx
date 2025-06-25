@@ -14,9 +14,12 @@ const EditorPage: React.FC = () => {
   const searchParams = useSearchParams();
   const presentationId = params.id as string;
   const sessionToken = searchParams.get("session");
+  const modelFromUrl = searchParams.get("model");
 
   const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>("");
+  const [selectedModel, setSelectedModel] = useState<string>(
+    modelFromUrl || ""
+  );
   const [autoStarted, setAutoStarted] = useState(false);
 
   // 使用流式生成Hook
@@ -41,25 +44,57 @@ const EditorPage: React.FC = () => {
   useEffect(() => {
     const fetchModels = async () => {
       try {
+        console.log("🔄 正在获取模型列表...");
         const response = await modelService.getModels("text");
         const models = response.models || [];
+        console.log("📋 获取到模型列表:", models);
+        console.log(
+          "📋 模型详细信息:",
+          models.map((m) => ({
+            name: m.name,
+            is_available: m.is_available,
+            provider: m.provider,
+          }))
+        );
         setAvailableModels(models);
 
-        // 选择第一个可用的文本模型
-        const firstAvailableModel = models.find((m) => m.is_available);
-        if (firstAvailableModel) {
-          setSelectedModel(firstAvailableModel.name);
+        // 只有在URL中没有指定模型时才自动选择
+        if (!modelFromUrl) {
+          // 选择第一个可用的文本模型，如果没有可用的，选择第一个模型
+          const firstAvailableModel = models.find((m) => m.is_available);
+          const firstModel = models[0];
+
+          if (firstAvailableModel) {
+            console.log("✅ 选择可用模型:", firstAvailableModel.name);
+            setSelectedModel(firstAvailableModel.name);
+          } else if (firstModel) {
+            console.log("⚠️ 没有可用模型，选择第一个模型:", firstModel.name);
+            setSelectedModel(firstModel.name);
+          } else {
+            console.log("❌ 没有找到任何模型");
+          }
+        } else {
+          console.log("📋 使用URL中指定的模型:", modelFromUrl);
         }
       } catch (error) {
-        console.error("获取模型列表失败:", error);
+        console.error("❌ 获取模型列表失败:", error);
       }
     };
 
     fetchModels();
-  }, []);
+  }, [modelFromUrl]);
 
   // 自动开始生成（只执行一次）
   useEffect(() => {
+    console.log("🔍 检查自动开始生成条件:", {
+      sessionToken: !!sessionToken,
+      presentationId: !!presentationId,
+      selectedModel: selectedModel,
+      autoStarted,
+      isGenerating,
+      isCompleted,
+    });
+
     if (
       sessionToken &&
       presentationId &&
@@ -68,7 +103,7 @@ const EditorPage: React.FC = () => {
       !isGenerating &&
       !isCompleted
     ) {
-      console.log("自动开始生成:", {
+      console.log("✅ 满足自动开始生成条件，开始生成:", {
         sessionToken,
         presentationId,
         selectedModel,
@@ -76,10 +111,13 @@ const EditorPage: React.FC = () => {
       setAutoStarted(true);
       // 延迟一秒开始生成，让用户看到界面
       const timer = setTimeout(() => {
+        console.log("🚀 调用startGeneration");
         startGeneration();
       }, 1000);
 
       return () => clearTimeout(timer);
+    } else {
+      console.log("❌ 不满足自动开始生成条件");
     }
   }, [
     sessionToken,

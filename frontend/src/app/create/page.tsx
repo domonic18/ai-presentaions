@@ -106,14 +106,22 @@ const CreatePage: React.FC = () => {
           modelService.getModels("text"),
           themeService.getThemes(),
         ]);
-        setAvailableModels(modelsResponse.models || []);
+        const models = modelsResponse.models || [];
+        setAvailableModels(models);
         setAvailableThemes(themesResponse.themes);
+
+        // 设置默认AI模型
+        if (models.length > 0) {
+          const defaultModel =
+            models.find((m) => m.name === "qwen/qwen3-32b") || models[0];
+          setValue("ai_model_name", defaultModel.name);
+        }
       } catch (error) {
         console.error("加载数据失败:", error);
       }
     };
     loadData();
-  }, []);
+  }, [setValue]);
 
   // 生成大纲
   const generateOutline = async () => {
@@ -235,8 +243,11 @@ const CreatePage: React.FC = () => {
       const result = await presentationService.generate(generateRequest);
 
       // 跳转到编辑器页面，开始流式生成
+      const selectedModel = data.ai_model_name || "qwen/qwen3-32b";
       router.push(
-        `/editor/${result.presentation_id}?session=${result.session_token}`
+        `/editor/${result.presentation_id}?session=${
+          result.session_token
+        }&model=${encodeURIComponent(selectedModel)}`
       );
     } catch (submitError) {
       setError("root", {
@@ -338,8 +349,8 @@ const CreatePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* 幻灯片数量和语言选择 */}
-              <div className="grid grid-cols-2 gap-8 mb-8">
+              {/* 幻灯片数量、语言和AI模型选择 */}
+              <div className="grid grid-cols-3 gap-6 mb-8">
                 <div>
                   <label className="block text-sm font-medium text-gray-800 mb-3">
                     幻灯片数量
@@ -378,6 +389,35 @@ const CreatePage: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-800 mb-3">
+                    AI模型
+                  </label>
+                  <select
+                    {...register("ai_model_name")}
+                    className="w-full px-3 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  >
+                    <option value="" className="text-gray-400">
+                      选择AI模型
+                    </option>
+                    {availableModels.map((model) => (
+                      <option
+                        key={model.name}
+                        value={model.name}
+                        className="text-gray-900"
+                      >
+                        {model.name} - {model.provider}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.ai_model_name && (
+                    <p className="mt-2 text-sm text-red-500 flex items-center">
+                      <span className="mr-1">⚠</span>
+                      {errors.ai_model_name.message}
+                    </p>
+                  )}
                 </div>
               </div>
 

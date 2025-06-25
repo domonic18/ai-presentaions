@@ -169,13 +169,17 @@ export const useStreamGeneration = ({
 
     // 获取认证token
     const authData = localStorage.getItem("auth_tokens");
+    console.log("🔑 从localStorage获取认证数据:", authData ? "存在" : "不存在");
     let accessToken = "";
 
     if (authData) {
       try {
         const tokens = JSON.parse(authData);
         accessToken = tokens.access_token;
-        console.log("🔑 获取认证令牌成功");
+        console.log(
+          "🔑 获取认证令牌成功，token长度:",
+          accessToken?.length || 0
+        );
       } catch (error) {
         console.error("❌ 解析认证信息失败:", error);
         setError("认证信息无效，请重新登录");
