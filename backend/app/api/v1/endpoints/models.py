@@ -14,12 +14,11 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.get("/")
-async def get_available_models(
-    model_type: Optional[str] = Query(None, description="模型类型 (text, image, embedding)"),
-    current_user: User = Depends(get_current_user),
+async def _get_available_models_impl(
+    model_type: Optional[str],
+    current_user: User,
 ) -> Dict[str, Any]:
-    """获取可用AI模型列表"""
+    """获取可用AI模型列表的实现函数"""
     try:
         # 使用AI服务获取实际的模型配置
         ai_service = PresentationAIService()
@@ -91,6 +90,24 @@ async def get_available_models(
             }
         else:
             return empty_response
+
+
+@router.get("/")
+async def get_available_models_slash(
+    model_type: Optional[str] = Query(None, description="模型类型 (text, image, embedding)"),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """获取可用AI模型列表 - 带尾部斜杠"""
+    return await _get_available_models_impl(model_type, current_user)
+
+
+@router.get("")
+async def get_available_models_no_slash(
+    model_type: Optional[str] = Query(None, description="模型类型 (text, image, embedding)"),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """获取可用AI模型列表 - 不带尾部斜杠"""
+    return await _get_available_models_impl(model_type, current_user)
 
 
 @router.get("/defaults")

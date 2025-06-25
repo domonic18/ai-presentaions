@@ -11,9 +11,8 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.get("/")
-async def get_themes() -> Dict[str, Any]:
-    """获取可用主题列表"""
+async def _get_themes_impl() -> Dict[str, Any]:
+    """获取可用主题列表的实现函数"""
     try:
         # 返回预设的主题列表
         themes = [
@@ -95,6 +94,18 @@ async def get_themes() -> Dict[str, Any]:
         return {
             "themes": []
         }
+
+
+@router.get("/")
+async def get_themes_slash() -> Dict[str, Any]:
+    """获取可用主题列表 - 带尾部斜杠"""
+    return await _get_themes_impl()
+
+
+@router.get("")
+async def get_themes_no_slash() -> Dict[str, Any]:
+    """获取可用主题列表 - 不带尾部斜杠"""
+    return await _get_themes_impl()
 
 
 @router.get("/{theme_id}")
