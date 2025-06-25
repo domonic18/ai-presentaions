@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Path
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_current_user, get_current_user_from_query, get_db
 from app.core.logging import get_logger
 from app.models.user import User
 from app.schemas.presentation import (
@@ -101,26 +101,66 @@ async def stream_generation(
     session_token: str = Path(..., description="会话token"),
     presentation_id: Optional[str] = Query(None, description="演示文稿ID"),
     ai_model_name: Optional[str] = Query(None, description="指定使用的AI模型名称"),
-    current_user: User = Depends(get_current_user),
+    access_token: Optional[str] = Query(None, description="访问令牌"),  # 添加access_token参数用于调试
+    current_user: User = Depends(get_current_user_from_query),
     db: AsyncSession = Depends(get_db),
 ):
     """流式生成接口 (SSE)"""
     
+    logger.info(
+        message="🚀 SSE流式生成请求开始",
+        extra_data={
+            "session_token": session_token,
+            "presentation_id": presentation_id,
+            "ai_model_name": ai_model_name,
+            "has_access_token": access_token is not None,
+            "user_id": str(current_user.id),
+            "user_email": current_user.email
+        },
+        user_id=str(current_user.id),
+        operation="sse_stream_request_start"
+    )
+    
     # 验证会话
     session = await session_manager.get_session(session_token)
     if not session or session.user_id != str(current_user.id):
+        logger.warning(
+            message="SSE流式生成认证失败",
+            extra_data={
+                "session_token": session_token,
+                "session_exists": session is not None,
+                "session_user_id": session.user_id if session else None
+            },
+            user_id=str(current_user.id),
+            operation="sse_stream_auth_failed"
+        )
         raise HTTPException(status_code=404, detail="会话不存在或无权访问")
     
     # 如果没有提供presentation_id，使用会话中的
     if presentation_id is None:
         presentation_id = session.presentation_id
     elif session.presentation_id != presentation_id:
+        logger.warning(
+            message="演示文稿ID与会话不匹配",
+            extra_data={
+                "provided_presentation_id": presentation_id,
+                "session_presentation_id": session.presentation_id
+            },
+            user_id=str(current_user.id),
+            operation="sse_stream_presentation_mismatch"
+        )
         raise HTTPException(status_code=400, detail="演示文稿ID与会话不匹配")
     
     # 检查演示文稿权限
     presentation_service = PresentationService(db)
     presentation = await presentation_service.get_by_id(presentation_id)
     if not presentation or str(presentation.user_id) != str(current_user.id):
+        logger.warning(
+            message="演示文稿不存在或无权访问",
+            extra_data={"presentation_id": presentation_id},
+            user_id=str(current_user.id),
+            operation="sse_stream_presentation_access_denied"
+        )
         raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
     
     async def generate_stream():

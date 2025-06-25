@@ -34,8 +34,27 @@ class OutlineGenerator(BaseGenerator):
             if model_name else self.default_text_model
         )
         
+        # 添加详细的调试信息
+        logger.info(
+            message="大纲生成器模型配置状态",
+            extra_data={
+                "requested_model": model_name,
+                "found_model": model_config.name if model_config else None,
+                "default_model": self.default_text_model.name if self.default_text_model else None,
+                "available_models": [m.name for m in self.text_models],
+                "total_models": len(self.text_models)
+            },
+            operation="outline_generator_model_debug"
+        )
+        
         if not model_config:
-            raise ValueError("没有可用的文本生成模型配置")
+            error_msg = f"没有可用的文本生成模型配置。请求的模型: {model_name}, 可用模型: {[m.name for m in self.text_models]}"
+            logger.error(
+                message=error_msg,
+                extra_data={"requested_model": model_name},
+                operation="outline_generator_no_model"
+            )
+            raise ValueError(error_msg)
         
         # 渲染提示词
         system_prompt = self.prompt_manager.render_system_prompt(
