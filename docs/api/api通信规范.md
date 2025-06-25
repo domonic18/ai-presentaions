@@ -298,26 +298,22 @@ POST /generate/create
 ```json
 {
   "title": "幻灯片标题",
-  "description": "幻灯片描述",
   "input_content": "用户输入的原始内容",
   "slide_count": 10,
   "theme": "default",
   "language": "zh-CN",
   "tone": "professional",
-  "target_audience": "business professionals",
   "ai_model_name": "GPT-4o"
 }
 ```
 
 **参数约束**:
 - `title`: 字符串，必填，最长 200 字符
-- `description`: 字符串，必填，最长 1000 字符
 - `input_content`: 字符串，必填，最长 50000 字符
 - `slide_count`: 整数，可选，范围 3-20，默认 8
 - `theme`: 字符串，可选，默认 "default"
 - `language`: 枚举值，可选，["zh-CN", "en-US", "ja-JP"]，默认 "zh-CN"
 - `tone`: 字符串，可选，语调风格
-- `target_audience`: 字符串，可选，目标受众
 - `ai_model_name`: 字符串，可选，指定AI模型
 
 **响应**:
@@ -420,7 +416,6 @@ GET /generate/status/{session_token}
   "user_id": "uuid",
   "generation_params": {
     "title": "幻灯片标题",
-    "description": "幻灯片描述",
     "input_content": "用户输入内容"
   },
   "status": "generating",
@@ -451,26 +446,26 @@ DELETE /generate/cancel/{session_token}
 
 ### 生成单张图片
 ```http
-POST /images/generate
+POST /generate/image
 ```
 
 **请求体**:
 ```json
 {
   "prompt": "一个现代化的办公室",
-  "style": "realistic",
-  "size": "1024x1024",
-  "model": "DALL-E-3"
+  "ai_model_name": "DALL-E-3",
+  "quality": "standard",
+  "size": "1024x1024"
 }
 ```
 
 **响应**:
 ```json
 {
-  "image_id": "uuid",
   "image_url": "https://example.com/generated/image.jpg",
   "prompt": "一个现代化的办公室",
-  "generation_time": 15.5
+  "model": "DALL-E-3",
+  "status": "success"
 }
 ```
 
