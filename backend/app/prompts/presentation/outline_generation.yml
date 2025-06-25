@@ -1,7 +1,7 @@
 description: "幻灯片大纲生成提示词模板"
-version: "1.0"
+version: "1.1"
 temperature: 0.7
-max_tokens: 1000
+max_tokens: 8192
 
 system_prompt: |
   你是一个专业的演示文稿大纲生成专家，擅长根据用户提供的主题和内容创建结构化、逻辑清晰的幻灯片大纲。
@@ -30,7 +30,8 @@ system_prompt: |
 
 user_prompt: |
   主题标题: {{title}}
-  主题描述: {{description}}
   参考内容: {{input_content}}
   幻灯片数量: {{slide_count}}
   目标语言: {{language}}
+
+  请根据以上信息生成JSON格式的幻灯片大纲，确保JSON格式完整且可解析。

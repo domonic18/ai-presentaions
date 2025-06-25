@@ -19,8 +19,7 @@ class TestOutlineGenerationInterface:
         
         outline_data = {
             "title": "AI技术发展趋势",
-            "description": "深入分析人工智能技术的发展现状和未来趋势",
-            "input_content": "人工智能技术在近年来得到了快速发展，从机器学习到深度学习，从自然语言处理到计算机视觉，AI技术正在改变我们的生活和工作方式。",
+            "input_content": "深入分析人工智能技术的发展现状和未来趋势。人工智能技术在近年来得到了快速发展，从机器学习到深度学习，从自然语言处理到计算机视觉，AI技术正在改变我们的生活和工作方式。",
             "slide_count": 5,
             "theme": "technology",
             "language": "zh-CN"
@@ -94,8 +93,7 @@ class TestOutlineGenerationInterface:
         
         outline_data = {
             "title": "区块链技术深度解析",
-            "description": "全面介绍区块链技术的原理、应用和发展趋势",
-            "input_content": complex_content,
+            "input_content": "全面介绍区块链技术的原理、应用和发展趋势。" + complex_content,
             "slide_count": 8,
             "theme": "technology",
             "language": "zh-CN"
@@ -139,8 +137,7 @@ class TestOutlineGenerationInterface:
             
             outline_data = {
                 "title": "机器学习基础",
-                "description": "介绍机器学习的基本概念和算法",
-                "input_content": "机器学习是人工智能的一个分支，它使计算机能够在没有明确编程的情况下学习。监督学习使用标记数据训练模型，无监督学习从未标记数据中发现模式，强化学习通过与环境交互来学习最优策略。常见的机器学习算法包括线性回归、决策树、支持向量机、神经网络等。",
+                "input_content": "介绍机器学习的基本概念和算法。机器学习是人工智能的一个分支，它使计算机能够在没有明确编程的情况下学习。监督学习使用标记数据训练模型，无监督学习从未标记数据中发现模式，强化学习通过与环境交互来学习最优策略。常见的机器学习算法包括线性回归、决策树、支持向量机、神经网络等。",
                 "slide_count": 4,
                 "theme": "academic",
                 "language": "zh-CN",
@@ -171,22 +168,19 @@ class TestOutlineGenerationInterface:
             {
                 "language": "zh-CN",
                 "title": "人工智能发展",
-                "description": "分析人工智能技术的发展趋势",
-                "content": "人工智能技术正在快速发展，包括机器学习、深度学习、自然语言处理等领域。"
+                "input_content": "分析人工智能技术的发展趋势。人工智能技术正在快速发展，包括机器学习、深度学习、自然语言处理等领域。"
             },
             {
                 "language": "en-US",
                 "title": "Artificial Intelligence Development",
-                "description": "Analysis of AI technology development trends",
-                "content": "Artificial intelligence technology is rapidly developing, including machine learning, deep learning, natural language processing and other fields."
+                "input_content": "Analysis of AI technology development trends. Artificial intelligence technology is rapidly developing, including machine learning, deep learning, natural language processing and other fields."
             }
         ]
         
         for test_case in test_cases:
             outline_data = {
                 "title": test_case["title"],
-                "description": test_case["description"],
-                "input_content": test_case["content"],
+                "input_content": test_case["input_content"],
                 "slide_count": 3,
                 "theme": "technology",
                 "language": test_case["language"]
@@ -211,8 +205,7 @@ class TestOutlineGenerationInterface:
         for count in slide_counts:
             outline_data = {
                 "title": f"测试演示文稿-{count}页",
-                "description": f"测试生成{count}页幻灯片的大纲",
-                "input_content": "这是一个测试内容，用于验证系统能够生成不同数量的幻灯片大纲。内容包括技术介绍、应用场景、发展趋势等多个方面。",
+                "input_content": f"测试生成{count}页幻灯片的大纲。这是一个测试内容，用于验证系统能够生成不同数量的幻灯片大纲。内容包括技术介绍、应用场景、发展趋势等多个方面。",
                 "slide_count": count,
                 "theme": "business",
                 "language": "zh-CN"
@@ -237,8 +230,7 @@ class TestOutlineGenerationInterface:
         
         outline_data = {
             "title": "特殊字符测试！@#￥%……&*（）",
-            "description": "测试包含特殊字符的内容处理能力：？，。、；''""【】",
-            "input_content": "这是一个包含特殊字符的测试内容！@#￥%……&*（）。系统应该能够正确处理这些字符：？，。、；''""【】，并生成正常的大纲结构。测试内容还包括英文字符：Hello World! Test content with symbols: ~`!@#$%^&*()_+-={}[]\\|;':\",./<>?",
+            "input_content": "测试包含特殊字符的内容处理能力：？，。、；''""【】。这是一个包含特殊字符的测试内容！@#￥%……&*（）。系统应该能够正确处理这些字符：？，。、；''""【】，并生成正常的大纲结构。测试内容还包括英文字符：Hello World! Test content with symbols: ~`!@#$%^&*()_+-={}[]\\|;':\",./<>?",
             "slide_count": 4,
             "theme": "modern",
             "language": "zh-CN"
@@ -267,7 +259,7 @@ class TestOutlineGenerationInterface:
         
         # 测试缺少必要字段
         invalid_data = {
-            "description": "缺少标题的测试"
+            "input_content": "缺少标题的测试内容"
         }
         
         response = client.post("/generate/outline", json=invalid_data)
@@ -276,8 +268,7 @@ class TestOutlineGenerationInterface:
         # 测试无效的幻灯片数量
         invalid_slide_count_data = {
             "title": "无效幻灯片数量测试",
-            "description": "测试无效的幻灯片数量",
-            "input_content": "测试内容",
+            "input_content": "测试无效的幻灯片数量的内容",
             "slide_count": -1  # 无效的数量
         }
         
@@ -285,23 +276,31 @@ class TestOutlineGenerationInterface:
         # 应该返回422（验证错误）或者200（系统处理为默认值）
         assert response.status_code in [200, 422]
         
+        # 测试空标题
+        empty_title_data = {
+            "title": "",
+            "input_content": "测试空标题的处理内容",
+            "slide_count": 3
+        }
+        
+        response = client.post("/generate/outline", json=empty_title_data)
+        assert response.status_code == 422  # 空标题应该返回验证错误
+        
         # 测试空内容
         empty_content_data = {
             "title": "空内容测试",
-            "description": "测试空内容的处理",
             "input_content": "",
             "slide_count": 3
         }
         
         response = client.post("/generate/outline", json=empty_content_data)
-        assert response.status_code == 200  # 应该能处理空内容并返回默认大纲
+        assert response.status_code == 422  # 空内容应该返回验证错误
 
     def test_generate_outline_unauthorized(self, client: HTTPTestClient):
         """测试未授权访问"""
         outline_data = {
             "title": "测试标题",
-            "description": "测试描述",
-            "input_content": "测试内容"
+            "input_content": "测试描述和测试内容"
         }
         
         response = client.post("/generate/outline", json=outline_data)
@@ -313,8 +312,7 @@ class TestOutlineGenerationInterface:
         
         outline_data = {
             "title": "响应格式测试",
-            "description": "测试大纲生成响应的格式完整性",
-            "input_content": "这是一个用于测试响应格式的内容。包含技术概念、应用场景和实现方法等多个方面的信息。",
+            "input_content": "测试大纲生成响应的格式完整性。这是一个用于测试响应格式的内容。包含技术概念、应用场景和实现方法等多个方面的信息。",
             "slide_count": 5,
             "theme": "professional",
             "language": "zh-CN"
