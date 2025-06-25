@@ -17,7 +17,8 @@ class ImageGenerator(BaseGenerator):
         image_prompt: str,
         model_name: Optional[str] = None,
         quality: Optional[str] = None,
-        size: Optional[str] = None
+        size: Optional[str] = None,
+        theme_prompt: Optional[str] = None
     ) -> Optional[str]:
         """生成图片"""
         logger.ai_operation(
@@ -42,11 +43,16 @@ class ImageGenerator(BaseGenerator):
             )
             return None
         
+        # 获取模板配置
+        template_config = self.prompt_manager.get_template_config(
+            "image", "image_generation"
+        )
+        
         # 使用prompt管理器优化图片提示词
         enhanced_prompt = self.prompt_manager.render_user_prompt(
             "image", "image_generation",
             image_prompt=image_prompt,
-            theme_prompt="professional business presentation"
+            theme_prompt=theme_prompt or "professional business presentation"
         )
         
         try:

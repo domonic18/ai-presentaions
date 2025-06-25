@@ -71,7 +71,13 @@ class PresentationAIService(BaseAIClient):
                 yield StatusUpdate(f"正在为第 {slide_index + 1} 页生成图片...").to_dict()
                 
                 image_prompt = slide_content.get('image_prompt', slide_info.get('title', ''))
-                image_url = await self.image_generator.generate_image(image_prompt, ai_model_name)
+                # 从请求中获取主题信息，如果没有则使用默认值
+                theme_prompt = getattr(request, 'theme', None) or "professional business presentation"
+                image_url = await self.image_generator.generate_image(
+                    image_prompt, 
+                    ai_model_name,
+                    theme_prompt=theme_prompt
+                )
                 
                 if image_url:
                     yield ContentChunk(
@@ -104,14 +110,16 @@ class PresentationAIService(BaseAIClient):
         text_prompt: str,
         ai_model_name: Optional[str] = None,
         quality: Optional[str] = None,
-        size: Optional[str] = None
+        size: Optional[str] = None,
+        theme_prompt: Optional[str] = None
     ) -> Optional[str]:
         """根据文字生成图片"""
         return await self.image_generator.generate_image(
             text_prompt, 
             ai_model_name,
             quality=quality,
-            size=size
+            size=size,
+            theme_prompt=theme_prompt
         )
 
     async def generate_titles(

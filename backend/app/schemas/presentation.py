@@ -125,6 +125,7 @@ class ImageGenerationRequest(BaseModel):
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
     quality: Optional[str] = Field(None, description="图片质量，如standard或hd")
     size: Optional[str] = Field(None, description="图片尺寸，如1024x1024")
+    theme_prompt: Optional[str] = Field(None, description="主题风格提示词，如：professional business presentation")
 
 
 class TitleGenerationRequest(BaseModel):

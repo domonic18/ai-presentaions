@@ -353,7 +353,8 @@ async def generate_image(
             image_request.prompt, 
             image_request.ai_model_name,
             quality=image_request.quality,
-            size=image_request.size
+            size=image_request.size,
+            theme_prompt=image_request.theme_prompt
         )
         
         logger.info(
