@@ -179,6 +179,79 @@ GET /presentations/{presentation_id}
 }
 ```
 
+### 更新演示文稿封面
+```http
+POST /presentations/{presentation_id}/thumbnail
+```
+**说明**: 更新指定演示文稿的封面缩略图。请求体为二进制图片文件。
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID。
+
+**请求格式**: `image/png` 或 `image/jpeg`
+
+**响应**:
+```json
+{
+  "file_id": "uuid",
+  "file_url": "https://example.com/thumbnails/new_thumbnail.jpg"
+}
+```
+
+### 修改演示文稿主题
+```http
+PUT /presentations/{presentation_id}/theme
+```
+**说明**: 修改指定演示文稿的主题配置。
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID。
+
+**请求体**:
+```json
+{
+  "theme_id": "dark_mode_v2",
+  "custom_settings": {
+    "colors": {
+      "primary": "#000000",
+      "secondary": "#FFFFFF"
+    },
+    "font": "HarmonyOS Sans"
+  }
+}
+```
+**响应**: 204 No Content
+
+### 批量更新幻灯片
+```http
+PUT /presentations/{presentation_id}/slides
+```
+**说明**: 批量更新演示文稿中的幻灯片，主要用于拖拽排序、批量删除等场景。
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID。
+
+**请求体** (幻灯片对象数组):
+```json
+[
+  { "id": "slide_uuid_1", "slide_index": 0 },
+  { "id": "slide_uuid_3", "slide_index": 1 },
+  { "id": "slide_uuid_2", "slide_index": 2 }
+]
+```
+**响应**: 204 No Content
+
+### 导出为PPTX
+```http
+GET /presentations/{presentation_id}/export/pptx
+```
+**说明**: 将指定的演示文稿导出为 `.pptx` 格式的文件。
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID。
+
+**响应**: 二进制文件流 (`application/vnd.openxmlformats-officedocument.presentationml.presentation`)
+
 ## AI模型配置接口
 
 ### 获取可用AI模型
@@ -376,6 +449,118 @@ DELETE /generate/cancel/{session_token}
 }
 ```
 
+### 生成单张图片
+```http
+POST /images/generate
+```
+
+**请求体**:
+```json
+{
+  "prompt": "一个现代化的办公室",
+  "style": "realistic",
+  "size": "1024x1024",
+  "model": "DALL-E-3"
+}
+```
+
+**响应**:
+```json
+{
+  "image_id": "uuid",
+  "image_url": "https://example.com/generated/image.jpg",
+  "prompt": "一个现代化的办公室",
+  "generation_time": 15.5
+}
+```
+
+### 生成标题
+```http
+POST /generate/title
+```
+
+**说明**: 根据已有演示文稿的需求和摘要，生成主标题和每页幻灯片的子标题。
+
+**请求体**:
+```json
+{
+  "presentation_id": "uuid",
+  "ai_model_name": "qwen-max"
+}
+```
+
+**响应**:
+```json
+{
+  "presentation_id": "uuid",
+  "title": "演示文稿主标题",
+  "slide_titles": [
+    "第一页标题",
+    "第二页标题",
+    "第三页标题"
+  ]
+}
+```
+
+### 生成研究报告
+```http
+POST /generate/report
+```
+**说明**: 根据用户提供的查询主题和语言，结合网络搜索结果（可选），生成一份结构化的研究报告。
+
+**请求体**:
+```json
+{
+  "query": "2024年人工智能行业发展趋势",
+  "language": "zh-CN",
+  "source": "web_search"
+}
+```
+**响应**:
+```json
+{
+  "report_id": "uuid",
+  "title": "2024年人工智能行业发展趋势研究报告",
+  "content_markdown": "报告的Markdown格式内容...",
+  "status": "completed",
+  "created_at": "2024-01-01T00:00:00Z",
+  "third_party_id": "ext_12345"
+}
+```
+
+### 编辑单页幻灯片
+```http
+POST /slides/{slide_id}/edit
+```
+**说明**: 根据用户的自然语言指令，编辑指定幻灯片的内容。
+
+**路径参数**:
+- `slide_id`: 要编辑的幻灯片ID。
+
+**请求体**:
+```json
+{
+  "prompt": "把这张幻灯片的要点第一项修改为'全新的市场策略'，并更换一张更有科技感的图片。",
+  "ai_model_name": "qwen-max"
+}
+```
+
+**响应**:
+```json
+{
+  "id": "uuid",
+  "slide_index": 0,
+  "layout_type": 1,
+  "content": {
+    "title": "幻灯片标题",
+    "text": "幻灯片内容",
+    "items": ["全新的市场策略", "项目2"]
+  },
+  "styles": {},
+  "updated_at": "2024-01-01T00:00:00Z"
+}
+```
+
 ## 幻灯片管理接口（基础CRUD）
 
 ### 创建演示文稿
@@ -462,33 +647,9 @@ DELETE /presentations/{presentation_id}
 PUT /presentations/{presentation_id}/slides/{slide_id}
 ```
 
-**请求体**:
-```json
-{
-  "content": {
-    "title": "更新后的标题",
-    "text": "更新后的内容"
-  },
-  "styles": {
-    "background_color": "#ffffff"
-  }
-}
-```
-
 ### 添加新幻灯片
 ```http
 POST /presentations/{presentation_id}/slides
-```
-
-**请求体**:
-```json
-{
-  "slide_index": 5,
-  "layout_type": 1,
-  "content": {
-    "title": "新幻灯片标题"
-  }
-}
 ```
 
 ### 删除幻灯片
@@ -803,3 +964,61 @@ POST /presentations/{presentation_id}/share
   - 图片: 最大10MB
   - 文档: 最大50MB
 - **幻灯片数量限制**: 单个演示文稿最多100张幻灯片 
+
+## 图片与图标服务
+
+### 搜索图片
+```http
+GET /images/search
+```
+**说明**: 从内部或外部图库搜索图片。
+
+**查询参数**:
+- `query`: 搜索关键词
+- `source`: 来源 (e.g., `internal`, `pexels`, `unsplash`)
+- `page`: 页码
+- `limit`: 每页数量
+
+**响应**:
+```json
+{
+  "data": [
+    {
+      "id": "img_uuid_1",
+      "url": "https://example.com/image1.jpg",
+      "preview_url": "https://example.com/image1_preview.jpg",
+      "source": "pexels",
+      "tags": ["office", "work", "computer"]
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 150
+  }
+}
+```
+
+### 搜索图标
+```http
+GET /icons/search
+```
+**说明**: 从本地向量化图标库中搜索匹配的图标。
+
+**查询参数**:
+- `query`: 搜索关键词
+- `limit`: 返回数量
+
+**响应**:
+```json
+{
+  "data": [
+    {
+      "id": "icon_uuid_1",
+      "name": "light_bulb",
+      "url": "https://example.com/icons/light_bulb.svg",
+      "tags": ["idea", "light", "inspiration"]
+    }
+  ]
+}
+``` 
