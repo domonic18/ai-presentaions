@@ -94,13 +94,13 @@ class PresentationListResponse(BaseModel):
 
 class GenerationRequest(BaseModel):
     """内容生成请求"""
-    title: str
-    description: str
-    input_content: str
-    slide_count: int = Field(default=10, ge=3, le=20, description="幻灯片数量，3-20之间")
-    theme: str = "default"
-    language: str = "zh-CN"
-    ai_model_name: Optional[str] = None  # 指定使用的AI模型名称
+    title: str = Field(..., max_length=200, description="幻灯片标题，最长200字符")
+    input_content: str = Field(..., max_length=50000, description="用户输入的原始内容，最长50000字符")
+    slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量，3-20之间，默认8")
+    theme: str = Field(default="default", description="主题")
+    language: str = Field(default="zh-CN", description="语言，支持zh-CN, en-US, ja-JP")
+    tone: Optional[str] = Field(None, description="语调风格")
+    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
     generation_options: Optional[Dict[str, Any]] = {
         "include_images": True,
         "include_charts": False,
@@ -125,6 +125,19 @@ class ImageGenerationRequest(BaseModel):
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
     quality: Optional[str] = Field(None, description="图片质量，如standard或hd")
     size: Optional[str] = Field(None, description="图片尺寸，如1024x1024")
+
+
+class TitleGenerationRequest(BaseModel):
+    """标题生成请求"""
+    presentation_id: str = Field(..., description="演示文稿ID")
+    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
+
+
+class TitleGenerationResponse(BaseModel):
+    """标题生成响应"""
+    presentation_id: str
+    title: str
+    slide_titles: List[str]
 
 
 class SlideCreate(BaseModel):

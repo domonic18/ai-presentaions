@@ -240,7 +240,7 @@ class MLflowTracker:
         try:
             return mlflow.active_run()
         except Exception:
-                             return None
+            return None
     
     def _ensure_clean_state(self):
         """确保MLflow处于干净状态，结束任何未关闭的运行"""

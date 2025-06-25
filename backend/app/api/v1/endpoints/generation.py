@@ -15,6 +15,8 @@ from app.schemas.presentation import (
     GenerationRequest,
     GenerationResponse,
     ImageGenerationRequest,
+    TitleGenerationRequest,
+    TitleGenerationResponse,
 )
 from app.services.presentation import PresentationService
 from app.services.ai.presentation_ai_service import PresentationAIService
@@ -51,7 +53,7 @@ async def create_generation_task(
         presentation = await presentation_service.create_presentation(
             user_id=current_user.id,
             title=generation_request.title,
-            description=generation_request.description,
+            description="",  # 描述统一为空，主要内容在input_content中
             theme_id=generation_request.theme
         )
         
@@ -390,4 +392,80 @@ async def generate_image(
         raise HTTPException(
             status_code=500,
             detail="图片生成失败，请重试"
-        ) 
+        )
+
+
+@router.post("/title", response_model=TitleGenerationResponse)
+async def generate_title(
+    request: Request,
+    title_request: TitleGenerationRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TitleGenerationResponse:
+    """生成标题和子标题"""
+    
+    logger.info(
+        message="标题生成请求",
+        extra_data={
+            "presentation_id": title_request.presentation_id,
+            "ai_model": title_request.ai_model_name
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="title_generation_request"
+    )
+    
+    try:
+        # 检查演示文稿权限
+        presentation_service = PresentationService(db)
+        presentation = await presentation_service.get_by_id(title_request.presentation_id)
+        if not presentation or str(presentation.user_id) != str(current_user.id):
+            raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
+        
+        # 初始化AI服务
+        ai_service = PresentationAIService()
+        
+        # 生成标题和子标题
+        title_result = await ai_service.generate_titles(
+            title_request.presentation_id,
+            title_request.ai_model_name
+        )
+        
+        logger.info(
+            message="标题生成成功",
+            extra_data={
+                "presentation_id": title_request.presentation_id,
+                "title": title_result["title"][:50],  # 只记录前50个字符
+                "slide_count": len(title_result["slide_titles"]),
+                "ai_model": title_request.ai_model_name
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="title_generation_success"
+        )
+        
+        return TitleGenerationResponse(
+            presentation_id=title_request.presentation_id,
+            title=title_result["title"],
+            slide_titles=title_result["slide_titles"]
+        )
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="标题生成失败",
+            extra_data={
+                "presentation_id": title_request.presentation_id,
+                "error": str(e)
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="title_generation_error",
+            exception=e
+        )
+        
+        raise HTTPException(
+            status_code=500,
+            detail="标题生成失败，请重试"
+        )

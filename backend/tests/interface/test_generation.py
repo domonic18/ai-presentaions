@@ -17,7 +17,6 @@ class TestGeneration:
         
         generation_data = {
             "title": "AI生成测试幻灯片",
-            "description": "测试AI生成功能",
             "input_content": "关于人工智能的介绍",
             "slide_count": 5,
             "theme": "technology",
@@ -58,7 +57,6 @@ class TestGeneration:
             
             generation_data = {
                 "title": "指定模型生成测试",
-                "description": "测试指定模型的生成功能",
                 "input_content": "关于机器学习的介绍",
                 "slide_count": 3,
                 "theme": "academic",
@@ -83,7 +81,6 @@ class TestGeneration:
         
         generation_data = {
             "title": "最小参数测试",
-            "description": "测试最小参数",
             "input_content": "简单的测试内容"
         }
         
@@ -100,7 +97,7 @@ class TestGeneration:
         
         invalid_data = {
             "title": "",  # 空标题应该失败
-            "description": "测试无效数据"
+            "input_content": "测试无效数据"
         }
         
         response = client.post("/generate/create", json=invalid_data)
@@ -110,7 +107,6 @@ class TestGeneration:
         """测试未认证时创建生成任务"""
         generation_data = {
             "title": "未认证用户测试",
-            "description": "这应该失败",
             "input_content": "测试内容"
         }
         
@@ -124,7 +120,6 @@ class TestGeneration:
         # 首先创建一个生成任务
         generation_data = {
             "title": "状态测试任务",
-            "description": "用于测试状态查询",
             "input_content": "关于云计算的简介"
         }
         
@@ -191,7 +186,6 @@ class TestGeneration:
         client.set_auth_token(token1)
         generation_data = {
             "title": "用户1的生成任务",
-            "description": "只有用户1能访问",
             "input_content": "测试内容"
         }
         
@@ -222,13 +216,11 @@ class TestGeneration:
         
         generation_data = {
             "title": "完整参数测试",
-            "description": "使用所有可选参数的测试",
             "input_content": "关于区块链技术的详细介绍",
             "slide_count": 8,
             "theme": "futuristic",
             "language": "en-US",
-            "tone": "professional",
-            "target_audience": "technical professionals"
+            "tone": "professional"
         }
         
         response = client.post("/generate/create", json=generation_data)
@@ -249,7 +241,6 @@ class TestGeneration:
         # 测试过少的幻灯片数量
         generation_data = {
             "title": "测试幻灯片",
-            "description": "测试描述",
             "input_content": "测试内容",
             "slide_count": 1  # 小于最小值3
         }
@@ -260,4 +251,145 @@ class TestGeneration:
         # 测试过多的幻灯片数量
         generation_data["slide_count"] = 25  # 大于最大值20
         response = client.post("/generate/create", json=generation_data)
-        assert response.status_code == 422 
+        assert response.status_code == 422
+    
+    def test_generate_title_success(self, authenticated_user):
+        """测试标题生成成功"""
+        client = authenticated_user["client"]
+        
+        # 首先创建一个演示文稿
+        presentation_data = {
+            "title": "测试演示文稿",
+            "description": "用于测试标题生成",
+            "theme_id": "default"
+        }
+        
+        create_response = client.post("/presentations", json=presentation_data)
+        assert create_response.status_code == 200
+        presentation_id = create_response.json()["id"]
+        
+        # 生成标题
+        title_request = {
+            "presentation_id": presentation_id
+        }
+        
+        response = client.post("/generate/title", json=title_request)
+        
+        assert response.status_code == 200
+        data = response.json()
+        
+        # 验证响应结构
+        assert "presentation_id" in data
+        assert "title" in data
+        assert "slide_titles" in data
+        
+        # 验证数据类型
+        assert data["presentation_id"] == presentation_id
+        assert isinstance(data["title"], str)
+        assert isinstance(data["slide_titles"], list)
+    
+    def test_generate_title_with_ai_model(self, authenticated_user):
+        """测试指定AI模型生成标题"""
+        client = authenticated_user["client"]
+        
+        # 获取可用模型
+        models_response = client.get("/models")
+        assert models_response.status_code == 200
+        models_data = models_response.json()
+        
+        if models_data.get("text_models"):
+            selected_model = models_data["text_models"][0]["name"]
+            
+            # 创建演示文稿
+            presentation_data = {
+                "title": "AI模型测试演示文稿",
+                "description": "测试指定AI模型生成标题",
+                "theme_id": "default"
+            }
+            
+            create_response = client.post("/presentations", json=presentation_data)
+            assert create_response.status_code == 200
+            presentation_id = create_response.json()["id"]
+            
+            # 生成标题
+            title_request = {
+                "presentation_id": presentation_id,
+                "ai_model_name": selected_model
+            }
+            
+            response = client.post("/generate/title", json=title_request)
+            
+            assert response.status_code == 200
+            data = response.json()
+            assert "title" in data
+            assert "slide_titles" in data
+    
+    def test_generate_title_not_found(self, authenticated_user):
+        """测试生成不存在演示文稿的标题"""
+        client = authenticated_user["client"]
+        
+        title_request = {
+            "presentation_id": "non-existent-presentation-id"
+        }
+        
+        response = client.post("/generate/title", json=title_request)
+        assert response.status_code == 404
+    
+    def test_generate_title_unauthorized(self, client: HTTPTestClient):
+        """测试未认证时生成标题"""
+        title_request = {
+            "presentation_id": "some-presentation-id"
+        }
+        
+        response = client.post("/generate/title", json=title_request)
+        assert response.status_code in [401, 403]
+    
+    def test_generate_title_access_control(self, client: HTTPTestClient, multiple_users):
+        """测试用户不能为其他用户的演示文稿生成标题"""
+        user1 = multiple_users[0]
+        user2 = multiple_users[1]
+        
+        # 用户1登录并创建演示文稿
+        login_data1 = {
+            "username": user1["email"],
+            "password": user1["password"]
+        }
+        login_response1 = client.post(
+            "/auth/login",
+            data=login_data1,
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        assert login_response1.status_code == 200
+        token1 = login_response1.json()["access_token"]
+        
+        client.set_auth_token(token1)
+        presentation_data = {
+            "title": "用户1的演示文稿",
+            "description": "只有用户1能访问",
+            "theme_id": "default"
+        }
+        
+        create_response = client.post("/presentations", json=presentation_data)
+        assert create_response.status_code == 200
+        presentation_id = create_response.json()["id"]
+        
+        # 用户2登录并尝试为用户1的演示文稿生成标题
+        login_data2 = {
+            "username": user2["email"],
+            "password": user2["password"]
+        }
+        login_response2 = client.post(
+            "/auth/login",
+            data=login_data2,
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        assert login_response2.status_code == 200
+        token2 = login_response2.json()["access_token"]
+        
+        client.set_auth_token(token2)
+        title_request = {
+            "presentation_id": presentation_id
+        }
+        
+        response = client.post("/generate/title", json=title_request)
+        assert response.status_code == 404  # 不存在或无权访问

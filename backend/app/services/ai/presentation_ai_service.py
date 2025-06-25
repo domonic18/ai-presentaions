@@ -112,4 +112,15 @@ class PresentationAIService(BaseAIClient):
             ai_model_name,
             quality=quality,
             size=size
-        ) 
+        )
+
+    async def generate_titles(
+        self,
+        presentation_id: str,
+        ai_model_name: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """生成演示文稿标题和子标题"""
+        return await self.title_generator.generate_presentation_titles(
+            presentation_id,
+            ai_model_name
+        )

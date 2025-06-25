@@ -16,7 +16,7 @@ class ModelConfig:
         self.enabled = config_dict.get("enabled", True)
         self.provider = config_dict.get("provider", "openai")
         self.description = config_dict.get("description", "")
-        
+    
         # 文本生成参数
         self.temperature = config_dict.get("temperature", 0.7)
         self.max_tokens = config_dict.get("max_tokens", 1000)

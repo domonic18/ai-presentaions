@@ -176,24 +176,24 @@ class TestStreaming:
         session_token = create_response.json()["session_token"]
         
         try:
-            # 获取流式响应
+        # 获取流式响应
             response = client.session.get(
                 f"{client.base_url}/generate/stream/{session_token}",
                 stream=False,  # 不要尝试流式读取
                 timeout=5      # 添加超时
             )
             assert response.status_code == 200
-            
-            # 验证必需的响应头
+        
+        # 验证必需的响应头
             headers = response.headers
-            assert "Cache-Control" in headers
-            assert "Connection" in headers
-            assert headers.get("content-type") == "text/event-stream; charset=utf-8"
-            
-            # 验证CORS头（如果配置了）
-            if "Access-Control-Allow-Origin" in headers:
-                assert headers.get("Access-Control-Allow-Origin") is not None
-                    
+        assert "Cache-Control" in headers
+        assert "Connection" in headers
+        assert headers.get("content-type") == "text/event-stream; charset=utf-8"
+        
+        # 验证CORS头（如果配置了）
+        if "Access-Control-Allow-Origin" in headers:
+            assert headers.get("Access-Control-Allow-Origin") is not None
+                
             # 立即关闭连接
             response.close()
         except requests.RequestException as e:
@@ -248,7 +248,7 @@ class TestStreaming:
             response2.close()
             
             # 验证两个会话token不同
-            assert session_token1 != session_token2
+        assert session_token1 != session_token2
         except requests.RequestException as e:
             # 如果发生请求异常，记录并跳过
             print(f"流式请求异常，可能是正常的: {e}")
