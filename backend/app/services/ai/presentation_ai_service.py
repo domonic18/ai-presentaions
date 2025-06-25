@@ -36,58 +36,129 @@ class PresentationAIService(BaseAIClient):
         session_token: str,
         ai_model_name: Optional[str] = None
     ) -> AsyncGenerator[Dict[str, Any], None]:
-        """流式生成演示文稿内容"""
-        logger.ai_operation(
-            operation="开始生成演示文稿内容",
-            details={
-                "presentation_id": presentation_id,
-                "session_token": session_token,
-                "slide_count": request.slide_count,
-                "ai_model_name": ai_model_name
-            }
-        )
+        """
+        流式生成幻灯片内容
         
-        # 生成大纲
-        yield StatusUpdate("正在生成大纲...").to_dict()
-        outline = await self.outline_generator.generate(request, ai_model_name)
-        
-        # 生成每一页幻灯片
-        for slide_index, slide_info in enumerate(outline):
-            yield StatusUpdate(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
+        Args:
+            request: 生成请求参数
+            presentation_id: 演示文稿ID
+            session_token: 会话令牌
+            ai_model_name: AI模型名称
+        """
+        try:
+            # 使用传递的AI模型名称，否则使用默认值
+            ai_model_name = ai_model_name or request.ai_model_name or "GPT-4o"
             
-            # 生成幻灯片内容
-            slide_content = await self.slide_generator.generate_slide_content(
-                request, outline, slide_index, ai_model_name
+            logger.info(
+                message="开始流式生成内容",
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "session_token": session_token,
+                    "ai_model_name": ai_model_name,
+                    "slide_count": request.slide_count,
+                    "has_outline": request.outline is not None
+                },
+                operation="stream_generation_start"
             )
             
-            yield ContentChunk(
-                type="slide",
-                chunk=slide_content,
-                slide_index=slide_index
-            ).to_dict()
+            yield StatusUpdate("开始准备生成内容...").to_dict()
             
-            # 如果需要图片，生成图片
-            if slide_info.get('needs_image', False):
-                yield StatusUpdate(f"正在为第 {slide_index + 1} 页生成图片...").to_dict()
+            # 检查是否已有大纲
+            if request.outline:
+                # 使用前端传递的大纲
+                logger.info(
+                    message="使用前端传递的大纲",
+                    extra_data={
+                        "outline_count": len(request.outline),
+                        "session_token": session_token
+                    },
+                    operation="use_frontend_outline"
+                )
+                outline = [item.dict() for item in request.outline]
+                yield StatusUpdate("使用已生成的大纲...").to_dict()
+            else:
+                # 后端生成大纲
+                logger.info(
+                    message="后端生成大纲",
+                    extra_data={"session_token": session_token},
+                    operation="generate_outline"
+                )
+                yield StatusUpdate("正在生成大纲...").to_dict()
+                outline = await self.outline_generator.generate(request, ai_model_name)
+                yield StatusUpdate("大纲生成完成...").to_dict()
+            
+            logger.info(
+                message="大纲准备完成",
+                extra_data={
+                    "outline_slides": len(outline),
+                    "session_token": session_token
+                },
+                operation="outline_ready"
+            )
+            
+            # 生成每一页幻灯片
+            for slide_index, slide_info in enumerate(outline):
+                yield StatusUpdate(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
                 
-                image_prompt = slide_content.get('image_prompt', slide_info.get('title', ''))
-                # 从请求中获取主题信息，如果没有则使用默认值
-                theme_prompt = getattr(request, 'theme', None) or "professional business presentation"
-                image_url = await self.image_generator.generate_image(
-                    image_prompt, 
-                    ai_model_name,
-                    theme_prompt=theme_prompt
+                # 生成幻灯片内容
+                slide_content = await self.slide_generator.generate_slide_content(
+                    request, outline, slide_index, ai_model_name
                 )
                 
-                if image_url:
+                # 分别发送标题和内容
+                if slide_content.get('title'):
                     yield ContentChunk(
-                        type="image",
-                        chunk=image_url,
+                        type="chunk",
+                        chunk=slide_content['title'],
                         slide_index=slide_index,
-                        element_type="image"
+                        element_type="title"
                     ).to_dict()
+                
+                if slide_content.get('content'):
+                    yield ContentChunk(
+                        type="chunk",
+                        chunk=slide_content['content'],
+                        slide_index=slide_index,
+                        element_type="content"
+                    ).to_dict()
+                
+                # 如果需要图片，生成图片
+                if slide_info.get('needs_image', False):
+                    yield StatusUpdate(f"正在为第 {slide_index + 1} 页生成图片...").to_dict()
+                    
+                    image_prompt = slide_content.get('image_prompt', slide_info.get('title', ''))
+                    # 从请求中获取主题信息，如果没有则使用默认值
+                    theme_prompt = getattr(request, 'theme', None) or "professional business presentation"
+                    image_url = await self.image_generator.generate_image(
+                        image_prompt, 
+                        ai_model_name,
+                        theme_prompt=theme_prompt
+                    )
+                    
+                    if image_url:
+                        yield ContentChunk(
+                            type="chunk",
+                            chunk=image_url,
+                            slide_index=slide_index,
+                            element_type="image"
+                        ).to_dict()
         
-        yield StatusUpdate("演示文稿生成完成").to_dict()
+            yield {
+                "type": "complete",
+                "status": "生成完成"
+            }
+        except Exception as e:
+            logger.error(
+                message="生成内容时发生错误",
+                extra_data={"presentation_id": presentation_id, "session_token": session_token},
+                operation="stream_generation_error",
+                exception=e
+            )
+            yield {
+                "type": "error",
+                "status": "生成失败",
+                "error": str(e)
+            }
 
     async def generate_outline_standalone(
         self,

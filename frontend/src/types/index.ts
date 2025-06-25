@@ -122,6 +122,7 @@ export interface GenerateRequest {
   theme: string;
   language: string;
   ai_model_name?: string;
+  outline?: OutlineItem[];
   generation_options?: {
     include_images: boolean;
     include_charts: boolean;
@@ -149,8 +150,7 @@ export interface GenerationStatus {
 export interface OutlineItem {
   title: string;
   points: string[];
-  needs_image: boolean;
-  slide_type: number;
+  slide_type: string;
 }
 
 export interface OutlineResponse {

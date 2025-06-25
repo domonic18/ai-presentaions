@@ -12,12 +12,7 @@ import {
   presentationService,
   themeService,
 } from "../../lib/api/services";
-import {
-  AIModel,
-  OutlineItem as APIOutlineItem,
-  GenerateRequest,
-  Theme,
-} from "../../types";
+import { AIModel, GenerateRequest, OutlineItem, Theme } from "../../types";
 
 // 表单验证架构
 const createSchema = z.object({
@@ -64,8 +59,8 @@ const LANGUAGE_OPTIONS = [
   { value: "ja-JP", label: "日本語" },
 ];
 
-// 大纲项目类型
-interface OutlineItem {
+// 本地大纲项目类型（用于页面显示）
+interface LocalOutlineItem {
   index: number;
   title: string;
   description: string;
@@ -77,7 +72,7 @@ const CreatePage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(1);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const [outline, setOutline] = useState<LocalOutlineItem[]>([]);
   const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
   const [availableThemes, setAvailableThemes] = useState<Theme[]>([]);
   const [selectedTheme, setSelectedTheme] = useState<string>("default");
@@ -149,8 +144,8 @@ const CreatePage: React.FC = () => {
       const result = await presentationService.generateOutline(generateRequest);
 
       // 转换API响应格式为组件需要的格式
-      const convertedOutline: OutlineItem[] = result.outline.map(
-        (item: APIOutlineItem, index: number) => ({
+      const convertedOutline: LocalOutlineItem[] = result.outline.map(
+        (item: OutlineItem, index: number) => ({
           index: index + 1,
           title: item.title,
           description: item.points.join("、"),
@@ -220,6 +215,14 @@ const CreatePage: React.FC = () => {
     try {
       const generateRequest: GenerateRequest = {
         ...data,
+        outline:
+          outline.length > 0
+            ? outline.map((item) => ({
+                title: item.title,
+                points: item.description.split("、"),
+                slide_type: item.layout_type.replace("type_", ""),
+              }))
+            : undefined, // 如果有生成的大纲，则传递给后端
         generation_options: {
           include_images: true,
           include_charts: false,
@@ -230,16 +233,26 @@ const CreatePage: React.FC = () => {
       };
 
       const result = await presentationService.generate(generateRequest);
+
       // 跳转到编辑器页面，开始流式生成
       router.push(
         `/editor/${result.presentation_id}?session=${result.session_token}`
       );
     } catch (submitError) {
-      setError("root", { message: "网络错误，请重试" });
-      console.error("提交失败:", submitError);
+      setError("root", {
+        message:
+          submitError instanceof Error
+            ? submitError.message
+            : "网络错误，请重试",
+      });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleGenerateClick = () => {
+    // 手动调用表单提交
+    handleSubmit(onSubmit)();
   };
 
   return (
@@ -781,7 +794,7 @@ const CreatePage: React.FC = () => {
                   上一步
                 </Button>
                 <Button
-                  onClick={handleSubmit(onSubmit)}
+                  onClick={handleGenerateClick}
                   variant="primary"
                   loading={isLoading}
                   icon={Sparkles}

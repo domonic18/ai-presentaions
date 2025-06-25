@@ -92,6 +92,13 @@ class PresentationListResponse(BaseModel):
     pagination: PaginationInfo
 
 
+class OutlineItem(BaseModel):
+    """大纲条目"""
+    title: str = Field(..., description="幻灯片标题")
+    points: List[str] = Field(..., description="要点列表")
+    slide_type: str = Field(default="content", description="幻灯片类型")
+
+
 class GenerationRequest(BaseModel):
     """内容生成请求"""
     title: str = Field(..., min_length=1, max_length=200, description="幻灯片标题，最长200字符")
@@ -101,6 +108,7 @@ class GenerationRequest(BaseModel):
     language: str = Field(default="zh-CN", description="语言，支持zh-CN, en-US, ja-JP")
     tone: Optional[str] = Field(None, description="语调风格")
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
+    outline: Optional[List[OutlineItem]] = Field(None, description="可选的大纲数据，如果提供则使用，否则后端生成")
     generation_options: Optional[Dict[str, Any]] = {
         "include_images": True,
         "include_charts": False,
