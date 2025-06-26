@@ -271,7 +271,7 @@ const SSEDebugPage: React.FC = () => {
     updateStatus("正在创建生成任务...", "info");
 
     try {
-      const response = await fetch(`${baseUrl}/generation/create`, {
+      const response = await fetch(`${baseUrl}/generate/create`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -327,7 +327,7 @@ const SSEDebugPage: React.FC = () => {
     updateStatus("正在建立SSE连接...", "info");
 
     // 构建SSE URL，添加access_token参数用于认证
-    const sseUrl = `${baseUrl}/generation/stream/${sessionToken}?presentation_id=${presentationId}&ai_model_name=${selectedModel}&access_token=${accessToken}`;
+    const sseUrl = `${baseUrl}/generate/stream/${sessionToken}?presentation_id=${presentationId}&ai_model_name=${selectedModel}&access_token=${accessToken}`;
 
     addLog(`🔗 连接URL: ${sseUrl.replace(accessToken, "***")}`, "info");
 

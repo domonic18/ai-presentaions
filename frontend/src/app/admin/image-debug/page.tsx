@@ -195,7 +195,7 @@ const ImageDebugPage: React.FC = () => {
     const startTime = Date.now();
 
     try {
-      const response = await fetch(`${baseUrl}/generation/image`, {
+      const response = await fetch(`${baseUrl}/generate/image`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

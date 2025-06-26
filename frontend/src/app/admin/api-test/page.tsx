@@ -86,7 +86,7 @@ const ApiTestPage: React.FC = () => {
       id: "user-profile",
       name: "用户信息",
       method: "GET",
-      endpoint: "/auth/me",
+      endpoint: "/users/me",
       description: "获取当前用户信息",
       requiresAuth: true,
     },
@@ -102,7 +102,7 @@ const ApiTestPage: React.FC = () => {
       id: "generation-outline",
       name: "生成大纲",
       method: "POST",
-      endpoint: "/generation/outline",
+      endpoint: "/generate/outline",
       description: "测试AI大纲生成接口",
       requiresAuth: true,
       sampleBody: {
@@ -117,7 +117,7 @@ const ApiTestPage: React.FC = () => {
       id: "generation-create",
       name: "创建生成任务",
       method: "POST",
-      endpoint: "/generation/create",
+      endpoint: "/generate/create",
       description: "创建AI生成任务",
       requiresAuth: true,
       sampleBody: {
@@ -133,7 +133,7 @@ const ApiTestPage: React.FC = () => {
       id: "generation-image",
       name: "生成图片",
       method: "POST",
-      endpoint: "/generation/image",
+      endpoint: "/generate/image",
       description: "测试AI图片生成接口",
       requiresAuth: true,
       sampleBody: {
