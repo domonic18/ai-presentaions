@@ -1,12 +1,12 @@
 "use client";
 
+import { modelService } from "@/lib/api/services";
+import { AIModel } from "@/types";
 import { ArrowLeft, Download, Eye, RefreshCw, Share2 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
 import { useStreamGeneration } from "../../../hooks/useStreamGeneration";
-import { modelService } from "../../../lib/api/services";
-import { AIModel } from "../../../types";
 
 const EditorPage: React.FC = () => {
   const params = useParams();
@@ -17,10 +17,9 @@ const EditorPage: React.FC = () => {
   const modelFromUrl = searchParams.get("model");
 
   const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>(
-    modelFromUrl || ""
-  );
+  const [selectedModel, setSelectedModel] = useState<string>("");
   const [autoStarted, setAutoStarted] = useState(false);
+  const [isReadyForGeneration, setIsReadyForGeneration] = useState(false);
 
   // 使用流式生成Hook
   const {
@@ -40,100 +39,59 @@ const EditorPage: React.FC = () => {
     initialSlideCount: 8,
   });
 
-  // 获取可用模型列表
+  // 1. 获取模型列表
   useEffect(() => {
-    const fetchModels = async () => {
+    const fetchAndSetModels = async () => {
       try {
-        console.log("🔄 正在获取模型列表...");
         const response = await modelService.getModels("text");
-        const models = response.models || [];
-        console.log("📋 获取到模型列表:", models);
-        console.log(
-          "📋 模型详细信息:",
-          models.map((m) => ({
-            name: m.name,
-            is_available: m.is_available,
-            provider: m.provider,
-          }))
-        );
-        setAvailableModels(models);
-
-        // 只有在URL中没有指定模型时才自动选择
-        if (!modelFromUrl) {
-          // 选择第一个可用的文本模型，如果没有可用的，选择第一个模型
-          const firstAvailableModel = models.find((m) => m.is_available);
-          const firstModel = models[0];
-
-          if (firstAvailableModel) {
-            console.log("✅ 选择可用模型:", firstAvailableModel.name);
-            setSelectedModel(firstAvailableModel.name);
-          } else if (firstModel) {
-            console.log("⚠️ 没有可用模型，选择第一个模型:", firstModel.name);
-            setSelectedModel(firstModel.name);
-          } else {
-            console.log("❌ 没有找到任何模型");
-          }
-        } else {
-          console.log("📋 使用URL中指定的模型:", modelFromUrl);
-        }
-      } catch (error) {
-        console.error("❌ 获取模型列表失败:", error);
+        setAvailableModels(response.models || []);
+      } catch (err) {
+        console.error("Failed to fetch models:", err);
       }
     };
+    fetchAndSetModels();
+  }, []);
 
-    fetchModels();
-  }, [modelFromUrl]);
-
-  // 自动开始生成（只执行一次）
+  // 2. 当模型加载后，设置选中的模型
   useEffect(() => {
-    console.log("🔍 检查自动开始生成条件:", {
-      sessionToken: !!sessionToken,
-      presentationId: !!presentationId,
-      selectedModel: selectedModel,
-      autoStarted,
-      isGenerating,
-      isCompleted,
-    });
+    if (modelFromUrl) {
+      setSelectedModel(modelFromUrl);
+    } else if (availableModels.length > 0) {
+      const firstAvailableModel = availableModels.find((m) => m.is_available);
+      if (firstAvailableModel) {
+        setSelectedModel(firstAvailableModel.name);
+      } else if (availableModels[0]) {
+        setSelectedModel(availableModels[0].name);
+      }
+    }
+  }, [availableModels, modelFromUrl]);
 
+  // 3. 检查是否所有条件都满足以开始生成
+  useEffect(() => {
     if (
       sessionToken &&
       presentationId &&
       selectedModel &&
       !autoStarted &&
-      !isGenerating &&
-      !isCompleted
+      !isGenerating
     ) {
-      console.log("✅ 满足自动开始生成条件，开始生成:", {
+      setIsReadyForGeneration(true);
+    }
+  }, [sessionToken, presentationId, selectedModel, autoStarted, isGenerating]);
+
+  // 4. 当准备好后，触发自动生成
+  useEffect(() => {
+    if (isReadyForGeneration) {
+      console.log("✅ 所有条件满足，开始生成:", {
         sessionToken,
         presentationId,
         selectedModel,
       });
+      startGeneration();
       setAutoStarted(true);
-      // 延迟一秒开始生成，让用户看到界面
-      const timer = setTimeout(() => {
-        console.log("🚀 调用startGeneration");
-        console.log("🚀 startGeneration函数类型:", typeof startGeneration);
-        try {
-          startGeneration();
-          console.log("✅ startGeneration调用成功");
-        } catch (error) {
-          console.error("❌ startGeneration调用失败:", error);
-        }
-      }, 1000);
-
-      return () => clearTimeout(timer);
-    } else {
-      console.log("❌ 不满足自动开始生成条件");
+      setIsReadyForGeneration(false); // 重置以防重复
     }
-  }, [
-    sessionToken,
-    presentationId,
-    selectedModel,
-    autoStarted,
-    isGenerating,
-    isCompleted,
-    startGeneration,
-  ]);
+  }, [isReadyForGeneration, startGeneration]);
 
   const handleBack = () => {
     stopGeneration();
