@@ -410,12 +410,14 @@ class TestPromptQualityAndDebugging:
         mock_outline_response.choices = [Mock()]
         mock_outline_response.choices[0].message.content = json.dumps([
             {
+                "slide_index": 0,
                 "title": "人工智能概述",
                 "points": ["AI定义", "发展历程", "核心技术"],
                 "needs_image": True,
                 "slide_type": 1
             },
             {
+                "slide_index": 1,
                 "title": "AI在教育中的应用",
                 "points": ["个性化学习", "智能评估", "教学辅助"],
                 "needs_image": True,

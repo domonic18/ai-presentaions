@@ -52,12 +52,15 @@ class TestOutlineGenerationInterface:
         assert len(outline) <= outline_data["slide_count"]
         
         # 验证每个大纲项的结构
-        for item in outline:
+        for i, item in enumerate(outline):
+            assert "slide_index" in item
             assert "title" in item
             assert "points" in item
             assert "needs_image" in item
             assert "slide_type" in item
             
+            assert isinstance(item["slide_index"], int)
+            assert item["slide_index"] == i  # 验证索引连续性
             assert isinstance(item["title"], str)
             assert isinstance(item["points"], list)
             assert isinstance(item["needs_image"], bool)
@@ -67,7 +70,7 @@ class TestOutlineGenerationInterface:
             assert len(item["title"].strip()) > 0
             
             # 验证幻灯片类型在合理范围内
-            assert 1 <= item["slide_type"] <= 11
+            assert 1 <= item["slide_type"] <= 9
 
     def test_generate_outline_minimal_data(self, authenticated_user):
         """测试最小数据生成大纲"""

@@ -109,8 +109,20 @@ class TestMLflowIntegration:
         with patch.object(ai_service.outline_generator, 'generate', new_callable=AsyncMock) as mock_outline:
             with patch.object(ai_service.slide_generator, 'generate_slide_content', new_callable=AsyncMock) as mock_content:
                 mock_outline.return_value = [
-                    {"title": "标题1", "content": "内容1", "needs_image": False, "slide_type": 1},
-                    {"title": "标题2", "content": "内容2", "needs_image": False, "slide_type": 2}
+                    {
+                        "slide_index": 0,
+                        "title": "标题1", 
+                        "content": "内容1", 
+                        "needs_image": False, 
+                        "slide_type": 1
+                    },
+                    {
+                        "slide_index": 1,
+                        "title": "标题2", 
+                        "content": "内容2", 
+                        "needs_image": False, 
+                        "slide_type": 2
+                    }
                 ]
                 mock_content.return_value = {
                     "title": "测试标题",
