@@ -134,13 +134,26 @@ export const useStreamGeneration = ({
         break;
 
       case "error":
-        const errorMessage = event.error || "生成过程中出现错误";
+        const errorMessage =
+          event.error || event.status || "生成过程中出现错误";
         console.error("❌ SSE错误事件:", errorMessage);
-        setError(errorMessage);
-        setIsGenerating(false);
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-          eventSourceRef.current = null;
+
+        // 检查是否是单页错误（可以继续其他页面的生成）
+        const isPartialError =
+          event.status && event.status.includes("页生成失败");
+
+        if (isPartialError) {
+          // 单页错误，不停止整个生成流程，只显示警告
+          console.warn("⚠️ 单页生成失败，继续其他页面:", errorMessage);
+          setStatus(errorMessage);
+        } else {
+          // 严重错误，停止整个生成流程
+          setError(errorMessage);
+          setIsGenerating(false);
+          if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+            eventSourceRef.current = null;
+          }
         }
         break;
     }
