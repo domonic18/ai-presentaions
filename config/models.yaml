@@ -58,7 +58,7 @@ image_models:
     base_url: "https://api.hk33smart.com/v1"
     provider: "openai"
     description: "DALL-E 3 - 高质量图像生成"
-    enabled: false
+    enabled: true
     # 图像生成参数
     quality: "hd"
     size: "1024x1024"

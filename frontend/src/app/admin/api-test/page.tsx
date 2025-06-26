@@ -9,7 +9,9 @@ import {
   PlayIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import { fetchCurrentUser } from "../../../store/slices/authSlice";
 
 interface ApiTest {
   id: string;
@@ -33,11 +35,17 @@ interface TestResult {
 }
 
 const ApiTestPage: React.FC = () => {
-  // 认证相关
-  const [email, setEmail] = useState("debuguser@example.com");
-  const [password, setPassword] = useState("password123");
+  // 从Redux获取当前用户认证信息
+  const dispatch = useAppDispatch();
+  const { tokens, user, isAuthenticated } = useAppSelector(
+    (state) => state.auth
+  );
+
+  // 简化的状态管理
   const [baseUrl, setBaseUrl] = useState("http://localhost:8000/api/v1");
-  const [accessToken, setAccessToken] = useState("");
+
+  // 获取访问令牌
+  const accessToken = tokens?.access_token || "";
 
   // 测试状态
   const [results, setResults] = useState<TestResult[]>([]);
@@ -47,33 +55,28 @@ const ApiTestPage: React.FC = () => {
     type: "info" as "info" | "success" | "error",
   });
 
+  // 当认证状态变化时更新状态信息和获取用户信息
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      updateStatus(`已登录用户：${user.email}`, "success");
+    } else if (isAuthenticated && !user && accessToken) {
+      // 已认证但没有用户信息，自动获取
+      dispatch(fetchCurrentUser());
+      updateStatus("正在获取用户信息...", "info");
+    } else {
+      updateStatus("请先登录系统以使用需要认证的API", "error");
+    }
+  }, [isAuthenticated, user, accessToken, dispatch]);
+
+  const updateStatus = (
+    message: string,
+    type: "info" | "success" | "error" = "info"
+  ) => {
+    setStatus({ message, type });
+  };
+
   // API测试配置
   const apiTests: ApiTest[] = [
-    {
-      id: "auth-register",
-      name: "用户注册",
-      method: "POST",
-      endpoint: "/auth/register",
-      description: "测试用户注册接口",
-      requiresAuth: false,
-      sampleBody: {
-        email: "test@example.com",
-        password: "password123",
-        full_name: "Test User",
-      },
-    },
-    {
-      id: "auth-login",
-      name: "用户登录",
-      method: "POST",
-      endpoint: "/auth/login",
-      description: "测试用户登录接口",
-      requiresAuth: false,
-      sampleBody: {
-        username: "debuguser@example.com",
-        password: "password123",
-      },
-    },
     {
       id: "models-list",
       name: "获取模型列表",
@@ -145,43 +148,7 @@ const ApiTestPage: React.FC = () => {
     },
   ];
 
-  const updateStatus = (
-    message: string,
-    type: "info" | "success" | "error" = "info"
-  ) => {
-    setStatus({ message, type });
-  };
-
-  const quickLogin = async () => {
-    updateStatus("正在登录...", "info");
-
-    try {
-      const formData = new URLSearchParams();
-      formData.append("username", email);
-      formData.append("password", password);
-
-      const response = await fetch(`${baseUrl}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData,
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setAccessToken(data.access_token);
-        updateStatus("登录成功", "success");
-      } else {
-        const error = await response.text();
-        updateStatus(`登录失败: ${error}`, "error");
-      }
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      updateStatus(`登录异常: ${errorMessage}`, "error");
-    }
-  };
+  // 不再需要快速登录功能，直接使用当前登录状态
 
   const runTest = async (test: ApiTest) => {
     if (test.requiresAuth && !accessToken) {
@@ -222,7 +189,23 @@ const ApiTestPage: React.FC = () => {
       });
 
       const duration = Date.now() - startTime;
-      const responseData = await response.json().catch(() => response.text());
+
+      // 改进响应数据处理
+      let responseData;
+      const contentType = response.headers.get("content-type");
+
+      try {
+        if (contentType && contentType.includes("application/json")) {
+          responseData = await response.json();
+        } else {
+          responseData = await response.text();
+        }
+      } catch {
+        responseData = {
+          error: "响应解析失败",
+          raw_response: await response.text().catch(() => "无法读取响应内容"),
+        };
+      }
 
       const result: TestResult = {
         id: Date.now().toString(),
@@ -254,7 +237,7 @@ const ApiTestPage: React.FC = () => {
         status: "error",
         statusCode: 0,
         duration,
-        response: null,
+        response: { error: "网络错误或连接失败", details: errorMessage },
         error: errorMessage,
       };
 
@@ -292,6 +275,15 @@ const ApiTestPage: React.FC = () => {
 
   const formatJson = (obj: unknown) => {
     try {
+      if (obj === null) {
+        return "null";
+      }
+      if (obj === undefined) {
+        return "undefined";
+      }
+      if (typeof obj === "string") {
+        return obj;
+      }
       return JSON.stringify(obj, null, 2);
     } catch {
       return String(obj);
@@ -310,37 +302,13 @@ const ApiTestPage: React.FC = () => {
         </p>
       </div>
 
-      {/* 认证配置 */}
+      {/* 简化的配置区域 */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">认证配置</h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <h2 className="text-xl font-semibold text-gray-800 mb-4">测试配置</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              邮箱地址
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="block w-full rounded-md border transition-all duration-200 text-gray-900 bg-white placeholder-gray-400 border-gray-300 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none hover:border-gray-400"
-              placeholder="请输入邮箱"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              密码
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="block w-full rounded-md border transition-all duration-200 text-gray-900 bg-white placeholder-gray-400 border-gray-300 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none hover:border-gray-400"
-              placeholder="请输入密码"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              API地址
+              API基础地址
             </label>
             <input
               type="text"
@@ -350,14 +318,20 @@ const ApiTestPage: React.FC = () => {
               placeholder="API基础URL"
             />
           </div>
-          <div className="flex items-end">
-            <button
-              onClick={quickLogin}
-              className="flex items-center justify-center w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
-            >
-              <CheckCircleIcon className="h-4 w-4 mr-2" />
-              快速登录
-            </button>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              当前登录用户
+            </label>
+            <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-300 rounded-md">
+              <span className="text-gray-900">
+                {user ? user.email : "未登录"}
+              </span>
+              {isAuthenticated && (
+                <span className="text-xs text-green-600 bg-green-100 px-2 py-1 rounded">
+                  已认证
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -384,9 +358,35 @@ const ApiTestPage: React.FC = () => {
           {accessToken && (
             <div className="mt-2 text-sm text-gray-600">
               Token: {accessToken.substring(0, 20)}...
+              <span className="text-xs text-gray-500 ml-2">
+                (自动从当前登录会话获取)
+              </span>
             </div>
           )}
         </div>
+
+        {/* 提示信息 */}
+        {!isAuthenticated && (
+          <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <XCircleIcon className="h-5 w-5 text-yellow-400" />
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-yellow-800">
+                  需要登录认证
+                </h3>
+                <p className="mt-1 text-sm text-yellow-700">
+                  标记为&ldquo;需要认证&rdquo;的API测试需要您先登录系统。请前往{" "}
+                  <a href="/login" className="underline">
+                    登录页面
+                  </a>{" "}
+                  完成登录。
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 测试操作 */}
@@ -469,7 +469,7 @@ const ApiTestPage: React.FC = () => {
                   <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-700">
                     查看请求体示例
                   </summary>
-                  <pre className="mt-1 text-xs bg-gray-100 p-2 rounded overflow-x-auto">
+                  <pre className="mt-1 text-xs bg-gray-900 text-green-400 p-2 rounded overflow-x-auto font-mono">
                     {formatJson(test.sampleBody)}
                   </pre>
                 </details>
@@ -551,7 +551,7 @@ const ApiTestPage: React.FC = () => {
                     <summary className="text-sm text-gray-600 cursor-pointer hover:text-gray-800">
                       查看响应数据
                     </summary>
-                    <pre className="mt-2 text-xs bg-gray-100 p-3 rounded overflow-x-auto max-h-40">
+                    <pre className="mt-2 text-xs bg-gray-900 text-green-400 p-3 rounded overflow-x-auto max-h-40 font-mono">
                       {formatJson(result.response)}
                     </pre>
                   </details>

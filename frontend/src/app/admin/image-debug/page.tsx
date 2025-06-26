@@ -10,7 +10,15 @@ import {
   TrashIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import { fetchCurrentUser } from "../../../store/slices/authSlice";
+
+interface LogEntry {
+  timestamp: string;
+  message: string;
+  type: "info" | "success" | "error";
+}
 
 interface ImageGenerationHistory {
   id: string;
@@ -21,7 +29,7 @@ interface ImageGenerationHistory {
   size: string;
   generatedAt: Date;
   duration: number;
-  status: "success" | "error";
+  status: "success" | "error" | "no_result";
   error?: string;
 }
 
@@ -44,11 +52,21 @@ interface AvailableModels {
 }
 
 const ImageDebugPage: React.FC = () => {
-  // 认证相关
-  const [email, setEmail] = useState("debuguser@example.com");
-  const [password, setPassword] = useState("password123");
+  // 从Redux获取当前用户认证信息
+  const dispatch = useAppDispatch();
+  const { tokens, user, isAuthenticated } = useAppSelector(
+    (state) => state.auth
+  );
+
+  // 简化的状态管理
   const [baseUrl, setBaseUrl] = useState("http://localhost:8000/api/v1");
-  const [accessToken, setAccessToken] = useState("");
+
+  // 获取访问令牌
+  const accessToken = tokens?.access_token || "";
+
+  // 日志功能
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const logsContainerRef = useRef<HTMLDivElement>(null);
 
   // 模型配置
   const [availableModels, setAvailableModels] =
@@ -98,6 +116,37 @@ const ImageDebugPage: React.FC = () => {
     },
   ];
 
+  // 当认证状态变化时更新状态信息和获取用户信息
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      updateStatus(`已登录用户：${user.email}`, "success");
+      addLog(`用户认证成功：${user.email}`, "success");
+      // 自动获取可用模型
+      setTimeout(() => fetchAvailableModels(), 500);
+    } else if (isAuthenticated && !user && accessToken) {
+      // 已认证但没有用户信息，自动获取
+      dispatch(fetchCurrentUser());
+      updateStatus("正在获取用户信息...", "info");
+      addLog("正在获取用户信息...", "info");
+    } else {
+      updateStatus("请先登录系统以使用文生图功能", "error");
+      addLog("未登录状态，请先登录", "error");
+    }
+  }, [isAuthenticated, user, accessToken, dispatch]);
+
+  // 自动滚动日志到底部
+  useEffect(() => {
+    if (logsContainerRef.current) {
+      logsContainerRef.current.scrollTop =
+        logsContainerRef.current.scrollHeight;
+    }
+  }, [logs]);
+
+  const addLog = (message: string, type: LogEntry["type"] = "info") => {
+    const timestamp = new Date().toLocaleTimeString();
+    setLogs((prev) => [...prev, { timestamp, message, type }]);
+  };
+
   const updateStatus = (
     message: string,
     type: "info" | "success" | "error" = "info"
@@ -105,52 +154,24 @@ const ImageDebugPage: React.FC = () => {
     setStatus({ message, type });
   };
 
-  const testLogin = async () => {
-    updateStatus("正在登录...", "info");
-
-    try {
-      const formData = new URLSearchParams();
-      formData.append("username", email);
-      formData.append("password", password);
-
-      const response = await fetch(`${baseUrl}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData,
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setAccessToken(data.access_token);
-        updateStatus("登录成功", "success");
-
-        // 自动获取可用模型
-        setTimeout(() => fetchAvailableModels(data.access_token), 500);
-      } else {
-        const error = await response.text();
-        updateStatus(`登录失败: ${error}`, "error");
-      }
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      updateStatus(`登录异常: ${errorMessage}`, "error");
-    }
+  const clearLogs = () => {
+    setLogs([]);
+    addLog("日志已清空", "info");
   };
 
-  const fetchAvailableModels = async (token?: string) => {
-    const authToken = token || accessToken;
-    if (!authToken) {
+  const fetchAvailableModels = async () => {
+    if (!accessToken) {
       updateStatus("请先登录获取Token", "error");
+      addLog("获取模型失败：未登录", "error");
       return;
     }
 
+    addLog("开始获取可用模型列表...", "info");
     try {
       const response = await fetch(`${baseUrl}/models`, {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${authToken}`,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
 
@@ -163,35 +184,55 @@ const ImageDebugPage: React.FC = () => {
           const defaultModel =
             data.defaults.image_model || data.image_models[0].name;
           setSelectedModel(defaultModel);
+          addLog(
+            `找到 ${data.image_models.length} 个图像模型，已选择：${defaultModel}`,
+            "success"
+          );
         }
 
         updateStatus(
           `获取到 ${data.image_models.length} 个图像模型`,
           "success"
         );
+        addLog(`✅ 成功获取 ${data.image_models.length} 个图像模型`, "success");
       } else {
         updateStatus("获取模型列表失败", "error");
+        addLog(`❌ 获取模型列表失败，状态码：${response.status}`, "error");
       }
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       updateStatus(`获取模型异常: ${errorMessage}`, "error");
+      addLog(`❌ 获取模型异常：${errorMessage}`, "error");
     }
   };
 
   const generateImage = async () => {
     if (!accessToken) {
       updateStatus("请先登录", "error");
+      addLog("❌ 生成失败：未登录", "error");
       return;
     }
 
     if (!prompt.trim()) {
       updateStatus("请输入提示词", "error");
+      addLog("❌ 生成失败：提示词为空", "error");
       return;
     }
 
     setIsGenerating(true);
     updateStatus("正在生成图像...", "info");
+    addLog(
+      `🎨 开始生成图像：${prompt.slice(0, 50)}${
+        prompt.length > 50 ? "..." : ""
+      }`,
+      "info"
+    );
+    addLog(
+      `📋 使用模型：${selectedModel}，质量：${quality}，尺寸：${size}`,
+      "info"
+    );
+
     const startTime = Date.now();
 
     try {
@@ -211,11 +252,13 @@ const ImageDebugPage: React.FC = () => {
       });
 
       const duration = Date.now() - startTime;
+      addLog(`⏱️ 请求完成，耗时：${duration}ms`, "info");
 
       if (response.ok) {
         const data = await response.json();
+        addLog(`📥 收到响应：${JSON.stringify(data)}`, "info");
 
-        if (data.image_url) {
+        if (data.image_url && data.status === "success") {
           const newHistoryItem: ImageGenerationHistory = {
             id: Date.now().toString(),
             prompt,
@@ -230,8 +273,29 @@ const ImageDebugPage: React.FC = () => {
 
           setHistory((prev) => [newHistoryItem, ...prev]);
           updateStatus(`图像生成成功 (${duration}ms)`, "success");
+          addLog(`✅ 图像生成成功！URL：${data.image_url}`, "success");
+        } else if (data.status === "no_result") {
+          // 后端配置问题，没有可用的图像生成模型
+          const newHistoryItem: ImageGenerationHistory = {
+            id: Date.now().toString(),
+            prompt,
+            imageUrl: "",
+            model: selectedModel,
+            quality,
+            size,
+            generatedAt: new Date(),
+            duration,
+            status: "no_result",
+            error: "后端没有配置可用的图像生成模型",
+          };
+
+          setHistory((prev) => [newHistoryItem, ...prev]);
+          updateStatus("图像生成失败：后端没有配置可用的图像生成模型", "error");
+          addLog("⚠️ 后端警告：没有可用的图像生成模型配置", "error");
+          addLog("💡 请检查后端AI模型配置文件", "info");
         } else {
           updateStatus("图像生成失败：没有返回图像URL", "error");
+          addLog("❌ 图像生成失败：响应中没有图像URL", "error");
         }
       } else {
         const error = await response.text();
@@ -250,6 +314,7 @@ const ImageDebugPage: React.FC = () => {
 
         setHistory((prev) => [newHistoryItem, ...prev]);
         updateStatus(`图像生成失败: ${error}`, "error");
+        addLog(`❌ 图像生成失败：${error}`, "error");
       }
     } catch (error: unknown) {
       const errorMessage =
@@ -271,12 +336,15 @@ const ImageDebugPage: React.FC = () => {
 
       setHistory((prev) => [newHistoryItem, ...prev]);
       updateStatus(`生成异常: ${errorMessage}`, "error");
+      addLog(`❌ 生成异常：${errorMessage}`, "error");
     } finally {
       setIsGenerating(false);
+      addLog("🏁 图像生成流程结束", "info");
     }
   };
 
   const downloadImage = async (imageUrl: string, prompt: string) => {
+    addLog(`📥 开始下载图像：${prompt.slice(0, 30)}...`, "info");
     try {
       const response = await fetch(imageUrl);
       const blob = await response.blob();
@@ -290,18 +358,22 @@ const ImageDebugPage: React.FC = () => {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      addLog("✅ 图像下载成功", "success");
     } catch {
       updateStatus("下载失败", "error");
+      addLog("❌ 图像下载失败", "error");
     }
   };
 
   const clearHistory = () => {
     setHistory([]);
     updateStatus("历史记录已清空", "info");
+    addLog("🗑️ 历史记录已清空", "info");
   };
 
   const applyPresetPrompt = (presetPrompt: string) => {
     setPrompt(presetPrompt);
+    addLog(`📝 应用预设提示词：${presetPrompt.slice(0, 50)}...`, "info");
   };
 
   return (
@@ -316,37 +388,13 @@ const ImageDebugPage: React.FC = () => {
         </p>
       </div>
 
-      {/* 认证配置 */}
+      {/* 简化的配置区域 */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h2 className="text-xl font-semibold text-gray-800 mb-4">认证配置</h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <h2 className="text-xl font-semibold text-gray-800 mb-4">测试配置</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              邮箱地址
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="block w-full rounded-md border transition-all duration-200 text-gray-900 bg-white placeholder-gray-400 border-gray-300 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none hover:border-gray-400"
-              placeholder="请输入邮箱"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              密码
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="block w-full rounded-md border transition-all duration-200 text-gray-900 bg-white placeholder-gray-400 border-gray-300 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none hover:border-gray-400"
-              placeholder="请输入密码"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              API地址
+              API基础地址
             </label>
             <input
               type="text"
@@ -356,15 +404,112 @@ const ImageDebugPage: React.FC = () => {
               placeholder="API基础URL"
             />
           </div>
-          <div className="flex items-end">
-            <button
-              onClick={testLogin}
-              className="flex items-center justify-center w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
-            >
-              <CheckCircleIcon className="h-4 w-4 mr-2" />
-              登录
-            </button>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              当前登录用户
+            </label>
+            <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-300 rounded-md">
+              <span className="text-gray-900">
+                {user ? user.email : "未登录"}
+              </span>
+              {isAuthenticated && (
+                <span className="text-xs text-green-600 bg-green-100 px-2 py-1 rounded">
+                  已认证
+                </span>
+              )}
+            </div>
           </div>
+        </div>
+
+        {/* 状态显示 */}
+        <div className="mt-4">
+          <div
+            className={`flex items-center px-3 py-2 rounded-md text-sm ${
+              status.type === "success"
+                ? "bg-green-100 text-green-800"
+                : status.type === "error"
+                ? "bg-red-100 text-red-800"
+                : "bg-blue-100 text-blue-800"
+            }`}
+          >
+            {status.type === "success" ? (
+              <CheckCircleIcon className="h-4 w-4 mr-2" />
+            ) : status.type === "error" ? (
+              <XCircleIcon className="h-4 w-4 mr-2" />
+            ) : (
+              <CogIcon className="h-4 w-4 mr-2" />
+            )}
+            {status.message}
+          </div>
+          {accessToken && (
+            <div className="mt-2 text-sm text-gray-600">
+              Token: {accessToken.substring(0, 20)}...
+              <span className="text-xs text-gray-500 ml-2">
+                (自动从当前登录会话获取)
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* 提示信息 */}
+        {!isAuthenticated && (
+          <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <XCircleIcon className="h-5 w-5 text-yellow-400" />
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-yellow-800">
+                  需要登录认证
+                </h3>
+                <p className="mt-1 text-sm text-yellow-700">
+                  文生图功能需要您先登录系统。请前往{" "}
+                  <a href="/login" className="underline">
+                    登录页面
+                  </a>{" "}
+                  完成登录。
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 实时日志显示区域 */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-semibold text-gray-800">实时日志</h2>
+          <button
+            onClick={clearLogs}
+            className="flex items-center px-3 py-1 bg-gray-600 text-white text-sm rounded hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
+          >
+            <TrashIcon className="h-4 w-4 mr-1" />
+            清空日志
+          </button>
+        </div>
+        <div
+          ref={logsContainerRef}
+          className="bg-gray-900 text-green-400 p-4 rounded-md h-64 overflow-y-auto font-mono text-sm"
+        >
+          {logs.length === 0 ? (
+            <div className="text-gray-500">等待操作...</div>
+          ) : (
+            logs.map((log, index) => (
+              <div
+                key={index}
+                className={`mb-1 ${
+                  log.type === "error"
+                    ? "text-red-400"
+                    : log.type === "success"
+                    ? "text-green-400"
+                    : "text-blue-400"
+                }`}
+              >
+                <span className="text-gray-500">[{log.timestamp}]</span>{" "}
+                {log.message}
+              </div>
+            ))
+          )}
         </div>
       </div>
 
@@ -590,6 +735,8 @@ const ImageDebugPage: React.FC = () => {
                       className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                         item.status === "success"
                           ? "bg-green-100 text-green-800"
+                          : item.status === "no_result"
+                          ? "bg-yellow-100 text-yellow-800"
                           : "bg-red-100 text-red-800"
                       }`}
                     >
@@ -598,7 +745,11 @@ const ImageDebugPage: React.FC = () => {
                       ) : (
                         <XCircleIcon className="h-3 w-3 mr-1" />
                       )}
-                      {item.status === "success" ? "成功" : "失败"}
+                      {item.status === "success"
+                        ? "成功"
+                        : item.status === "no_result"
+                        ? "无模型"
+                        : "失败"}
                     </span>
                     <span className="text-xs text-gray-500">
                       {item.duration}ms
