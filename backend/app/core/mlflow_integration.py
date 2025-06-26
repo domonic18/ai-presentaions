@@ -1,6 +1,7 @@
 """
 MLflow集成模块
 提供MLflow自动记录和跟踪功能，专门用于记录AI模型调用
+支持MLflow Tracking和MLflow Tracing功能
 """
 
 import os
@@ -15,11 +16,12 @@ logger = get_logger(__name__)
 
 
 class MLflowTracker:
-    """MLflow跟踪器"""
+    """MLflow跟踪器 - 同时支持Tracking和Tracing"""
     
     def __init__(self):
         self.is_initialized = False
         self.autolog_enabled = False
+        self.tracing_enabled = False
         self._ensure_clean_state()
         
     def initialize(self):
@@ -40,11 +42,10 @@ class MLflowTracker:
             # 检查MLflow版本
             if Version(mlflow.__version__) < Version("2.15.1"):
                 logger.warning(
-                    message="MLflow版本过低，自动记录功能可能不可用",
+                    message="MLflow版本过低，部分功能可能不可用",
                     extra_data={"current_version": mlflow.__version__, "required_version": "2.15.1"},
                     operation="mlflow_version_check"
                 )
-                return
             
             # 设置MLflow跟踪URI
             mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
@@ -77,10 +78,16 @@ class MLflowTracker:
                 )
                 return
             
+            # 启用Tracing功能
+            self._enable_tracing()
+            
             self.is_initialized = True
             logger.info(
                 message="MLflow初始化成功",
-                extra_data={"tracking_uri": settings.mlflow_tracking_uri},
+                extra_data={
+                    "tracking_uri": settings.mlflow_tracking_uri,
+                    "tracing_enabled": self.tracing_enabled
+                },
                 operation="mlflow_init_success"
             )
             
@@ -88,6 +95,31 @@ class MLflowTracker:
             logger.error(
                 message="MLflow初始化失败",
                 operation="mlflow_init_error",
+                exception=e
+            )
+    
+    def _enable_tracing(self):
+        """启用MLflow Tracing功能"""
+        try:
+            # 检查MLflow版本是否支持Tracing
+            if Version(mlflow.__version__) >= Version("2.15.1"):
+                # 启用MLflow Tracing (这里不需要显式调用，@mlflow.trace装饰器会自动工作)
+                self.tracing_enabled = True
+                logger.info(
+                    message="MLflow Tracing功能已启用",
+                    extra_data={"mlflow_version": mlflow.__version__},
+                    operation="mlflow_tracing_enabled"
+                )
+            else:
+                logger.warning(
+                    message="MLflow版本不支持Tracing功能",
+                    extra_data={"current_version": mlflow.__version__, "required_version": "2.15.1"},
+                    operation="mlflow_tracing_not_supported"
+                )
+        except Exception as e:
+            logger.error(
+                message="启用MLflow Tracing失败",
+                operation="mlflow_tracing_error",
                 exception=e
             )
     
@@ -123,7 +155,7 @@ class MLflowTracker:
             return False
     
     def start_run(self, run_name: Optional[str] = None, tags: Optional[Dict[str, Any]] = None, nested: bool = False):
-        """开始MLflow运行"""
+        """开始MLflow运行（用于Tracking）"""
         if not self.is_initialized:
             self.initialize()
             
