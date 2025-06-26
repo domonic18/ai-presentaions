@@ -140,7 +140,10 @@ export const presentationService = {
   generateOutline: async (data: GenerateRequest): Promise<OutlineResponse> => {
     const response = await apiClient.post<OutlineResponse>(
       "/generate/outline",
-      data
+      data,
+      {
+        timeout: 120000, // 2分钟超时，适合AI生成操作
+      }
     );
 
     if (response.error) {
@@ -154,7 +157,10 @@ export const presentationService = {
   generate: async (data: GenerateRequest): Promise<GenerateResponse> => {
     const response = await apiClient.post<GenerateResponse>(
       "/generate/create",
-      data
+      data,
+      {
+        timeout: 60000, // 1分钟超时，创建生成任务的操作相对较快
+      }
     );
 
     if (response.error) {

@@ -132,6 +132,7 @@ const CreatePage: React.FC = () => {
 
     setGeneratingOutline(true);
     try {
+      console.log("🎯 开始生成大纲...");
       // 调用后端API生成大纲
       const generateRequest: GenerateRequest = {
         title: watchedValues.title,
@@ -143,13 +144,15 @@ const CreatePage: React.FC = () => {
         generation_options: {
           include_images: true,
           include_charts: false,
-          text_model: watchedValues.ai_model_name || "GPT-4o",
+          text_model: watchedValues.ai_model_name || "qwen/qwen3-32b",
           image_model: "DALL-E-3",
           temperature: 0.7,
         },
       };
 
+      console.log("📤 发送大纲生成请求:", generateRequest);
       const result = await presentationService.generateOutline(generateRequest);
+      console.log("✅ 大纲生成成功:", result);
 
       // 转换API响应格式为组件需要的格式
       const convertedOutline: LocalOutlineItem[] = result.outline.map(
@@ -163,8 +166,18 @@ const CreatePage: React.FC = () => {
 
       setOutline(convertedOutline);
     } catch (error) {
-      console.error("生成大纲失败:", error);
-      setError("root", { message: "生成大纲失败，请重试" });
+      console.error("❌ 生成大纲失败:", error);
+      if (error instanceof Error) {
+        if (error.message.includes("timeout")) {
+          setError("root", {
+            message: "生成大纲超时，这通常是因为AI处理时间较长，请稍后重试",
+          });
+        } else {
+          setError("root", { message: `生成大纲失败: ${error.message}` });
+        }
+      } else {
+        setError("root", { message: "生成大纲失败，请重试" });
+      }
     } finally {
       setGeneratingOutline(false);
     }
@@ -531,10 +544,28 @@ const CreatePage: React.FC = () => {
                   <div className="mb-6">
                     <Sparkles className="mx-auto h-12 w-12 text-blue-500 animate-pulse" />
                   </div>
+                  {generatingOutline ? (
+                    <div className="mb-6">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+                      <p className="text-sm text-gray-600">
+                        AI正在分析您的内容并生成大纲，这通常需要30-120秒，请耐心等待...
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mb-6">
+                      <p className="text-sm text-gray-600 mb-4">
+                        点击下方按钮，AI将根据您的内容生成演示大纲
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        ⏱️ 预计耗时：30-120秒
+                      </p>
+                    </div>
+                  )}
                   <Button
                     onClick={generateOutline}
                     variant="primary"
                     loading={generatingOutline}
+                    disabled={generatingOutline}
                     className="hover:bg-blue-700"
                   >
                     {generatingOutline ? "正在生成大纲..." : "生成演示大纲"}

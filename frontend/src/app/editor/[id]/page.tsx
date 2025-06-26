@@ -112,7 +112,13 @@ const EditorPage: React.FC = () => {
       // 延迟一秒开始生成，让用户看到界面
       const timer = setTimeout(() => {
         console.log("🚀 调用startGeneration");
-        startGeneration();
+        console.log("🚀 startGeneration函数类型:", typeof startGeneration);
+        try {
+          startGeneration();
+          console.log("✅ startGeneration调用成功");
+        } catch (error) {
+          console.error("❌ startGeneration调用失败:", error);
+        }
       }, 1000);
 
       return () => clearTimeout(timer);
