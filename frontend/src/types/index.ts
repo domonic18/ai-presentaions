@@ -151,6 +151,7 @@ export interface OutlineItem {
   title: string;
   points: string[];
   slide_type: string;
+  needs_image: boolean;
 }
 
 export interface OutlineResponse {

@@ -97,6 +97,7 @@ class OutlineItem(BaseModel):
     title: str = Field(..., description="幻灯片标题")
     points: List[str] = Field(..., description="要点列表")
     slide_type: str = Field(default="content", description="幻灯片类型")
+    needs_image: bool = Field(default=False, description="是否需要配图")
 
 
 class GenerationRequest(BaseModel):

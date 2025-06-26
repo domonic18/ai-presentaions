@@ -536,14 +536,16 @@ POST /generate/outline
     {
       "slide_index": 0,
       "title": "幻灯片标题",
-      "content_type": "title_slide",
-      "main_points": ["要点1", "要点2"]
+      "points": ["要点1", "要点2"],
+      "slide_type": "title",
+      "needs_image": true
     },
     {
       "slide_index": 1,
       "title": "第一章节",
-      "content_type": "content", 
-      "main_points": ["内容要点1", "内容要点2"]
+      "points": ["内容要点1", "内容要点2"],
+      "slide_type": "content",
+      "needs_image": false
     }
   ],
   "slide_count": 10,

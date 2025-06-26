@@ -73,6 +73,7 @@ const CreatePage: React.FC = () => {
   const [step, setStep] = useState(1);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [outline, setOutline] = useState<LocalOutlineItem[]>([]);
+  const [originalOutline, setOriginalOutline] = useState<OutlineItem[]>([]); // 存储原始大纲数据
   const [availableModels, setAvailableModels] = useState<AIModel[]>([]);
   const [availableThemes, setAvailableThemes] = useState<Theme[]>([]);
   const [selectedTheme, setSelectedTheme] = useState<string>("default");
@@ -154,6 +155,9 @@ const CreatePage: React.FC = () => {
       const result = await presentationService.generateOutline(generateRequest);
       console.log("✅ 大纲生成成功:", result);
 
+      // 保存原始大纲数据
+      setOriginalOutline(result.outline);
+
       // 转换API响应格式为组件需要的格式
       const convertedOutline: LocalOutlineItem[] = result.outline.map(
         (item: OutlineItem, index: number) => ({
@@ -207,7 +211,7 @@ const CreatePage: React.FC = () => {
       }
     } else if (step === 2) {
       // 如果还没有生成大纲，先生成大纲
-      if (outline.length === 0) {
+      if (originalOutline.length === 0) {
         await generateOutline();
         return;
       }
@@ -237,12 +241,8 @@ const CreatePage: React.FC = () => {
       const generateRequest: GenerateRequest = {
         ...data,
         outline:
-          outline.length > 0
-            ? outline.map((item) => ({
-                title: item.title,
-                points: item.description.split("、"),
-                slide_type: item.layout_type.replace("type_", ""),
-              }))
+          originalOutline.length > 0
+            ? originalOutline // 直接使用原始大纲数据，包含needs_image字段
             : undefined, // 如果有生成的大纲，则传递给后端
         generation_options: {
           include_images: true,
