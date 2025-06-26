@@ -181,7 +181,6 @@ async def stream_generation(
                 )
                 generation_params = {
                     "title": presentation.title,
-                    "description": presentation.description or "",
                     "input_content": ""
                 }
             
