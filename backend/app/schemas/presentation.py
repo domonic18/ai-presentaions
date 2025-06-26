@@ -94,6 +94,7 @@ class PresentationListResponse(BaseModel):
 
 class OutlineItem(BaseModel):
     """大纲条目"""
+    slide_index: int = Field(..., description="幻灯片索引,从0开始")
     title: str = Field(..., description="幻灯片标题")
     points: List[str] = Field(..., description="要点列表")
     slide_type: str = Field(default="content", description="幻灯片类型")
