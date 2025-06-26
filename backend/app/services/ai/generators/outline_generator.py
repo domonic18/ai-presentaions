@@ -140,6 +140,7 @@ class OutlineGenerator(BaseGenerator):
                 
                 # 构建验证后的大纲项
                 validated_item = {
+                    "slide_index": i,  # 添加slide_index字段
                     "title": item["title"].strip(),
                     "points": [point.strip() for point in item["points"] if isinstance(point, str) and point.strip()],
                     "needs_image": item["needs_image"],

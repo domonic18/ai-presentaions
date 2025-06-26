@@ -155,7 +155,7 @@ class PresentationAIService(BaseAIClient):
                                 operation="image_generation_warning"
                             )
                             yield StatusUpdate(f"第 {slide_index + 1} 页图片生成失败，继续生成其他内容...").to_dict()
-                
+                    
                 except Exception as slide_error:
                     # 单页生成失败，记录错误并继续
                     logger.error(
@@ -173,7 +173,7 @@ class PresentationAIService(BaseAIClient):
                         "error": f"内容生成失败: {str(slide_error)}"
                     }
                     # 继续生成下一页，不中断整个流程
-        
+            
             yield {
                 "type": "complete",
                 "status": "生成完成"
@@ -215,9 +215,9 @@ class PresentationAIService(BaseAIClient):
         size: Optional[str] = None,
         theme_prompt: Optional[str] = None
     ) -> Optional[str]:
-        """根据文字生成图片"""
+        """从文本生成图片"""
         return await self.image_generator.generate_image(
-            text_prompt, 
+            text_prompt,
             ai_model_name,
             quality=quality,
             size=size,
@@ -230,9 +230,9 @@ class PresentationAIService(BaseAIClient):
         presentation_id: str,
         ai_model_name: Optional[str] = None
     ) -> Dict[str, Any]:
-        """生成演示文稿标题和子标题"""
-        return await self.title_generator.generate_presentation_titles(
+        """生成演示文稿标题和幻灯片标题"""
+        return await self.title_generator.generate_titles(
             presentation_service,
             presentation_id,
             ai_model_name
-        )
+        ) 
