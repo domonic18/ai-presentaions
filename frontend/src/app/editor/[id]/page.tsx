@@ -20,6 +20,7 @@ const EditorPage: React.FC = () => {
   const [selectedModel, setSelectedModel] = useState<string>("");
   const [autoStarted, setAutoStarted] = useState(false);
   const [isReadyForGeneration, setIsReadyForGeneration] = useState(false);
+  const [isViewMode, setIsViewMode] = useState(false); // 查看模式标识
 
   // 使用流式生成Hook
   const {
@@ -38,6 +39,16 @@ const EditorPage: React.FC = () => {
     selectedModel,
     initialSlideCount: 8,
   });
+
+  // 检查模式：有sessionToken是生成模式，没有是查看模式
+  useEffect(() => {
+    if (!sessionToken && presentationId) {
+      setIsViewMode(true);
+      console.log("💡 进入查看模式，presentation ID:", presentationId);
+      // TODO: 在这里应该调用API加载现有幻灯片内容
+      // 目前先显示占位内容
+    }
+  }, [sessionToken, presentationId]);
 
   // 1. 获取模型列表
   useEffect(() => {
@@ -66,9 +77,10 @@ const EditorPage: React.FC = () => {
     }
   }, [availableModels, modelFromUrl]);
 
-  // 3. 检查是否所有条件都满足以开始生成
+  // 3. 检查是否所有条件都满足以开始生成（仅在生成模式下）
   useEffect(() => {
     if (
+      !isViewMode &&
       sessionToken &&
       presentationId &&
       selectedModel &&
@@ -77,11 +89,18 @@ const EditorPage: React.FC = () => {
     ) {
       setIsReadyForGeneration(true);
     }
-  }, [sessionToken, presentationId, selectedModel, autoStarted, isGenerating]);
+  }, [
+    isViewMode,
+    sessionToken,
+    presentationId,
+    selectedModel,
+    autoStarted,
+    isGenerating,
+  ]);
 
-  // 4. 当准备好后，触发自动生成
+  // 4. 当准备好后，触发自动生成（仅在生成模式下）
   useEffect(() => {
-    if (isReadyForGeneration) {
+    if (isReadyForGeneration && !isViewMode) {
       console.log("✅ 所有条件满足，开始生成:", {
         sessionToken,
         presentationId,
@@ -91,7 +110,7 @@ const EditorPage: React.FC = () => {
       setAutoStarted(true);
       setIsReadyForGeneration(false); // 重置以防重复
     }
-  }, [isReadyForGeneration, startGeneration]);
+  }, [isReadyForGeneration, isViewMode, startGeneration]);
 
   const handleBack = () => {
     stopGeneration();
@@ -116,6 +135,9 @@ const EditorPage: React.FC = () => {
   const handleRegenerate = () => {
     if (sessionToken && presentationId) {
       startGeneration();
+    } else if (isViewMode) {
+      // 在查看模式下，需要先创建一个新的生成会话
+      alert("功能开发中：将创建新的生成会话来重新生成内容");
     }
   };
 
@@ -127,7 +149,8 @@ const EditorPage: React.FC = () => {
     }
   };
 
-  if (!sessionToken || !presentationId) {
+  // 如果既没有sessionToken也没有presentationId，才显示错误
+  if (!presentationId) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center max-w-md mx-auto p-8">
@@ -135,9 +158,7 @@ const EditorPage: React.FC = () => {
             <h2 className="text-xl font-semibold text-red-600 mb-2">
               参数错误
             </h2>
-            <p className="text-gray-600 mb-4">
-              缺少必要的会话参数，无法开始生成
-            </p>
+            <p className="text-gray-600 mb-4">缺少演示文稿ID参数</p>
             <Button onClick={handleBack} variant="primary">
               返回控制台
             </Button>
@@ -153,21 +174,23 @@ const EditorPage: React.FC = () => {
         <div className="text-center max-w-md mx-auto p-8">
           <div className="bg-red-50 border border-red-200 rounded-lg p-6">
             <h2 className="text-xl font-semibold text-red-600 mb-2">
-              生成失败
+              {isViewMode ? "加载失败" : "生成失败"}
             </h2>
             <p className="text-gray-600 mb-4">{error}</p>
             <div className="space-x-4">
               <Button onClick={handleBack} variant="outline">
                 返回控制台
               </Button>
-              <Button
-                onClick={handleRegenerate}
-                variant="primary"
-                disabled={isGenerating}
-                icon={RefreshCw}
-              >
-                重新生成
-              </Button>
+              {!isViewMode && (
+                <Button
+                  onClick={handleRegenerate}
+                  variant="primary"
+                  disabled={isGenerating}
+                  icon={RefreshCw}
+                >
+                  重新生成
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -198,17 +221,26 @@ const EditorPage: React.FC = () => {
                         ? "bg-green-400"
                         : error
                         ? "bg-red-400"
+                        : isViewMode
+                        ? "bg-blue-400"
                         : "bg-gray-400"
                     }`}
                   ></div>
-                  <span className="text-sm text-gray-600">{status}</span>
+                  <span className="text-sm text-gray-600">
+                    {isViewMode ? "查看模式" : status || "准备中"}
+                  </span>
+                  {isViewMode && (
+                    <span className="ml-2 text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded">
+                      已存在的幻灯片
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
             <div className="flex items-center space-x-3">
               {/* AI模型选择 */}
-              {availableModels.length > 0 && (
+              {availableModels.length > 0 && !isViewMode && (
                 <div className="flex items-center space-x-2 mr-4">
                   <label className="text-sm text-gray-600">模型：</label>
                   <select
@@ -280,42 +312,62 @@ const EditorPage: React.FC = () => {
                     生成中...
                   </div>
                 )}
+                {isViewMode && slides.length === 0 && (
+                  <div className="text-xs text-gray-500">暂无内容</div>
+                )}
               </div>
-              <div className="space-y-3">
-                {slides.map((slide, index) => (
-                  <div
-                    key={index}
-                    className={`p-3 rounded-lg cursor-pointer transition-all duration-200 ${
-                      currentSlide === index
-                        ? "bg-blue-50 border-2 border-blue-200"
-                        : "bg-gray-50 border border-gray-200 hover:bg-gray-100"
-                    }`}
-                    onClick={() => setCurrentSlide(index)}
+              {/* 如果是查看模式且没有幻灯片，显示提示信息 */}
+              {isViewMode && slides.length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="text-gray-400 text-sm mb-4">
+                    该演示文稿暂无幻灯片内容
+                  </div>
+                  <Button
+                    onClick={handleRegenerate}
+                    variant="primary"
+                    size="sm"
+                    className="text-xs"
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="text-xs font-medium text-gray-600">
-                        {index + 1}
+                    生成内容
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {slides.map((slide, index) => (
+                    <div
+                      key={index}
+                      className={`p-3 rounded-lg cursor-pointer transition-all duration-200 ${
+                        currentSlide === index
+                          ? "bg-blue-50 border-2 border-blue-200"
+                          : "bg-gray-50 border border-gray-200 hover:bg-gray-100"
+                      }`}
+                      onClick={() => setCurrentSlide(index)}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="text-xs font-medium text-gray-600">
+                          {index + 1}
+                        </div>
+                        {isGenerating && currentSlide === index && (
+                          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                        )}
                       </div>
-                      {isGenerating && currentSlide === index && (
-                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                      <div className="text-sm font-medium text-gray-900 truncate">
+                        {slide.title}
+                      </div>
+                      <div className="text-xs text-gray-500 mt-1 line-clamp-2">
+                        {slide.content.substring(0, 50)}...
+                      </div>
+                      {slide.image_url && (
+                        <div className="mt-2">
+                          <div className="w-full h-12 bg-gradient-to-r from-blue-100 to-purple-100 rounded flex items-center justify-center text-xs text-gray-600">
+                            图片
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <div className="text-sm font-medium text-gray-900 truncate">
-                      {slide.title}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1 line-clamp-2">
-                      {slide.content.substring(0, 50)}...
-                    </div>
-                    {slide.image_url && (
-                      <div className="mt-2">
-                        <div className="w-full h-12 bg-gradient-to-r from-blue-100 to-purple-100 rounded flex items-center justify-center text-xs text-gray-600">
-                          图片
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
