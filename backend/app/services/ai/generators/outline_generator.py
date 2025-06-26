@@ -113,69 +113,21 @@ class OutlineGenerator(BaseGenerator):
             if len(outline_data) != slide_count:
                 raise ValueError(f"大纲数量不匹配：期望{slide_count}张，实际{len(outline_data)}张")
             
-            # 验证每个大纲项的格式
-            validated_outline = []
+            # 添加slide_index字段
             for i, item in enumerate(outline_data):
                 if not isinstance(item, dict):
                     raise ValueError(f"第{i+1}张幻灯片大纲不是有效的对象格式")
                 
-                # 检查必需字段
-                required_fields = ["title", "points", "needs_image", "slide_type"]
-                missing_fields = [field for field in required_fields if field not in item]
-                if missing_fields:
-                    raise ValueError(f"第{i+1}张幻灯片大纲缺少必需字段: {', '.join(missing_fields)}")
-                
-                # 验证字段类型和内容
-                if not isinstance(item.get("title"), str) or not item["title"].strip():
-                    raise ValueError(f"第{i+1}张幻灯片标题必须是非空字符串")
-                
-                if not isinstance(item.get("points"), list) or len(item["points"]) == 0:
-                    raise ValueError(f"第{i+1}张幻灯片要点必须是非空数组")
-                
-                if not isinstance(item.get("needs_image"), bool):
-                    raise ValueError(f"第{i+1}张幻灯片needs_image必须是布尔值")
-                
-                # 验证slide_type是整数或可转换为整数的字符串
-                slide_type = item.get("slide_type")
-                if isinstance(slide_type, str) and slide_type.isdigit():
-                    slide_type = int(slide_type)
-                elif isinstance(slide_type, int):
-                    pass
-                else:
-                    raise ValueError(f"第{i+1}张幻灯片slide_type必须是整数或可转换为整数的字符串")
-                
-                # 验证slide_type的取值范围
-                if not (1 <= slide_type <= 9):
-                    raise ValueError(f"第{i+1}张幻灯片slide_type必须在1-9范围内")
-                
-                # 构建验证后的大纲项
-                validated_item = {
-                    "slide_index": i,  # 添加slide_index字段
-                    "title": item["title"].strip(),
-                    "points": [point.strip() for point in item["points"] if isinstance(point, str) and point.strip()],
-                    "needs_image": item["needs_image"],
-                    "slide_type": slide_type  # 确保是整数类型
-                }
-                
-                # 确保要点不为空
-                if len(validated_item["points"]) == 0:
-                    raise ValueError(f"第{i+1}张幻灯片要点不能为空")
-                
-                validated_outline.append(validated_item)
+                # 添加slide_index字段
+                item["slide_index"] = i
             
-            return validated_outline
+            return outline_data
             
-        except ValueError as e:
-            # 记录详细的错误信息
+        except Exception as e:
             logger.error(
-                message="大纲解析失败",
-                extra_data={
-                    "error": str(e),
-                    "expected_slide_count": slide_count,
-                    "response_preview": outline_text[:500] if outline_text else "empty",
-                    "response_length": len(outline_text) if outline_text else 0
-                },
-                operation="outline_parse_failed"
+                message="解析大纲响应失败",
+                extra_data={"error": str(e), "outline_text": outline_text[:200]},
+                operation="parse_outline_error",
+                exception=e
             )
-            # 重新抛出异常，让上层处理
-            raise ValueError(f"无法解析大纲响应: {str(e)}") 
+            raise ValueError(f"解析大纲响应失败: {str(e)}") from e 
