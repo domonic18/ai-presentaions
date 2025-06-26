@@ -1,7 +1,7 @@
 description: "幻灯片大纲生成提示词模板"
 version: "2.0"
 temperature: 0.3
-max_tokens: 4096
+max_tokens: 8192
 
 system_prompt: |
   你是一个专业的演示文稿大纲设计专家。你的任务是根据用户提供的主题和内容，创建结构化、逻辑清晰的幻灯片大纲。

@@ -1,7 +1,7 @@
 description: "单张幻灯片内容生成提示词模板"
 version: "2.0"
 temperature: 0.3
-max_tokens: 1000
+max_tokens: 8192
 
 system_prompt: |
   你是一个专业的幻灯片内容生成专家。你的任务是根据提供的大纲信息，为单张幻灯片生成结构化的内容。

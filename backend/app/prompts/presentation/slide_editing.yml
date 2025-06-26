@@ -1,7 +1,7 @@
 description: "幻灯片编辑提示词模板"
 version: "1.0"
 temperature: 0.7
-max_tokens: 1500
+max_tokens: 4096
 
 system_prompt: |
   根据提供的提示词编辑幻灯片数据，遵循提到的步骤和注意事项，并提供结构化输出。

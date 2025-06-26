@@ -1,7 +1,7 @@
 description: "内容标题生成提示词模板"
 version: "1.0"
 temperature: 0.8
-max_tokens: 100
+max_tokens: 2000
 
 system_prompt: |
   你是一个专业的标题生成专家。
