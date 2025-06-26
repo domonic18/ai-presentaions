@@ -102,25 +102,69 @@ class OutlineGenerator(BaseGenerator):
     
     def _parse_outline_response(self, outline_text: str, slide_count: int) -> List[Dict[str, Any]]:
         """解析大纲响应"""
-        outline_data = self._parse_json_response(outline_text)
-        
-        # 处理不同的响应格式
-        if isinstance(outline_data, list):
-            # 直接是数组格式
-            return outline_data[:slide_count]
-        elif isinstance(outline_data, dict):
-            # 包装在对象中的格式
-            if "slides" in outline_data:
-                slides = outline_data["slides"]
-                if isinstance(slides, list):
-                    return slides[:slide_count]
-            elif "outline" in outline_data:
-                outline = outline_data["outline"]
-                if isinstance(outline, list):
-                    return outline[:slide_count]
-            else:
-                # 如果是单个对象，包装成数组
-                return [outline_data]
-        
-        # 如果响应格式不符合预期，抛出异常
-        raise ValueError("AI响应格式不正确，无法识别有效的大纲结构") 
+        try:
+            outline_data = self._parse_json_response(outline_text)
+            
+            # 验证响应格式
+            if not isinstance(outline_data, list):
+                raise ValueError("AI响应必须是JSON数组格式")
+            
+            # 验证数组长度
+            if len(outline_data) != slide_count:
+                raise ValueError(f"大纲数量不匹配：期望{slide_count}张，实际{len(outline_data)}张")
+            
+            # 验证每个大纲项的格式
+            validated_outline = []
+            for i, item in enumerate(outline_data):
+                if not isinstance(item, dict):
+                    raise ValueError(f"第{i+1}张幻灯片大纲不是有效的对象格式")
+                
+                # 检查必需字段
+                required_fields = ["title", "points", "needs_image", "slide_type"]
+                missing_fields = [field for field in required_fields if field not in item]
+                if missing_fields:
+                    raise ValueError(f"第{i+1}张幻灯片大纲缺少必需字段: {', '.join(missing_fields)}")
+                
+                # 验证字段类型和内容
+                if not isinstance(item.get("title"), str) or not item["title"].strip():
+                    raise ValueError(f"第{i+1}张幻灯片标题必须是非空字符串")
+                
+                if not isinstance(item.get("points"), list) or len(item["points"]) == 0:
+                    raise ValueError(f"第{i+1}张幻灯片要点必须是非空数组")
+                
+                if not isinstance(item.get("needs_image"), bool):
+                    raise ValueError(f"第{i+1}张幻灯片needs_image必须是布尔值")
+                
+                if not isinstance(item.get("slide_type"), str) or not item["slide_type"].strip():
+                    raise ValueError(f"第{i+1}张幻灯片slide_type必须是非空字符串")
+                
+                # 构建验证后的大纲项
+                validated_item = {
+                    "title": item["title"].strip(),
+                    "points": [point.strip() for point in item["points"] if isinstance(point, str) and point.strip()],
+                    "needs_image": item["needs_image"],
+                    "slide_type": item["slide_type"].strip()
+                }
+                
+                # 确保要点不为空
+                if len(validated_item["points"]) == 0:
+                    raise ValueError(f"第{i+1}张幻灯片要点不能为空")
+                
+                validated_outline.append(validated_item)
+            
+            return validated_outline
+            
+        except ValueError as e:
+            # 记录详细的错误信息
+            logger.error(
+                message="大纲解析失败",
+                extra_data={
+                    "error": str(e),
+                    "expected_slide_count": slide_count,
+                    "response_preview": outline_text[:500] if outline_text else "empty",
+                    "response_length": len(outline_text) if outline_text else 0
+                },
+                operation="outline_parse_failed"
+            )
+            # 重新抛出异常，让上层处理
+            raise ValueError(f"无法解析大纲响应: {str(e)}") 

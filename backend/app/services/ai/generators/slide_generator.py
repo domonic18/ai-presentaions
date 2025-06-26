@@ -74,7 +74,44 @@ class SlideGenerator(BaseGenerator):
         """解析幻灯片内容响应"""
         try:
             # 尝试解析JSON响应
-            return self._parse_json_response(content)
-        except ValueError:
-            # 解析失败时抛出异常，不返回默认内容
-            raise ValueError(f"无法解析幻灯片内容响应: {content[:100]}...") 
+            result = self._parse_json_response(content)
+            
+            # 验证必需字段
+            if not isinstance(result, dict):
+                raise ValueError("AI响应不是有效的JSON对象格式")
+            
+            # 检查必需字段
+            required_fields = ["title", "content"]
+            missing_fields = [field for field in required_fields if field not in result]
+            if missing_fields:
+                raise ValueError(f"AI响应缺少必需字段: {', '.join(missing_fields)}")
+            
+            # 验证字段类型和内容
+            if not isinstance(result.get("title"), str) or not result["title"].strip():
+                raise ValueError("标题字段必须是非空字符串")
+            
+            if not isinstance(result.get("content"), str) or not result["content"].strip():
+                raise ValueError("内容字段必须是非空字符串")
+            
+            # 返回验证后的结果
+            return {
+                "title": result["title"].strip(),
+                "content": result["content"].strip(),
+                "image_prompt": result.get("image_prompt", "").strip() if result.get("image_prompt") else None,
+                "notes": result.get("notes", "").strip() if result.get("notes") else None
+            }
+            
+        except ValueError as e:
+            # 记录详细的错误信息
+            logger.error(
+                message="幻灯片内容解析失败",
+                extra_data={
+                    "error": str(e),
+                    "slide_title": outline.get("title", "unknown"),
+                    "response_preview": content[:300] if content else "empty",
+                    "response_length": len(content) if content else 0
+                },
+                operation="slide_content_parse_failed"
+            )
+            # 重新抛出异常，让上层处理
+            raise ValueError(f"无法解析幻灯片内容响应: {str(e)}") 

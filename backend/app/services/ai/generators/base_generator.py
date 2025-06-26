@@ -99,92 +99,43 @@ class BaseGenerator(BaseAIClient):
             return response.choices[0].message.content
 
     def _parse_json_response(self, response_text: str) -> Any:
-        """解析JSON响应，支持markdown代码块清理和格式修复"""
+        """解析JSON响应，采用清晰的错误处理策略"""
+        if not response_text or not response_text.strip():
+            raise ValueError("AI响应为空，无法解析")
+        
+        # 清理响应文本，移除常见的markdown标记
+        cleaned_text = self._clean_response_text(response_text)
+        
         try:
-            # 清理响应文本，移除markdown代码块标记
-            cleaned_text = response_text.strip()
-            if cleaned_text.startswith("```json"):
-                cleaned_text = cleaned_text[7:]
-            if cleaned_text.startswith("```"):
-                cleaned_text = cleaned_text[3:]
-            if cleaned_text.endswith("```"):
-                cleaned_text = cleaned_text[:-3]
-            cleaned_text = cleaned_text.strip()
-
-            # 尝试修复常见的JSON格式问题
-            if cleaned_text.count('{') > cleaned_text.count('}'):
-                missing_braces = cleaned_text.count('{') - cleaned_text.count('}')
-                cleaned_text += '}' * missing_braces
-
-            if cleaned_text.count('[') > cleaned_text.count(']'):
-                missing_brackets = cleaned_text.count('[') - cleaned_text.count(']')
-                cleaned_text += ']' * missing_brackets
-
+            # 尝试直接解析JSON
             return json.loads(cleaned_text)
-
         except json.JSONDecodeError as e:
-            logger.warning(
-                message="JSON解析失败，使用容错解析",
+            # 记录解析失败的详细信息
+            logger.error(
+                message="JSON解析失败",
                 extra_data={
                     "error": str(e),
-                    "text_preview": response_text[:300],
-                    "text_length": len(response_text)
+                    "error_position": f"line {e.lineno}, column {e.colno}" if hasattr(e, 'lineno') else "unknown",
+                    "response_preview": response_text[:500],
+                    "cleaned_preview": cleaned_text[:500],
+                    "response_length": len(response_text)
                 },
-                operation="json_parse_fallback"
+                operation="json_parse_failed"
             )
-            # 容错解析 - 尝试提取可能的JSON部分
-            return self._fallback_json_parse(response_text)
-
-    def _fallback_json_parse(self, response_text: str) -> Any:
-        """容错JSON解析 - 当正常JSON解析失败时使用"""
-        import re
-
-        # 尝试找到JSON对象
-        json_patterns = [
-            r'\{.*\}',  # 匹配对象
-            r'\[.*\]',  # 匹配数组
-        ]
-
-        for pattern in json_patterns:
-            matches = re.findall(pattern, response_text, re.DOTALL)
-            for match in matches:
-                try:
-                    # 尝试修复常见的JSON问题
-                    fixed_json = self._fix_common_json_issues(match)
-                    return json.loads(fixed_json)
-                except json.JSONDecodeError:
-                    continue
-
-        # 如果所有方法都失败了，返回None或者抛出异常
-        logger.error(
-            message="容错JSON解析也失败",
-            extra_data={"text_preview": response_text[:300]},
-            operation="json_parse_complete_failure"
-        )
-        raise ValueError("无法解析AI响应为有效的JSON格式")
-
-    def _fix_common_json_issues(self, json_text: str) -> str:
-        """修复常见的JSON格式问题"""
-        import re
-
-        # 修复常见问题
-        fixed = json_text
-
-        # 修复缺少引号的属性名（比如：title: -> "title":）
-        fixed = re.sub(r'(\w+):', r'"\1":', fixed)
-
-        # 修复已经有引号但格式不对的情况
-        fixed = re.sub(r'""(\w+)":', r'"\1":', fixed)
-
-        # 修复单引号为双引号
-        fixed = re.sub(r"'([^']*)'", r'"\1"', fixed)
-
-        # 移除尾部逗号
-        fixed = re.sub(r',(\s*[}\]])', r'\1', fixed)
-
-        # 确保boolean值小写
-        fixed = re.sub(r'\bTrue\b', 'true', fixed)
-        fixed = re.sub(r'\bFalse\b', 'false', fixed)
-        fixed = re.sub(r'\bNone\b', 'null', fixed)
-
-        return fixed
+            # 直接抛出异常，不进行复杂的容错处理
+            raise ValueError(f"AI返回的内容不是有效的JSON格式: {str(e)}")
+    
+    def _clean_response_text(self, response_text: str) -> str:
+        """清理响应文本，移除markdown代码块标记"""
+        cleaned = response_text.strip()
+        
+        # 移除markdown代码块标记
+        if cleaned.startswith("```json"):
+            cleaned = cleaned[7:]
+        elif cleaned.startswith("```"):
+            cleaned = cleaned[3:]
+        
+        if cleaned.endswith("```"):
+            cleaned = cleaned[:-3]
+        
+        return cleaned.strip()
