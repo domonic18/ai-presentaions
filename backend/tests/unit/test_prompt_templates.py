@@ -7,6 +7,8 @@ import pytest
 import asyncio
 import json
 import yaml
+import os
+import time
 from pathlib import Path
 from unittest.mock import Mock, patch, AsyncMock
 from typing import Dict, Any, List, Optional
@@ -15,7 +17,7 @@ from app.prompts import PromptManager, get_prompt_manager
 from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.ai.base.models import ModelConfig
 from app.schemas.presentation import GenerationRequest
-from app.core.config import settings
+from app.core.config import settings, Settings
 
 
 class TestPromptTemplateLoading:
@@ -398,57 +400,75 @@ class TestPromptQualityAndDebugging:
         # 应该能够处理类型转换或给出明确错误
         assert result is not None or isinstance(result, str)
     
-    @patch('openai.AsyncOpenAI')
-    async def test_prompt_generation_quality(self, mock_openai_class):
-        """测试prompt生成质量"""
-        # 模拟AI响应
-        mock_client = AsyncMock()
-        mock_openai_class.return_value = mock_client
+    @pytest.mark.asyncio
+    async def test_prompt_generation_quality(self):
+        """测试生成的提示词质量和一致性"""
+        # 准备测试数据
+        slide_count = 5
+        generation_request = GenerationRequest(
+            title="AI教育应用",
+            input_content="人工智能在教育领域的应用案例和未来发展趋势",
+            slide_count=slide_count,
+            theme="technology",
+            language="zh-CN"
+        )
         
-        # 模拟大纲生成响应
-        mock_outline_response = Mock()
-        mock_outline_response.choices = [Mock()]
-        mock_outline_response.choices[0].message.content = json.dumps([
-            {
-                "slide_index": 0,
-                "title": "人工智能概述",
-                "points": ["AI定义", "发展历程", "核心技术"],
-                "needs_image": True,
-                "slide_type": 1
-            },
-            {
-                "slide_index": 1,
-                "title": "AI在教育中的应用",
-                "points": ["个性化学习", "智能评估", "教学辅助"],
-                "needs_image": True,
-                "slide_type": 2
-            }
-        ])
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_outline_response)
+        # 获取文本模型
+        text_model = self.ai_service.text_models[0] if self.ai_service.text_models else None
+        if not text_model:
+            pytest.skip("没有可用的文本模型")
         
-        # 测试大纲生成的prompt质量
-        if self.ai_service.text_models:
-            text_model = self.ai_service.text_models[0]
+        # 模拟AI模型响应 - 确保生成与请求相同数量的幻灯片
+        mock_slides = []
+        for i in range(slide_count):
+            mock_slides.append({
+                "slide_index": i,
+                "title": f"幻灯片标题 {i+1}",
+                "points": [f"要点 {i+1}.1", f"要点 {i+1}.2", f"要点 {i+1}.3"],
+                "needs_image": True,
+                "slide_type": (i % 9) + 1  # 确保slide_type在1-9范围内
+            })
             
-            generation_request = GenerationRequest(
-                title="AI教育应用",
-                input_content="探索AI技术如何改变教育，包括AI在教育领域的创新应用",
-                slide_count=5,
-                language="zh-CN"
-            )
-            
-            # 使用公开的方法进行测试
+        mock_response = AsyncMock()
+        mock_response.choices = [Mock()]
+        mock_response.choices[0].message.content = json.dumps(mock_slides)
+        
+        # 使用整数而不是Mock对象
+        mock_response.usage = Mock()
+        mock_response.usage.prompt_tokens = 500
+        mock_response.usage.completion_tokens = 300
+        mock_response.usage.total_tokens = 800
+        
+        # 使用补丁替换AI模型调用和MLflow相关函数
+        with patch('app.services.ai.generators.base_generator.BaseGenerator._call_ai_model', 
+                  return_value=mock_response.choices[0].message.content), \
+             patch('mlflow.log_metric'), \
+             patch('mlflow.log_param'), \
+             patch('mlflow.set_tag'):
+            # 执行测试
             outline = await self.ai_service.generate_outline_standalone(generation_request, text_model.name)
             
-            # 验证生成结果质量
-            assert isinstance(outline, list), "大纲应该是列表格式"
-            assert len(outline) > 0, "应该生成大纲内容"
+            # 验证结果
+            assert len(outline) == slide_count
+            assert isinstance(outline, list)
             
-            for slide in outline:
-                assert "title" in slide, "每张幻灯片应该有标题"
-                assert "points" in slide, "每张幻灯片应该有要点"
-                if isinstance(slide["points"], list):
-                    assert len(slide["points"]) > 0, "要点列表不应该为空"
+            # 验证大纲项的结构
+            for item in outline:
+                assert "slide_index" in item
+                assert "title" in item
+                assert "points" in item
+                assert "needs_image" in item
+                assert "slide_type" in item
+                
+                assert isinstance(item["slide_index"], int)
+                assert isinstance(item["title"], str)
+                assert isinstance(item["points"], list)
+                assert isinstance(item["needs_image"], bool)
+                assert isinstance(item["slide_type"], int)
+                
+                # 验证内容质量
+                assert len(item["title"]) > 5  # 标题应该有一定长度
+                assert len(item["points"]) > 0  # 至少有一个要点
     
     def test_prompt_template_consistency(self):
         """测试prompt模板一致性"""

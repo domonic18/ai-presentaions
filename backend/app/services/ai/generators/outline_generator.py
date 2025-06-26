@@ -135,8 +135,18 @@ class OutlineGenerator(BaseGenerator):
                 if not isinstance(item.get("needs_image"), bool):
                     raise ValueError(f"第{i+1}张幻灯片needs_image必须是布尔值")
                 
-                if not isinstance(item.get("slide_type"), str) or not item["slide_type"].strip():
-                    raise ValueError(f"第{i+1}张幻灯片slide_type必须是非空字符串")
+                # 验证slide_type是整数或可转换为整数的字符串
+                slide_type = item.get("slide_type")
+                if isinstance(slide_type, str) and slide_type.isdigit():
+                    slide_type = int(slide_type)
+                elif isinstance(slide_type, int):
+                    pass
+                else:
+                    raise ValueError(f"第{i+1}张幻灯片slide_type必须是整数或可转换为整数的字符串")
+                
+                # 验证slide_type的取值范围
+                if not (1 <= slide_type <= 9):
+                    raise ValueError(f"第{i+1}张幻灯片slide_type必须在1-9范围内")
                 
                 # 构建验证后的大纲项
                 validated_item = {
@@ -144,7 +154,7 @@ class OutlineGenerator(BaseGenerator):
                     "title": item["title"].strip(),
                     "points": [point.strip() for point in item["points"] if isinstance(point, str) and point.strip()],
                     "needs_image": item["needs_image"],
-                    "slide_type": item["slide_type"].strip()
+                    "slide_type": slide_type  # 确保是整数类型
                 }
                 
                 # 确保要点不为空
