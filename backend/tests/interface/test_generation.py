@@ -260,7 +260,6 @@ class TestGeneration:
         # 首先创建一个演示文稿
         presentation_data = {
             "title": "测试演示文稿",
-            "description": "用于测试标题生成",
             "theme_id": "default"
         }
         
@@ -303,7 +302,6 @@ class TestGeneration:
             # 创建演示文稿
             presentation_data = {
                 "title": "AI模型测试演示文稿",
-                "description": "测试指定AI模型生成标题",
                 "theme_id": "default"
             }
             
@@ -332,7 +330,7 @@ class TestGeneration:
             "presentation_id": "non-existent-presentation-id"
         }
         
-        response = client.post("/generate/title", json=title_request)
+        response = client.post("/generate/title", json=title_request, timeout=10)
         assert response.status_code == 404
     
     def test_generate_title_unauthorized(self, client: HTTPTestClient):
@@ -365,7 +363,6 @@ class TestGeneration:
         client.set_auth_token(token1)
         presentation_data = {
             "title": "用户1的演示文稿",
-            "description": "只有用户1能访问",
             "theme_id": "default"
         }
         

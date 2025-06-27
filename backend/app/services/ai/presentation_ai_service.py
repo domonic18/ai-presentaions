@@ -231,7 +231,7 @@ class PresentationAIService(BaseAIClient):
         ai_model_name: Optional[str] = None
     ) -> Dict[str, Any]:
         """生成演示文稿标题和幻灯片标题"""
-        return await self.title_generator.generate_titles(
+        return await self.title_generator.generate_presentation_titles(
             presentation_service,
             presentation_id,
             ai_model_name

@@ -181,7 +181,7 @@ async def stream_generation(
                 )
                 generation_params = {
                     "title": presentation.title,
-                    "input_content": ""
+                    "input_content": "生成一份关于" + presentation.title + "的幻灯片"
                 }
             
             # 重构GenerationRequest对象
