@@ -356,13 +356,7 @@ export const useStreamGeneration = ({
       setError("无法建立连接，请重试");
       setIsGenerating(false);
     }
-  }, [
-    presentationId,
-    sessionToken,
-    selectedModel,
-    handleStreamEvent,
-    isCompleted,
-  ]);
+  }, [presentationId, sessionToken, selectedModel, handleStreamEvent]);
 
   const stopGeneration = useCallback(() => {
     console.log("🛑 手动停止SSE连接");
