@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 interface ApiState<T = unknown> {
   data: T | null;
@@ -27,6 +27,9 @@ export const useApiState = <T = unknown>(
     error: null,
   });
 
+  // 使用useRef来存储初始数据，避免依赖数组变化
+  const initialDataRef = useRef(initialData);
+
   const execute = useCallback(
     async (apiCall: () => Promise<T>): Promise<T | null> => {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
@@ -46,7 +49,7 @@ export const useApiState = <T = unknown>(
         return null;
       }
     },
-    []
+    [] // 移除依赖，execute函数保持稳定
   );
 
   const setData = useCallback((data: T | null) => {
@@ -63,11 +66,11 @@ export const useApiState = <T = unknown>(
 
   const reset = useCallback(() => {
     setState({
-      data: initialData,
+      data: initialDataRef.current,
       isLoading: false,
       error: null,
     });
-  }, [initialData]);
+  }, []); // 使用ref中的值，避免依赖变化
 
   return {
     ...state,

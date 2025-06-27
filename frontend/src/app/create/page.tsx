@@ -3,21 +3,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import StepContent from "../../components/create/StepContent";
 import { GenerationStatus as StatusType } from "../../components/editor/GenerationStatus";
 import Button from "../../components/ui/Button";
-import { useApiState } from "../../hooks/useApiState";
-import { presentationService, themeService } from "../../lib/api/services";
+import { useThemes } from "../../hooks/useThemes";
+import { presentationService } from "../../lib/api/services";
 import {
   DEFAULT_VALUES,
   ERROR_MESSAGES,
   ROUTES,
   VALIDATION,
 } from "../../lib/constants";
-import { GenerateRequest, OutlineItem, Theme } from "../../types";
+import { GenerateRequest, OutlineItem } from "../../types";
 
 // 表单验证架构
 const createSchema = z.object({
@@ -83,8 +83,8 @@ const CreatePage: React.FC = () => {
     DEFAULT_VALUES.THEME
   );
 
-  // 使用通用API状态管理Hook
-  const themesApi = useApiState<{ themes: Theme[] }>();
+  // 使用专用的主题Hook
+  const { themes } = useThemes();
 
   const {
     register,
@@ -105,14 +105,6 @@ const CreatePage: React.FC = () => {
   });
 
   const watchedValues = watch();
-
-  // 加载主题数据
-  useEffect(() => {
-    const loadThemes = async () => {
-      await themesApi.execute(() => themeService.getThemes());
-    };
-    loadThemes();
-  }, [themesApi]);
 
   // 生成大纲
   const generateOutline = async () => {
@@ -304,72 +296,85 @@ const CreatePage: React.FC = () => {
       </div>
 
       {/* Progress Steps */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-center mb-12">
-          <div className="flex items-center space-x-8">
-            {STEPS.map((currentStep, index) => (
-              <div key={currentStep.id} className="flex items-center">
-                <div className="flex flex-col items-center">
-                  <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-full border-2 font-medium transition-all duration-200 ${
-                      step >= currentStep.id
-                        ? "bg-blue-600 border-blue-600 text-white shadow-md"
-                        : "bg-white border-gray-300 text-gray-500 hover:border-gray-400"
+      <div className="bg-white border-b">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="py-6">
+            <nav aria-label="Progress">
+              <ol className="flex items-center">
+                {STEPS.map((stepItem, index) => (
+                  <li
+                    key={stepItem.id}
+                    className={`flex items-center ${
+                      index !== STEPS.length - 1 ? "flex-1" : ""
                     }`}
                   >
-                    {step > currentStep.id ? (
-                      <CheckCircle className="w-5 h-5" />
-                    ) : (
-                      currentStep.id
+                    <div
+                      className={`flex flex-col items-center ${
+                        stepItem.id === step
+                          ? "text-blue-600"
+                          : stepItem.id < step
+                          ? "text-green-600"
+                          : "text-gray-400"
+                      }`}
+                    >
+                      <div
+                        className={`flex items-center justify-center w-8 h-8 rounded-full border-2 text-sm font-medium ${
+                          stepItem.id === step
+                            ? "border-blue-600 text-blue-600"
+                            : stepItem.id < step
+                            ? "border-green-600 bg-green-600 text-white"
+                            : "border-gray-300 text-gray-400"
+                        }`}
+                      >
+                        {stepItem.id < step ? (
+                          <CheckCircle className="w-5 h-5" />
+                        ) : (
+                          stepItem.id
+                        )}
+                      </div>
+                      <div className="mt-2 text-center">
+                        <div className="text-sm font-medium">
+                          {stepItem.name}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {stepItem.description}
+                        </div>
+                      </div>
+                    </div>
+                    {index !== STEPS.length - 1 && (
+                      <div
+                        className={`flex-1 h-0.5 mx-4 ${
+                          stepItem.id < step ? "bg-green-600" : "bg-gray-200"
+                        }`}
+                      />
                     )}
-                  </div>
-                  <span
-                    className={`mt-2 text-sm font-medium transition-colors duration-200 ${
-                      step >= currentStep.id ? "text-blue-600" : "text-gray-500"
-                    }`}
-                  >
-                    {currentStep.name}
-                  </span>
-                </div>
-                {index < STEPS.length - 1 && (
-                  <div
-                    className={`ml-8 mr-8 w-20 h-0.5 transition-colors duration-200 ${
-                      step > currentStep.id ? "bg-blue-600" : "bg-gray-300"
-                    }`}
-                  />
-                )}
-              </div>
-            ))}
+                  </li>
+                ))}
+              </ol>
+            </nav>
           </div>
         </div>
+      </div>
 
-        {/* Step Content */}
-        <div className="max-w-4xl mx-auto">
-          {/* 错误提示 */}
-          {errors.root && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-md">
-              <p className="text-sm text-red-600">{errors.root.message}</p>
-            </div>
-          )}
-
-          <StepContent
-            step={step}
-            register={register}
-            errors={errors}
-            watchedValues={watchedValues}
-            outline={outline}
-            generationStatus={generationStatus}
-            availableThemes={themesApi.data?.themes || []}
-            selectedTheme={selectedTheme}
-            onFileUpload={handleFileUpload}
-            onGenerateOutline={generateOutline}
-            onThemeSelect={handleThemeSelect}
-            onNext={handleNext}
-            onBack={handleBack}
-            onSubmit={handleFinalSubmit}
-            isLoading={isLoading}
-          />
-        </div>
+      {/* Main Content */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <StepContent
+          step={step}
+          register={register}
+          errors={errors}
+          watchedValues={watchedValues}
+          outline={outline}
+          onGenerateOutline={generateOutline}
+          generationStatus={generationStatus}
+          selectedTheme={selectedTheme}
+          availableThemes={themes || []}
+          onFileUpload={handleFileUpload}
+          onThemeSelect={handleThemeSelect}
+          onNext={handleNext}
+          onBack={handleBack}
+          onSubmit={handleFinalSubmit}
+          isLoading={isLoading}
+        />
       </div>
     </div>
   );
