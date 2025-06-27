@@ -3,12 +3,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import StepContent from "../../components/create/StepContent";
 import { GenerationStatus as StatusType } from "../../components/editor/GenerationStatus";
 import Button from "../../components/ui/Button";
+import { useModels } from "../../hooks/useModels";
 import { useThemes } from "../../hooks/useThemes";
 import { presentationService } from "../../lib/api/services";
 import {
@@ -83,8 +84,9 @@ const CreatePage: React.FC = () => {
     DEFAULT_VALUES.THEME
   );
 
-  // 使用专用的主题Hook
+  // 使用专用的主题Hook和模型Hook
   const { themes } = useThemes();
+  const { textModels, getDefaultTextModel, getDefaultImageModel } = useModels();
 
   const {
     register,
@@ -101,10 +103,20 @@ const CreatePage: React.FC = () => {
       input_content: "",
       title: "",
       theme: DEFAULT_VALUES.THEME,
+      ai_model_name: "", // 将在模型加载后设置默认值
     },
   });
 
   const watchedValues = watch();
+
+  // 设置默认模型
+  useEffect(() => {
+    if (textModels.length > 0 && !watchedValues.ai_model_name) {
+      const defaultModel = getDefaultTextModel();
+      setValue("ai_model_name", defaultModel);
+      console.log("🎯 设置默认AI模型:", defaultModel);
+    }
+  }, [textModels, watchedValues.ai_model_name, getDefaultTextModel, setValue]);
 
   // 生成大纲
   const generateOutline = async () => {
@@ -113,23 +125,32 @@ const CreatePage: React.FC = () => {
       return;
     }
 
+    // 确保有选择的模型
+    const selectedModel = watchedValues.ai_model_name || getDefaultTextModel();
+    if (!selectedModel) {
+      setError("root", { message: "请选择AI模型" });
+      return;
+    }
+
     setGenerationStatus("preparing");
     try {
       console.log("🎯 开始生成大纲...");
 
       setGenerationStatus("connecting");
+
+      // 统一模型参数：保持完整的generation_options结构
       const generateRequest: GenerateRequest = {
         title: watchedValues.title,
         input_content: watchedValues.input_content,
         slide_count: watchedValues.slide_count,
         theme: watchedValues.theme,
         language: watchedValues.language,
-        ai_model_name: watchedValues.ai_model_name,
+        ai_model_name: selectedModel, // 主要的模型参数
         generation_options: {
           include_images: true,
           include_charts: false,
-          text_model: watchedValues.ai_model_name || "qwen/qwen3-32b",
-          image_model: "DALL-E-3",
+          text_model: selectedModel, // 保持向后兼容
+          image_model: getDefaultImageModel(),
           temperature: 0.7,
         },
       };
@@ -228,6 +249,13 @@ const CreatePage: React.FC = () => {
     try {
       console.log("🚀 开始创建演示文稿...");
 
+      // 确保有选择的模型
+      const selectedModel = data.ai_model_name || getDefaultTextModel();
+      if (!selectedModel) {
+        setError("root", { message: "请选择AI模型" });
+        return;
+      }
+
       // 首先创建演示文稿基础信息
       const createData = {
         title: data.title,
@@ -239,15 +267,16 @@ const CreatePage: React.FC = () => {
       const presentation = await presentationService.create(createData);
       console.log("✅ 创建成功:", presentation);
 
-      // 然后生成内容
+      // 然后生成内容 - 统一模型参数
       const generateRequest: GenerateRequest = {
         ...data,
+        ai_model_name: selectedModel, // 统一使用这个参数
         outline: originalOutline,
         generation_options: {
           include_images: true,
           include_charts: false,
-          text_model: data.ai_model_name || "qwen/qwen3-32b",
-          image_model: "DALL-E-3",
+          text_model: selectedModel, // 保持向后兼容
+          image_model: getDefaultImageModel(),
           temperature: 0.7,
         },
       };
@@ -368,6 +397,7 @@ const CreatePage: React.FC = () => {
           generationStatus={generationStatus}
           selectedTheme={selectedTheme}
           availableThemes={themes || []}
+          availableModels={textModels}
           onFileUpload={handleFileUpload}
           onThemeSelect={handleThemeSelect}
           onNext={handleNext}

@@ -3,7 +3,7 @@ import React from "react";
 import { FieldErrors, UseFormRegister } from "react-hook-form";
 import { SLIDE_COUNT_OPTIONS, SUPPORTED_LANGUAGES } from "../../lib/constants";
 import { BASE_STYLES, LAYOUT_STYLES } from "../../lib/constants/styles";
-import { Theme } from "../../types";
+import { AIModel, Theme } from "../../types";
 import GenerationStatus, {
   GenerationStatus as StatusType,
 } from "../editor/GenerationStatus";
@@ -37,6 +37,7 @@ interface StepContentProps {
   outline: LocalOutlineItem[];
   generationStatus: StatusType;
   availableThemes: Theme[];
+  availableModels: AIModel[];
   selectedTheme: string;
   onFileUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onGenerateOutline: () => void;
@@ -55,6 +56,7 @@ const StepContent: React.FC<StepContentProps> = ({
   outline,
   generationStatus,
   availableThemes,
+  availableModels,
   selectedTheme,
   onFileUpload,
   onGenerateOutline,
@@ -103,8 +105,17 @@ const StepContent: React.FC<StepContentProps> = ({
 
           <Select
             label="AI模型"
-            options={[{ value: "", label: "选择AI模型" }]}
-            placeholder="选择AI模型"
+            options={[
+              { value: "", label: "选择AI模型" },
+              ...availableModels.map((model) => ({
+                value: model.name,
+                label: `${model.name} - ${model.provider}`,
+              })),
+            ]}
+            placeholder={
+              availableModels.length === 0 ? "加载中..." : "选择AI模型"
+            }
+            disabled={availableModels.length === 0}
             {...register("ai_model_name")}
             error={errors.ai_model_name?.message}
           />
@@ -289,33 +300,45 @@ const StepContent: React.FC<StepContentProps> = ({
           确认信息并生成
         </h2>
 
-        {/* 配置摘要 */}
+        {/* 显示配置信息 */}
         <div className="bg-gray-50 rounded-lg p-6 mb-8">
-          <h3 className={`${BASE_STYLES.TEXT.HEADING} mb-4`}>配置摘要</h3>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <p>
-              <span className="font-medium">标题:</span> {watchedValues.title}
-            </p>
-            <p>
-              <span className="font-medium">幻灯片数量:</span>{" "}
-              {watchedValues.slide_count}张
-            </p>
-            <p>
-              <span className="font-medium">语言:</span>{" "}
-              {
-                SUPPORTED_LANGUAGES.find(
-                  (opt) => opt.value === watchedValues.language
-                )?.label
-              }
-            </p>
-            <p>
-              <span className="font-medium">主题:</span> {selectedTheme}
-            </p>
+          <h3 className={`${BASE_STYLES.TEXT.HEADING} mb-4`}>生成配置确认</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <span className="text-gray-600">标题：</span>
+              <span className="font-medium">{watchedValues.title}</span>
+            </div>
+            <div>
+              <span className="text-gray-600">幻灯片数量：</span>
+              <span className="font-medium">
+                {watchedValues.slide_count} 张
+              </span>
+            </div>
+            <div>
+              <span className="text-gray-600">语言：</span>
+              <span className="font-medium">
+                {watchedValues.language === "zh-CN"
+                  ? "简体中文"
+                  : watchedValues.language === "en-US"
+                  ? "English"
+                  : "日本語"}
+              </span>
+            </div>
+            <div>
+              <span className="text-gray-600">AI模型：</span>
+              <span className="font-medium">
+                {watchedValues.ai_model_name || "未选择"}
+              </span>
+            </div>
+            <div className="md:col-span-2">
+              <span className="text-gray-600">主题：</span>
+              <span className="font-medium">{selectedTheme}</span>
+            </div>
           </div>
         </div>
 
         {/* 操作按钮 */}
-        <div className={`${LAYOUT_STYLES.FLEX_BETWEEN} mt-8`}>
+        <div className={`${LAYOUT_STYLES.FLEX_BETWEEN}`}>
           <Button variant="ghost" onClick={onBack}>
             上一步
           </Button>
@@ -324,26 +347,23 @@ const StepContent: React.FC<StepContentProps> = ({
             onClick={onSubmit}
             loading={isLoading}
             disabled={isLoading}
+            className="hover:bg-blue-700"
           >
-            {isLoading ? "正在生成..." : "开始生成演示文稿"}
+            {isLoading ? "正在生成幻灯片..." : "开始生成幻灯片"}
           </Button>
         </div>
       </div>
     </div>
   );
 
-  switch (step) {
-    case 1:
-      return renderStep1();
-    case 2:
-      return renderStep2();
-    case 3:
-      return renderStep3();
-    case 4:
-      return renderStep4();
-    default:
-      return null;
-  }
+  return (
+    <div>
+      {step === 1 && renderStep1()}
+      {step === 2 && renderStep2()}
+      {step === 3 && renderStep3()}
+      {step === 4 && renderStep4()}
+    </div>
+  );
 };
 
 export default StepContent;
