@@ -122,5 +122,109 @@ class PresentationService:
         """获取演示文稿的所有幻灯片"""
         return await self.slide_repo.get_by_presentation_id(presentation_id)
 
+    # =============================================================================
+    # 幻灯片编辑相关方法
+    # =============================================================================
+    
+    async def get_presentation(self, presentation_id: str, user_id: Union[UUID, str]) -> Optional[Presentation]:
+        """获取演示文稿（带权限检查）"""
+        return await self.presentation_repo.get_by_user_and_id(presentation_id, user_id)
+    
+    async def get_slide_with_permission(self, slide_id: str, user_id: Union[UUID, str]) -> Optional[Slide]:
+        """获取幻灯片并验证用户权限"""
+        slide = await self.slide_repo.get_by_id(slide_id)
+        if not slide:
+            return None
+        
+        # 验证用户是否拥有该幻灯片所属的演示文稿
+        presentation = await self.presentation_repo.get_by_user_and_id(
+            str(slide.presentation_id), user_id
+        )
+        
+        if not presentation:
+            return None
+        
+        return slide
+    
+    async def create_slide(
+        self,
+        presentation_id: str,
+        slide_index: int,
+        layout_type: int = 1,
+        content: Optional[dict] = None,
+        styles: Optional[dict] = None
+    ) -> Slide:
+        """创建新的幻灯片"""
+        slide_id = str(uuid4())
+        
+        return await self.slide_repo.create(
+            id=slide_id,
+            presentation_id=presentation_id,
+            slide_index=slide_index,
+            layout_type=layout_type,
+            content=content or {},
+            styles=styles or {}
+        )
+    
+    async def update_slide(
+        self,
+        slide_id: str,
+        content: Optional[dict] = None,
+        styles: Optional[dict] = None,
+        layout_type: Optional[int] = None
+    ) -> Optional[Slide]:
+        """更新幻灯片内容"""
+        # 构建更新数据
+        update_data = {}
+        if content is not None:
+            update_data['content'] = content
+        if styles is not None:
+            update_data['styles'] = styles
+        if layout_type is not None:
+            update_data['layout_type'] = layout_type
+        
+        if not update_data:
+            # 如果没有要更新的数据，返回原始幻灯片
+            return await self.slide_repo.get_by_id(slide_id)
+        
+        return await self.slide_repo.update(slide_id, **update_data)
+    
+    async def delete_slide(self, slide_id: str) -> bool:
+        """删除幻灯片"""
+        return await self.slide_repo.delete(slide_id)
+    
+    async def update_slides_batch(
+        self,
+        presentation_id: str,
+        slides_data: List[dict]
+    ) -> List[Slide]:
+        """批量更新幻灯片（主要用于重新排序）"""
+        updated_slides = []
+        
+        for slide_data in slides_data:
+            slide_id = slide_data.get('id')
+            if not slide_id:
+                continue
+            
+            # 构建更新数据
+            update_data = {
+                'slide_index': slide_data.get('slide_index')
+            }
+            
+            if slide_data.get('layout_type') is not None:
+                update_data['layout_type'] = slide_data['layout_type']
+            if slide_data.get('content') is not None:
+                update_data['content'] = slide_data['content']
+            if slide_data.get('styles') is not None:
+                update_data['styles'] = slide_data['styles']
+            
+            # 只有当slide_index存在时才更新
+            if update_data['slide_index'] is not None:
+                updated_slide = await self.slide_repo.update(slide_id, **update_data)
+                if updated_slide:
+                    updated_slides.append(updated_slide)
+        
+        return updated_slides
+
 
  

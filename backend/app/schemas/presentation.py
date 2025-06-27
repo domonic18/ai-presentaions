@@ -161,12 +161,12 @@ class SlideCreate(BaseModel):
 
 class SlideResponse(BaseModel):
     """幻灯片响应模型"""
-    id: UUID
+    id: str
     slide_index: int
     layout_type: int
     content: Dict[str, Any]
     styles: Dict[str, Any]
-    presentation_id: UUID
+    presentation_id: str
     created_at: datetime
     updated_at: datetime
 
@@ -178,6 +178,20 @@ class SlideUpdate(BaseModel):
     layout_type: Optional[int] = None
     content: Optional[Dict[str, Any]] = None
     styles: Optional[Dict[str, Any]] = None
+
+
+class SlideBatchUpdateItem(BaseModel):
+    """批量更新单个幻灯片数据"""
+    id: str
+    slide_index: int
+    layout_type: Optional[int] = None
+    content: Optional[Dict[str, Any]] = None
+    styles: Optional[Dict[str, Any]] = None
+
+
+class SlideBatchUpdate(BaseModel):
+    """批量更新幻灯片请求"""
+    slides: List[SlideBatchUpdateItem]
 
 
 # 文件上传相关schemas
