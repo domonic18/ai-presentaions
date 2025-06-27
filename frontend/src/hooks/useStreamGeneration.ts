@@ -127,10 +127,14 @@ export const useStreamGeneration = ({
         setStatus("生成完成！");
         setIsGenerating(false);
         setIsCompleted(true);
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-          eventSourceRef.current = null;
-        }
+        // 延迟关闭连接，确保所有事件都被处理
+        setTimeout(() => {
+          if (eventSourceRef.current) {
+            console.log("🔌 SSE连接正常结束");
+            eventSourceRef.current.close();
+            eventSourceRef.current = null;
+          }
+        }, 100);
         break;
 
       case "error":
@@ -270,18 +274,24 @@ export const useStreamGeneration = ({
           current: eventSource.readyState,
         });
 
-        // 检查连接状态
-        if (eventSource.readyState === EventSource.CONNECTING) {
-          console.log("🔄 正在重连...");
-          setStatus("正在重连...");
-        } else if (eventSource.readyState === EventSource.CLOSED) {
-          console.log("🔴 连接已关闭");
-          setError("连接已关闭，请重试");
-          setIsGenerating(false);
+        // 检查是否是在生成完成后的正常关闭
+        if (isCompleted) {
+          console.log("ℹ️ SSE连接在生成完成后关闭");
+          setStatus("生成完成，连接已关闭");
         } else {
-          console.log("⚠️ 连接出现其他问题");
-          setError("连接出现问题，请重试");
-          setIsGenerating(false);
+          // 检查连接状态
+          if (eventSource.readyState === EventSource.CONNECTING) {
+            console.log("🔄 正在重连...");
+            setStatus("正在重连...");
+          } else if (eventSource.readyState === EventSource.CLOSED) {
+            console.log("🔴 连接已关闭");
+            setError("连接已关闭，请重试");
+            setIsGenerating(false);
+          } else {
+            console.log("⚠️ 连接出现其他问题");
+            setError("连接出现问题，请重试");
+            setIsGenerating(false);
+          }
         }
       };
 
@@ -304,7 +314,13 @@ export const useStreamGeneration = ({
       setError("无法建立连接，请重试");
       setIsGenerating(false);
     }
-  }, [presentationId, sessionToken, selectedModel, handleStreamEvent]);
+  }, [
+    presentationId,
+    sessionToken,
+    selectedModel,
+    handleStreamEvent,
+    isCompleted,
+  ]);
 
   const stopGeneration = useCallback(() => {
     console.log("🛑 手动停止SSE连接");

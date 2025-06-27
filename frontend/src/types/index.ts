@@ -162,8 +162,8 @@ export interface OutlineResponse {
 
 // SSE流式数据类型
 export interface SSEMessage {
-  type: "status" | "chunk" | "complete";
-  data: StatusMessage | StreamChunk | CompleteMessage;
+  type: "status" | "chunk" | "complete" | "error";
+  data: StatusMessage | StreamChunk | CompleteMessage | ErrorMessage;
 }
 
 export interface StreamChunk {
@@ -181,6 +181,12 @@ export interface StatusMessage {
 export interface CompleteMessage {
   type: "complete";
   presentation: PresentationDetail;
+}
+
+export interface ErrorMessage {
+  type: "error";
+  error: string;
+  status?: string;
 }
 
 // 文件上传类型

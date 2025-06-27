@@ -256,18 +256,7 @@ const CreatePage: React.FC = () => {
         return;
       }
 
-      // 首先创建演示文稿基础信息
-      const createData = {
-        title: data.title,
-        description: data.input_content.substring(0, 200) + "...",
-        theme_id: data.theme,
-      };
-
-      console.log("📤 发送创建请求:", createData);
-      const presentation = await presentationService.create(createData);
-      console.log("✅ 创建成功:", presentation);
-
-      // 然后生成内容 - 统一模型参数
+      // 直接创建生成任务（包含演示文稿创建）- 统一模型参数
       const generateRequest: GenerateRequest = {
         ...data,
         ai_model_name: selectedModel, // 统一使用这个参数
@@ -287,8 +276,10 @@ const CreatePage: React.FC = () => {
       );
       console.log("✅ 生成任务创建成功:", generateResult);
 
-      // 跳转到编辑器
-      router.push(`${ROUTES.EDITOR}/${presentation.id}`);
+      // 跳转到编辑器，使用生成任务返回的presentation_id
+      const editorUrl = `${ROUTES.EDITOR}/${generateResult.presentation_id}?session=${generateResult.session_token}&model=${selectedModel}`;
+      console.log("🔗 跳转到编辑器:", editorUrl);
+      router.push(editorUrl);
     } catch (error) {
       console.error("❌ 创建失败:", error);
       setError("root", {

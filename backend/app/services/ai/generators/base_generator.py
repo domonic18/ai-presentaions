@@ -19,7 +19,6 @@ class BaseGenerator(BaseAIClient):
         super().__init__()
         self.prompt_manager = get_prompt_manager()
 
-    @mlflow.trace
     async def _call_ai_model(
         self,
         model_config: ModelConfig,
@@ -28,24 +27,74 @@ class BaseGenerator(BaseAIClient):
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None
     ) -> str:
-        """调用AI模型生成内容，包含MLflow Tracing"""
+        """调用AI模型生成内容，使用嵌套运行避免参数冲突"""
         # 使用模型配置中的参数，如果没有传入具体值的话
         actual_temperature = temperature if temperature is not None else model_config.temperature
         actual_max_tokens = max_tokens if max_tokens is not None else model_config.max_tokens
 
-        # 记录输入参数到trace
-        mlflow.set_tag("model_name", model_config.name)
-        mlflow.set_tag("model_provider", model_config.provider)
-        mlflow.set_tag("generator_class", self.__class__.__name__)
-        
-        # 记录参数到trace
-        mlflow.log_param("temperature", actual_temperature)
-        mlflow.log_param("max_tokens", actual_max_tokens)
-        mlflow.log_param("system_prompt_length", len(system_prompt))
-        mlflow.log_param("user_prompt_length", len(user_prompt))
+        # 为每次AI调用创建独立的嵌套运行，避免参数冲突
+        if self.mlflow_tracker.is_initialized:
+            # 创建唯一的运行名称
+            import time
+            run_name = f"{model_config.name}_{self.__class__.__name__}_{int(time.time()*1000) % 10000}"
+            run = self.mlflow_tracker.start_nested_run(run_name=run_name)
+            
+            try:
+                # 只有在成功启动运行时才记录参数
+                if run:
+                                         # 记录调用参数到嵌套运行中
+                    self.mlflow_tracker.log_params({
+                        "model_name": model_config.name,
+                        "model_provider": model_config.provider,
+                        "temperature": actual_temperature,
+                        "max_tokens": actual_max_tokens,
+                        "generator_class": self.__class__.__name__,
+                        "system_prompt_length": len(system_prompt),
+                        "user_prompt_length": len(user_prompt)
+                    })
 
-        try:
-            # 调用AI模型
+                # 调用AI模型
+                client = model_config.get_client()
+                response = await client.chat.completions.create(
+                    model=model_config.name,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt}
+                    ],
+                    temperature=actual_temperature,
+                    max_tokens=actual_max_tokens
+                )
+
+                # 记录响应结果到嵌套运行
+                content = response.choices[0].message.content
+                usage = response.usage if hasattr(response, 'usage') and response.usage else None
+                
+                if run:
+                    self.mlflow_tracker.log_metrics({
+                        "response_length": len(content) if content else 0,
+                        "prompt_tokens": usage.prompt_tokens if usage else 0,
+                        "completion_tokens": usage.completion_tokens if usage else 0,
+                        "total_tokens": usage.total_tokens if usage else 0
+                    })
+
+                return content
+
+            except Exception as e:
+                # 记录错误到嵌套运行
+                if run:
+                    self.mlflow_tracker.log_params({"error": str(e)})
+                raise e
+            finally:
+                # 确保结束嵌套运行
+                if run:
+                    self.mlflow_tracker.end_run()
+        else:
+            # 如果MLflow未初始化，直接调用模型
+            logger.warning(
+                message="MLflow未初始化，AI调用将不被追踪",
+                extra_data={"model_name": model_config.name},
+                operation="ai_call_no_tracking"
+            )
             client = model_config.get_client()
             response = await client.chat.completions.create(
                 model=model_config.name,
@@ -56,24 +105,7 @@ class BaseGenerator(BaseAIClient):
                 temperature=actual_temperature,
                 max_tokens=actual_max_tokens
             )
-
-            # 记录响应结果到trace
-            content = response.choices[0].message.content
-            usage = response.usage if hasattr(response, 'usage') and response.usage else None
-            
-            mlflow.log_metric("response_length", len(content) if content else 0)
-            if usage:
-                mlflow.log_metric("prompt_tokens", usage.prompt_tokens)
-                mlflow.log_metric("completion_tokens", usage.completion_tokens)
-                mlflow.log_metric("total_tokens", usage.total_tokens)
-
-            return content
-
-        except Exception as e:
-            # 记录错误到trace
-            mlflow.set_tag("error", str(e))
-            mlflow.log_metric("success", 0.0)
-            raise e
+            return response.choices[0].message.content
     
     async def _call_ai_model_with_tracking(
         self,

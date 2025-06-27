@@ -203,7 +203,7 @@ async def stream_generation(
                         "generating", 
                         current_step=event.get("status")
                     )
-                elif event.get("type") == "completed":
+                elif event.get("type") == "complete":
                     await session_manager.update_session_status(
                         session_token, 
                         "completed", 

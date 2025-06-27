@@ -64,6 +64,17 @@ const SSEDebugPage: React.FC = () => {
   const eventSourceRef = useRef<EventSource | null>(null);
   const connectionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // 使用ref来跟踪SSE连接的状态，避免异步回调中的状态同步问题
+  const connectionStateRef = useRef<{
+    isCompleted: boolean;
+    shouldClose: boolean;
+    connectionId: string;
+  }>({
+    isCompleted: false,
+    shouldClose: false,
+    connectionId: "",
+  });
+
   const addLog = (message: string, type: LogEntry["type"] = "info") => {
     const timestamp = new Date().toLocaleTimeString();
     const newLog: LogEntry = { timestamp, message, type };
@@ -326,10 +337,23 @@ const SSEDebugPage: React.FC = () => {
     setGenerationStartTime(new Date());
     updateStatus("正在建立SSE连接...", "info");
 
+    // 生成唯一的连接ID用于追踪
+    const connectionId = `conn_${Date.now()}_${Math.random()
+      .toString(36)
+      .substr(2, 9)}`;
+
+    // 重置连接状态
+    connectionStateRef.current = {
+      isCompleted: false,
+      shouldClose: false,
+      connectionId,
+    };
+
     // 构建SSE URL，添加access_token参数用于认证
     const sseUrl = `${baseUrl}/generate/stream/${sessionToken}?presentation_id=${presentationId}&ai_model_name=${selectedModel}&access_token=${accessToken}`;
 
     addLog(`🔗 连接URL: ${sseUrl.replace(accessToken, "***")}`, "info");
+    addLog(`🆔 连接ID: ${connectionId}`, "info");
 
     try {
       const eventSource = new EventSource(sseUrl);
@@ -338,7 +362,8 @@ const SSEDebugPage: React.FC = () => {
       // 设置10分钟超时保护
       connectionTimeoutRef.current = setTimeout(() => {
         addLog("⏰ 连接超时 (10分钟)，自动断开连接", "error");
-        if (eventSourceRef.current) {
+        if (eventSourceRef.current && eventSourceRef.current === eventSource) {
+          connectionStateRef.current.shouldClose = true;
           eventSourceRef.current.close();
           eventSourceRef.current = null;
           setIsConnected(false);
@@ -347,11 +372,27 @@ const SSEDebugPage: React.FC = () => {
       }, 10 * 60 * 1000); // 10分钟
 
       eventSource.onopen = () => {
+        // 验证连接ID，确保是当前连接
+        if (connectionStateRef.current.connectionId !== connectionId) {
+          addLog(`⚠️ 连接ID不匹配，忽略过期连接事件`, "info");
+          return;
+        }
+
         addLog("✅ SSE连接已建立!", "success");
+        addLog(
+          `📊 连接状态: ${eventSource.readyState} (OPEN=${EventSource.OPEN})`,
+          "info"
+        );
         updateStatus("SSE连接正常，正在接收数据...", "success");
       };
 
       eventSource.onmessage = (event) => {
+        // 验证连接ID
+        if (connectionStateRef.current.connectionId !== connectionId) {
+          addLog(`⚠️ 收到过期连接的消息，忽略`, "info");
+          return;
+        }
+
         try {
           const data = JSON.parse(event.data);
           addLog(`📨 收到事件: ${data.type}`, "info");
@@ -384,27 +425,46 @@ const SSEDebugPage: React.FC = () => {
                 "error"
               );
               break;
-            case "completed":
+            case "complete":
               addLog("🎉 生成完成!", "success");
-              addLog(`   总页数: ${data.total_slides}`, "success");
-              addLog(`   成功页数: ${data.successful_slides}`, "success");
-              addLog(
-                `   失败页数: ${data.failed_slides}`,
-                data.failed_slides > 0 ? "error" : "success"
-              );
-              setIsGenerationComplete(true);
-              setIsConnected(false);
-              updateStatus("生成完成", "success");
-              if (eventSourceRef.current) {
-                eventSourceRef.current.close();
-                eventSourceRef.current = null;
+              if (data.total_slides !== undefined) {
+                addLog(`   总页数: ${data.total_slides}`, "success");
+                addLog(`   成功页数: ${data.successful_slides}`, "success");
+                addLog(
+                  `   失败页数: ${data.failed_slides}`,
+                  data.failed_slides > 0 ? "error" : "success"
+                );
               }
+              if (data.status) {
+                addLog(`   状态: ${data.status}`, "success");
+              }
+
+              // 标记生成完成，并准备优雅关闭连接
+              connectionStateRef.current.isCompleted = true;
+              connectionStateRef.current.shouldClose = true;
+              setIsGenerationComplete(true);
+              updateStatus("生成完成", "success");
+
+              // 延迟关闭连接，确保所有事件都被处理，参考Presenton的处理方式
+              addLog("⏳ 等待100ms后优雅关闭连接...", "info");
+              setTimeout(() => {
+                if (
+                  eventSourceRef.current === eventSource &&
+                  connectionStateRef.current.connectionId === connectionId
+                ) {
+                  addLog("✅ SSE连接正常结束", "success");
+                  eventSourceRef.current.close();
+                  eventSourceRef.current = null;
+                  setIsConnected(false);
+                }
+              }, 100);
               break;
             case "error":
               addLog(`❌ 生成错误: ${data.error}`, "error");
               updateStatus("生成失败", "error");
+              connectionStateRef.current.shouldClose = true;
               setIsConnected(false);
-              if (eventSourceRef.current) {
+              if (eventSourceRef.current === eventSource) {
                 eventSourceRef.current.close();
                 eventSourceRef.current = null;
               }
@@ -412,19 +472,66 @@ const SSEDebugPage: React.FC = () => {
             default:
               addLog(`   数据: ${JSON.stringify(data)}`, "info");
           }
-        } catch {
+        } catch (parseError) {
           addLog(`❌ 解析事件数据失败: ${event.data}`, "error");
+          console.error("JSON parse error:", parseError);
         }
       };
 
-      eventSource.onerror = (error) => {
-        console.error("SSE Error:", error);
-        addLog("❌ SSE连接出错", "error");
-        updateStatus("SSE连接出错", "error");
+      // 基于Presenton最佳实践的错误处理器
+      eventSource.onerror = () => {
+        // 验证连接ID
+        if (connectionStateRef.current.connectionId !== connectionId) {
+          addLog(`⚠️ 过期连接的错误事件，忽略`, "info");
+          return;
+        }
+
+        const currentState = connectionStateRef.current;
+        const connectionState = eventSource.readyState;
+
+        addLog(`📊 SSE错误事件详情:`, "info");
+        addLog(
+          `   连接状态: ${connectionState} (CONNECTING=${EventSource.CONNECTING}, OPEN=${EventSource.OPEN}, CLOSED=${EventSource.CLOSED})`,
+          "info"
+        );
+        addLog(`   生成完成: ${currentState.isCompleted}`, "info");
+        addLog(`   应该关闭: ${currentState.shouldClose}`, "info");
+
+        // 智能判断错误类型
+        if (currentState.isCompleted && currentState.shouldClose) {
+          // 这是生成完成后的正常关闭
+          addLog("ℹ️ SSE连接在生成完成后正常关闭", "info");
+          updateStatus("连接已关闭", "info");
+        } else if (connectionState === EventSource.CONNECTING) {
+          // 连接中断，可能是网络问题
+          addLog("🔄 SSE连接中断，可能正在重连...", "error");
+          updateStatus("连接中断，正在重连...", "error");
+        } else if (connectionState === EventSource.CLOSED) {
+          // 连接被意外关闭
+          if (currentState.shouldClose) {
+            addLog("ℹ️ SSE连接按预期关闭", "info");
+            updateStatus("连接已关闭", "info");
+          } else {
+            addLog("❌ SSE连接意外关闭", "error");
+            updateStatus("连接意外关闭，请重试", "error");
+          }
+        } else {
+          // 其他未知错误
+          addLog("❌ SSE连接出现未知错误", "error");
+          updateStatus("连接出现问题，请重试", "error");
+        }
+
+        // 清理连接资源
         setIsConnected(false);
-        if (eventSourceRef.current) {
+        if (eventSourceRef.current === eventSource) {
           eventSourceRef.current.close();
           eventSourceRef.current = null;
+        }
+
+        // 清理超时定时器
+        if (connectionTimeoutRef.current) {
+          clearTimeout(connectionTimeoutRef.current);
+          connectionTimeoutRef.current = null;
         }
       };
     } catch (error: unknown) {
@@ -433,6 +540,7 @@ const SSEDebugPage: React.FC = () => {
       addLog(`❌ SSE连接异常: ${errorMessage}`, "error");
       updateStatus("SSE连接异常", "error");
       setIsConnected(false);
+      connectionStateRef.current.shouldClose = true;
     }
   };
 

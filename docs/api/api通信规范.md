@@ -420,53 +420,145 @@ Connection: keep-alive
 Access-Control-Allow-Origin: *
 ```
 
-**SSE消息格式**:
+## SSE事件规范
 
-1. **状态更新消息**:
-```
-event: status
-data: {"type": "status", "status": "正在分析输入内容..."}
-```
+### 事件类型定义
+所有SSE事件必须严格按照以下格式发送，不允许使用其他变体：
 
-2. **内容块消息**:
+| 事件类型 | 说明 | 必需字段 | 可选字段 |
+|---------|------|----------|----------|
+| `status` | 状态更新消息 | `type`, `status` | - |
+| `chunk` | 内容块消息 | `type`, `chunk`, `slide_index`, `element_type` | - |
+| `complete` | 生成完成消息 | `type` | `status`, `presentation` |
+| `error` | 错误消息 | `type`, `error` | `status` |
+
+### 具体事件格式
+
+#### 1. 状态更新消息 (`status`)
 ```
-event: chunk
 data: {
-  "type": "chunk", 
-  "chunk": "这是生成的文本片段",
-  "slide_index": 0,
-  "element_type": "content"
+  "type": "status",
+  "status": "正在分析输入内容..."
 }
 ```
 
-3. **图像生成消息**:
+**状态值规范**:
+- `"开始准备生成内容..."`
+- `"正在生成大纲..."`
+- `"大纲生成完成..."`
+- `"正在生成第 N 页内容..."`
+- `"正在为第 N 页生成图片..."`
+- `"第 N 页图片生成失败，继续生成其他内容..."`
+
+#### 2. 内容块消息 (`chunk`)
 ```
-event: chunk
 data: {
   "type": "chunk",
-  "chunk": "https://example.com/image.jpg",
-  "slide_index": 1,
-  "element_type": "image"
+  "chunk": "这是生成的文本片段",
+  "slide_index": 0,
+  "element_type": "title"
 }
 ```
 
-4. **完成消息**:
+**element_type 规范**:
+- `"title"`: 幻灯片标题
+- `"content"`: 幻灯片内容
+- `"image"`: 图片URL
+
+#### 3. 生成完成消息 (`complete`)
 ```
-event: complete
 data: {
   "type": "complete",
+  "status": "生成完成"
+}
+```
+
+**可选扩展格式**:
+```
+data: {
+  "type": "complete",
+  "status": "生成完成",
   "presentation": {
     "id": "uuid"
   }
 }
 ```
 
-**可能的状态值**:
-- `正在分析输入内容...`
-- `正在生成幻灯片大纲...`
-- `正在生成第 N 张幻灯片...`
-- `正在生成配图...`
-- `生成完成`
+#### 4. 错误消息 (`error`)
+```
+data: {
+  "type": "error",
+  "error": "具体错误信息",
+  "status": "第 N 页生成失败"
+}
+```
+
+### 事件发送规范
+
+#### 生成流程中的标准事件序列
+1. **开始阶段**: `status` → "开始准备生成内容..."
+2. **大纲阶段**: `status` → "正在生成大纲..." → `status` → "大纲生成完成..."
+3. **内容生成阶段**: 
+   - 对每一页: `status` → "正在生成第 N 页内容..."
+   - 标题生成: `chunk` (element_type: "title")
+   - 内容生成: `chunk` (element_type: "content")
+   - 图片生成: `status` → "正在为第 N 页生成图片..." → `chunk` (element_type: "image")
+4. **完成阶段**: `complete` → "生成完成"
+
+#### 错误处理规范
+- **单页错误**: 发送 `error` 事件但继续生成其他页面
+- **严重错误**: 发送 `error` 事件并终止生成流程
+- **网络错误**: 客户端检测到连接中断，应显示重连提示
+
+### 客户端处理规范
+
+#### EventSource配置
+```javascript
+const eventSource = new EventSource(sseUrl);
+
+eventSource.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  handleSSEEvent(data);
+};
+
+eventSource.onerror = (error) => {
+  // 检查是否为正常完成后的连接关闭
+  if (isGenerationComplete) {
+    // 正常结束，不显示错误
+  } else {
+    // 真实错误，显示错误信息
+  }
+};
+```
+
+#### 事件处理逻辑
+```javascript
+function handleSSEEvent(event) {
+  switch (event.type) {
+    case "status":
+      updateStatus(event.status);
+      break;
+    case "chunk":
+      updateSlideContent(event.slide_index, event.element_type, event.chunk);
+      break;
+    case "complete":
+      markGenerationComplete();
+      closeConnection();
+      break;
+    case "error":
+      handleError(event.error, event.status);
+      break;
+    default:
+      console.warn("未知事件类型:", event.type);
+  }
+}
+```
+
+### 兼容性说明
+- **版本**: 当前规范为 v1.0
+- **向后兼容**: 不再支持 `completed` 事件类型，统一使用 `complete`
+- **客户端要求**: 前端必须严格按照此规范处理事件
+- **服务端要求**: 后端必须严格按照此规范发送事件
 
 ### 获取生成状态
 ```http

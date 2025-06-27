@@ -140,12 +140,24 @@ const EditorPage: React.FC = () => {
     console.log("分享演示文稿");
   };
 
-  const handleRegenerate = () => {
+  const handleRegenerate = async () => {
     if (sessionToken && presentationId) {
+      // 生成模式：直接重新开始生成
+      console.log("🔄 重新生成（生成模式）");
       startGeneration();
-    } else if (isViewMode) {
-      // 在查看模式下，需要先创建一个新的生成会话
-      alert("功能开发中：将创建新的生成会话来重新生成内容");
+    } else if (isViewMode && presentationId) {
+      // 查看模式：需要创建新的生成任务
+      console.log("🔄 重新生成（查看模式）");
+      try {
+        // TODO: 这里应该调用API创建新的生成任务
+        // 暂时提示功能开发中
+        alert(
+          "功能开发中：将创建新的生成会话来重新生成内容\n\n当前可以通过返回创建页面来重新生成"
+        );
+      } catch (error) {
+        console.error("❌ 创建重新生成任务失败:", error);
+        alert("创建重新生成任务失败，请稍后重试");
+      }
     }
   };
 
