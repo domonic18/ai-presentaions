@@ -8,7 +8,8 @@ from typing import Dict, Any, List, Optional, AsyncGenerator
 
 from app.core.logging import get_logger
 from app.schemas.presentation import GenerationRequest
-from .base import ContentChunk, StatusUpdate, BaseAIClient
+from .base.client import BaseAIClient
+from .base.types import StatusUpdate, ContentChunk
 from .generators import OutlineGenerator, SlideGenerator, ImageGenerator, TitleGenerator
 
 logger = get_logger(__name__)
@@ -34,7 +35,8 @@ class PresentationAIService(BaseAIClient):
         request: GenerationRequest,
         presentation_id: str,
         session_token: str,
-        ai_model_name: Optional[str] = None
+        ai_model_name: Optional[str] = None,
+        presentation_service=None  # 添加presentation_service参数
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
         流式生成幻灯片内容
@@ -44,7 +46,10 @@ class PresentationAIService(BaseAIClient):
             presentation_id: 演示文稿ID
             session_token: 会话令牌
             ai_model_name: AI模型名称
+            presentation_service: 演示文稿服务实例（用于保存数据）
         """
+        generated_slides_data = []  # 收集生成的幻灯片数据
+        
         try:
             # 使用传递的AI模型名称，否则使用默认值
             ai_model_name = ai_model_name or request.ai_model_name or "GPT-4o"
@@ -98,6 +103,14 @@ class PresentationAIService(BaseAIClient):
             
             # 生成每一页幻灯片
             for slide_index, slide_info in enumerate(outline):
+                slide_data = {
+                    "slide_index": slide_index,
+                    "layout_type": 1,  # 默认布局类型
+                    "content": {},
+                    "styles": {},
+                    "image_url": None
+                }
+                
                 try:
                     yield StatusUpdate(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
                     
@@ -106,8 +119,9 @@ class PresentationAIService(BaseAIClient):
                         request, outline, slide_index, ai_model_name
                     )
                     
-                    # 分别发送标题和内容
+                    # 分别发送标题和内容，同时收集数据
                     if slide_content.get('title'):
+                        slide_data["content"]["title"] = slide_content['title']
                         yield ContentChunk(
                             type="chunk",
                             chunk=slide_content['title'],
@@ -116,6 +130,7 @@ class PresentationAIService(BaseAIClient):
                         ).to_dict()
                     
                     if slide_content.get('content'):
+                        slide_data["content"]["content"] = slide_content['content']
                         yield ContentChunk(
                             type="chunk",
                             chunk=slide_content['content'],
@@ -138,6 +153,8 @@ class PresentationAIService(BaseAIClient):
                             )
                             
                             if image_url:
+                                slide_data["image_url"] = image_url
+                                slide_data["content"]["image_url"] = image_url
                                 yield ContentChunk(
                                     type="chunk",
                                     chunk=image_url,
@@ -155,6 +172,9 @@ class PresentationAIService(BaseAIClient):
                                 operation="image_generation_warning"
                             )
                             yield StatusUpdate(f"第 {slide_index + 1} 页图片生成失败，继续生成其他内容...").to_dict()
+                    
+                    # 将幻灯片数据添加到收集列表
+                    generated_slides_data.append(slide_data)
                     
                 except Exception as slide_error:
                     # 单页生成失败，记录错误并继续
@@ -174,6 +194,44 @@ class PresentationAIService(BaseAIClient):
                     }
                     # 继续生成下一页，不中断整个流程
             
+            # 生成完成，保存数据到数据库
+            if presentation_service and generated_slides_data:
+                try:
+                    yield StatusUpdate("正在保存生成的内容...").to_dict()
+                    
+                    # 保存所有生成的幻灯片到数据库
+                    await self._save_slides_to_database(
+                        presentation_service,
+                        presentation_id,
+                        generated_slides_data
+                    )
+                    
+                    logger.info(
+                        message="生成内容保存成功",
+                        extra_data={
+                            "presentation_id": presentation_id,
+                            "slides_count": len(generated_slides_data),
+                            "session_token": session_token
+                        },
+                        operation="slides_save_success"
+                    )
+                    
+                except Exception as save_error:
+                    logger.error(
+                        message="保存生成内容失败",
+                        extra_data={
+                            "presentation_id": presentation_id,
+                            "session_token": session_token,
+                            "error": str(save_error)
+                        },
+                        operation="slides_save_error"
+                    )
+                    yield {
+                        "type": "error",
+                        "status": "保存失败",
+                        "error": f"保存生成内容失败: {str(save_error)}"
+                    }
+            
             yield {
                 "type": "complete",
                 "status": "生成完成"
@@ -190,6 +248,22 @@ class PresentationAIService(BaseAIClient):
                 "status": "生成失败",
                 "error": str(e)
             }
+
+    async def _save_slides_to_database(
+        self,
+        presentation_service,
+        presentation_id: str,
+        slides_data: List[Dict[str, Any]]
+    ) -> None:
+        """保存生成的幻灯片数据到数据库"""
+        for slide_data in slides_data:
+            await presentation_service.create_slide(
+                presentation_id=presentation_id,
+                slide_index=slide_data["slide_index"],
+                layout_type=slide_data["layout_type"],
+                content=slide_data["content"],
+                styles=slide_data["styles"]
+            )
 
     async def generate_outline_standalone(
         self,

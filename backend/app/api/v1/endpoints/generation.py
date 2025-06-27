@@ -166,8 +166,9 @@ async def stream_generation(
     async def generate_stream():
         """流式生成器"""
         try:
-            # 初始化AI服务
+            # 初始化AI服务和演示文稿服务
             ai_service = PresentationAIService()
+            presentation_service = PresentationService(db)
             
             # 从会话中获取实际的生成参数
             generation_params = session.generation_params
@@ -187,12 +188,13 @@ async def stream_generation(
             # 重构GenerationRequest对象
             generation_request = GenerationRequest(**generation_params)
             
-            # 开始流式生成
+            # 开始流式生成，传递presentation_service以支持数据保存
             async for event in ai_service.generate_content_stream(
                 generation_request, 
                 presentation_id, 
                 session_token,
-                ai_model_name
+                ai_model_name,
+                presentation_service  # 传递presentation_service
             ):
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
                 
