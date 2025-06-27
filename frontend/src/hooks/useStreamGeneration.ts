@@ -51,6 +51,17 @@ export const useStreamGeneration = ({
   const [currentSlide, setCurrentSlide] = useState(0);
   const eventSourceRef = useRef<EventSource | null>(null);
 
+  // 使用ref来跟踪SSE连接的状态，避免异步回调中的状态同步问题
+  const connectionStateRef = useRef<{
+    isCompleted: boolean;
+    shouldClose: boolean;
+    connectionId: string;
+  }>({
+    isCompleted: false,
+    shouldClose: false,
+    connectionId: "",
+  });
+
   // 初始化幻灯片
   useEffect(() => {
     const initialSlides: SlideContent[] = Array.from(
@@ -127,6 +138,11 @@ export const useStreamGeneration = ({
         setStatus("生成完成！");
         setIsGenerating(false);
         setIsCompleted(true);
+
+        // 立即标记生成完成状态
+        connectionStateRef.current.isCompleted = true;
+        connectionStateRef.current.shouldClose = true;
+
         // 延迟关闭连接，确保所有事件都被处理
         setTimeout(() => {
           if (eventSourceRef.current) {
@@ -183,6 +199,18 @@ export const useStreamGeneration = ({
     setError(null);
     setIsCompleted(false);
     setStatus("连接中...");
+
+    // 生成唯一的连接ID用于追踪
+    const connectionId = `conn_${Date.now()}_${Math.random()
+      .toString(36)
+      .substr(2, 9)}`;
+
+    // 重置连接状态
+    connectionStateRef.current = {
+      isCompleted: false,
+      shouldClose: false,
+      connectionId,
+    };
 
     // 获取认证token
     const authData = localStorage.getItem("auth_tokens");
@@ -264,34 +292,48 @@ export const useStreamGeneration = ({
         }
       };
 
-      eventSource.onerror = (error) => {
-        console.error("❌ SSE连接错误:", error);
-        console.error("📊 SSE连接状态:", eventSource.readyState);
-        console.error("📊 状态码说明:", {
-          CONNECTING: EventSource.CONNECTING,
-          OPEN: EventSource.OPEN,
-          CLOSED: EventSource.CLOSED,
-          current: eventSource.readyState,
-        });
+      eventSource.onerror = () => {
+        // 验证连接ID，防止过期连接的错误事件干扰
+        if (connectionStateRef.current.connectionId !== connectionId) {
+          console.log("⚠️ 过期连接的错误事件，忽略");
+          return;
+        }
 
-        // 检查是否是在生成完成后的正常关闭
-        if (isCompleted) {
-          console.log("ℹ️ SSE连接在生成完成后关闭");
+        const currentState = connectionStateRef.current;
+        const connectionState = eventSource.readyState;
+
+        console.log("📊 SSE错误事件详情:");
+        console.log(
+          `   连接状态: ${connectionState} (CONNECTING=${EventSource.CONNECTING}, OPEN=${EventSource.OPEN}, CLOSED=${EventSource.CLOSED})`
+        );
+        console.log(`   生成完成: ${currentState.isCompleted}`);
+        console.log(`   应该关闭: ${currentState.shouldClose}`);
+
+        // 智能判断错误类型
+        if (currentState.isCompleted && currentState.shouldClose) {
+          // 这是生成完成后的正常关闭
+          console.log("ℹ️ SSE连接在生成完成后正常关闭");
           setStatus("生成完成，连接已关闭");
-        } else {
-          // 检查连接状态
-          if (eventSource.readyState === EventSource.CONNECTING) {
-            console.log("🔄 正在重连...");
-            setStatus("正在重连...");
-          } else if (eventSource.readyState === EventSource.CLOSED) {
-            console.log("🔴 连接已关闭");
-            setError("连接已关闭，请重试");
-            setIsGenerating(false);
+        } else if (connectionState === EventSource.CONNECTING) {
+          // 连接中断，可能是网络问题
+          console.log("🔄 SSE连接中断，可能正在重连...");
+          setStatus("正在重连...");
+          setError("连接中断，正在重连...");
+        } else if (connectionState === EventSource.CLOSED) {
+          // 连接被意外关闭
+          if (currentState.shouldClose) {
+            console.log("ℹ️ SSE连接按预期关闭");
+            setStatus("连接已关闭");
           } else {
-            console.log("⚠️ 连接出现其他问题");
-            setError("连接出现问题，请重试");
+            console.log("❌ SSE连接意外关闭");
+            setError("连接意外关闭，请重试");
             setIsGenerating(false);
           }
+        } else {
+          // 其他未知错误
+          console.log("❌ SSE连接出现未知错误");
+          setError("连接出现问题，请重试");
+          setIsGenerating(false);
         }
       };
 
@@ -324,6 +366,10 @@ export const useStreamGeneration = ({
 
   const stopGeneration = useCallback(() => {
     console.log("🛑 手动停止SSE连接");
+
+    // 标记为应该关闭
+    connectionStateRef.current.shouldClose = true;
+
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
