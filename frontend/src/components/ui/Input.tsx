@@ -1,5 +1,10 @@
 import { LucideIcon } from "lucide-react";
 import React from "react";
+import {
+  BASE_STYLES,
+  combineStyles,
+  conditionalStyle,
+} from "../../lib/constants/styles";
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -18,30 +23,24 @@ const Input: React.FC<InputProps> = ({
   className = "",
   ...props
 }) => {
-  const inputClasses = [
-    "block w-full rounded-md border transition-all duration-200",
-    "text-gray-900 bg-white",
-    "placeholder-gray-400",
-    "border-gray-300 shadow-sm",
-    "focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-opacity-20 focus:outline-none",
-    "hover:border-gray-400",
-    "disabled:bg-gray-50 disabled:text-gray-500 disabled:border-gray-200 disabled:cursor-not-allowed",
-    Icon ? (iconPosition === "left" ? "pl-10 pr-3" : "pl-3 pr-10") : "px-3",
+  const iconPadding = Icon
+    ? iconPosition === "left"
+      ? "pl-10 pr-3"
+      : "pl-3 pr-10"
+    : "px-3";
+
+  const inputClasses = combineStyles(
+    BASE_STYLES.INPUT_BASE,
+    iconPadding,
     "py-2.5",
-    error
-      ? "border-red-300 focus:border-red-500 focus:ring-red-500 focus:ring-opacity-20"
-      : "",
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+    conditionalStyle(!!error, BASE_STYLES.INPUT_ERROR),
+    className
+  );
 
   return (
     <div className={fullWidth ? "w-full" : ""}>
       {label && (
-        <label className="block text-sm font-medium text-gray-800 mb-2">
-          {label}
-        </label>
+        <label className={`${BASE_STYLES.TEXT.LABEL} mb-2`}>{label}</label>
       )}
       <div className="relative">
         {Icon && iconPosition === "left" && (
@@ -57,7 +56,7 @@ const Input: React.FC<InputProps> = ({
         )}
       </div>
       {error && (
-        <p className="mt-2 text-sm text-red-500 flex items-center">
+        <p className={`mt-2 ${BASE_STYLES.TEXT.ERROR}`}>
           <span className="mr-1">⚠</span>
           {error}
         </p>

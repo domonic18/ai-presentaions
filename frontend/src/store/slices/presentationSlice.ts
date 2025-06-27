@@ -1,5 +1,10 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { presentationService } from "../../lib/api/services";
+import { DEFAULT_VALUES, ERROR_MESSAGES } from "../../lib/constants";
+import {
+  calculatePagination,
+  updatePresentationInList as updateListItem,
+} from "../../lib/utils/data-transform";
 import { Presentation, PresentationDetail } from "../../types";
 
 interface PresentationState {
@@ -21,8 +26,8 @@ const initialState: PresentationState = {
   isLoading: false,
   error: null,
   pagination: {
-    page: 1,
-    limit: 10,
+    page: DEFAULT_VALUES.PAGINATION.PAGE,
+    limit: DEFAULT_VALUES.PAGINATION.LIMIT,
     total: 0,
     total_pages: 0,
   },
@@ -100,7 +105,8 @@ const presentationSlice = createSlice({
       })
       .addCase(fetchPresentations.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || "获取演示文稿列表失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.PRESENTATION.LIST_FAILED;
       })
       // Fetch presentation detail
       .addCase(fetchPresentationDetail.pending, (state) => {
@@ -113,7 +119,8 @@ const presentationSlice = createSlice({
       })
       .addCase(fetchPresentationDetail.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || "获取演示文稿详情失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.PRESENTATION.DETAIL_FAILED;
       })
       // Delete presentation
       .addCase(deletePresentation.pending, (state) => {
@@ -125,40 +132,28 @@ const presentationSlice = createSlice({
         state.presentations = state.presentations.filter(
           (p) => p.id !== action.payload
         );
-        // 更新分页信息
-        state.pagination.total = Math.max(0, state.pagination.total - 1);
-        state.pagination.total_pages = Math.ceil(
-          state.pagination.total / state.pagination.limit
-        );
+        // 使用工具函数计算新的分页信息
+        state.pagination = calculatePagination(state.pagination);
       })
       .addCase(deletePresentation.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || "删除演示文稿失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.PRESENTATION.DELETE_FAILED;
       })
       // Update presentation
       .addCase(updatePresentation.pending, (state) => {
         state.error = null;
       })
       .addCase(updatePresentation.fulfilled, (state, action) => {
-        // 将PresentationDetail转换为Presentation用于列表显示
-        const presentationDetail = action.payload;
-        const index = state.presentations.findIndex(
-          (p) => p.id === presentationDetail.presentation.id
+        // 使用工具函数更新列表项
+        state.presentations = updateListItem(
+          state.presentations,
+          action.payload
         );
-        if (index !== -1) {
-          // 只更新基本字段，保持列表项的结构
-          state.presentations[index] = {
-            ...state.presentations[index],
-            title: presentationDetail.presentation.title,
-            description: presentationDetail.presentation.description,
-            theme_id:
-              presentationDetail.presentation.theme_settings?.name || "",
-            updated_at: presentationDetail.presentation.updated_at,
-          };
-        }
       })
       .addCase(updatePresentation.rejected, (state, action) => {
-        state.error = action.error.message || "更新演示文稿失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.PRESENTATION.UPDATE_FAILED;
       });
   },
 });

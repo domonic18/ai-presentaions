@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { authService } from "../../lib/api/services";
+import { ERROR_MESSAGES } from "../../lib/constants";
 import { AuthTokens, RegisterRequest, User } from "../../types";
 
 interface AuthState {
@@ -98,7 +99,7 @@ const authSlice = createSlice({
       .addCase(login.rejected, (state, action) => {
         state.isLoading = false;
         state.isInitialized = true;
-        state.error = action.error.message || "登录失败";
+        state.error = action.error.message || ERROR_MESSAGES.AUTH.LOGIN_FAILED;
       })
       // Register
       .addCase(register.pending, (state) => {
@@ -116,7 +117,8 @@ const authSlice = createSlice({
       .addCase(register.rejected, (state, action) => {
         state.isLoading = false;
         state.isInitialized = true;
-        state.error = action.error.message || "注册失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.AUTH.REGISTER_FAILED;
       })
       // Fetch current user
       .addCase(fetchCurrentUser.pending, (state) => {
@@ -130,7 +132,8 @@ const authSlice = createSlice({
       .addCase(fetchCurrentUser.rejected, (state, action) => {
         state.isLoading = false;
         state.isInitialized = true;
-        state.error = action.error.message || "获取用户信息失败";
+        state.error =
+          action.error.message || ERROR_MESSAGES.AUTH.USER_INFO_FAILED;
       });
   },
 });
