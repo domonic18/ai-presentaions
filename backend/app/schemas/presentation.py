@@ -4,19 +4,103 @@
 """
 
 from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Union
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
+# 基础内容模型
+class HeadingModel(BaseModel):
+    """项目标题和描述模型"""
+    heading: str = Field(..., description="项目标题")
+    description: str = Field(..., description="项目描述")
+
+
+class SlideContentModel(BaseModel):
+    """幻灯片内容基础模型"""
+    title: str = Field(..., description="幻灯片标题")
+
+
+# 各种类型的内容模型
+class Type1Content(SlideContentModel):
+    """Type 1 - 标题+描述+图片"""
+    body: str = Field(..., description="主要描述文本")
+    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
+
+
+class Type2Content(SlideContentModel):
+    """Type 2 - 标题+项目列表"""
+    body: List[HeadingModel] = Field(..., description="项目列表")
+
+
+class Type3Content(SlideContentModel):
+    """Type 3 - 标题+项目列表+图片"""
+    body: List[HeadingModel] = Field(..., description="项目列表")
+    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
+
+
+class Type4Content(SlideContentModel):
+    """Type 4 - 标题+项目列表+多图片"""
+    body: List[HeadingModel] = Field(..., description="项目列表")
+    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
+
+
+class Type5Content(SlideContentModel):
+    """Type 5 - 标题+描述+图表"""
+    body: str = Field(..., description="主要描述文本")
+    chart_data: Dict[str, Any] = Field(default={}, description="图表数据")
+
+
+class Type6Content(SlideContentModel):
+    """Type 6 - 标题+描述+项目列表"""
+    body: str = Field(..., description="主要描述文本")
+    items: List[HeadingModel] = Field(..., description="项目列表")
+
+
+class Type7Content(SlideContentModel):
+    """Type 7 - 标题+项目列表+图标"""
+    body: List[HeadingModel] = Field(..., description="项目列表")
+    icons: List[str] = Field(default=[], description="图标列表")
+
+
+class Type8Content(SlideContentModel):
+    """Type 8 - 标题+描述+项目列表+图标"""
+    body: str = Field(..., description="主要描述文本")
+    items: List[HeadingModel] = Field(..., description="项目列表")
+    icons: List[str] = Field(default=[], description="图标列表")
+
+
+class Type9Content(SlideContentModel):
+    """Type 9 - 标题+项目列表+图表"""
+    body: List[HeadingModel] = Field(..., description="项目列表")
+    chart_data: Dict[str, Any] = Field(default={}, description="图表数据")
+
+
+# 联合类型用于处理所有内容类型
+SlideContentUnion = Union[
+    Type1Content, Type2Content, Type3Content, Type4Content, Type5Content,
+    Type6Content, Type7Content, Type8Content, Type9Content
+]
+
+
+class SlideProperties(BaseModel):
+    """幻灯片属性配置"""
+    design_index: int = Field(default=1, description="设计变体索引")
+    image_position: str = Field(default="right", description="图片位置")
+    animation: Optional[str] = Field(None, description="动画效果")
+    background: Optional[str] = Field(None, description="背景设置")
+
+
 class SlideContent(BaseModel):
-    """单个幻灯片内容"""
+    """单个幻灯片内容（改进版）"""
     title: Optional[str] = None
-    content: Optional[str] = None
-    layout_type: int = 1
-    images: Optional[List[str]] = []
-    charts: Optional[List[Dict[str, Any]]] = []
-    
+    content: Optional[Union[Dict[str, Any], SlideContentUnion]] = None
+    layout_type: int = Field(default=1, ge=1, le=9, description="幻灯片类型(1-9)")
+    images: Optional[List[str]] = Field(default=[], description="图片路径列表")
+    icons: Optional[List[str]] = Field(default=[], description="图标路径列表")
+    charts: Optional[List[Dict[str, Any]]] = Field(default=[], description="图表配置列表")
+    properties: Optional[SlideProperties] = Field(default=None, description="布局属性配置")
+
 
 class PresentationBase(BaseModel):
     """幻灯片基础信息"""

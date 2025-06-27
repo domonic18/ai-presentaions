@@ -2,22 +2,31 @@
 
 import { modelService, presentationService } from "@/lib/api/services";
 import { AIModel, PresentationDetail } from "@/types";
-import { JSONContent } from "@tiptap/react";
 import {
   ArrowLeft,
   Download,
   Eye,
-  Plus,
+  Loader2,
+  Play,
   RefreshCw,
+  Settings,
   Share2,
-  Trash2,
 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
-import SlideEditor from "../../../components/editor/SlideEditor";
+import SidePanel from "../../../components/slides/SidePanel";
+import SlideContent from "../../../components/slides/SlideContent";
 import Button from "../../../components/ui/Button";
 import { useStreamGeneration } from "../../../hooks/useStreamGeneration";
 import SlidesAPI, { SlideData } from "../../../lib/api/slides";
+
+// 主题颜色配置
+const currentColors = {
+  fontFamily: "Inter, sans-serif",
+  primary: "#3B82F6",
+  secondary: "#6B7280",
+  background: "#FFFFFF",
+};
 
 const EditorPage: React.FC = () => {
   const params = useParams();
@@ -31,7 +40,6 @@ const EditorPage: React.FC = () => {
   const [selectedModel, setSelectedModel] = useState<string>("");
   const [autoStarted, setAutoStarted] = useState(false);
   const [isReadyForGeneration, setIsReadyForGeneration] = useState(false);
-  const [isViewMode, setIsViewMode] = useState(false);
 
   // 编辑器相关状态
   const [presentationData, setPresentationData] =
@@ -40,17 +48,18 @@ const EditorPage: React.FC = () => {
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isLoadingSlides, setIsLoadingSlides] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false);
+  const [autoSaveLoading, setAutoSaveLoading] = useState(false);
 
   // 使用流式生成Hook
   const {
-    slides,
+    slides: streamSlides,
     status,
     isGenerating,
     isCompleted,
     error,
-    currentSlide,
+    currentSlide: currentGeneratingSlide,
     startGeneration,
-    stopGeneration,
   } = useStreamGeneration({
     presentationId,
     sessionToken: sessionToken || "",
@@ -58,17 +67,8 @@ const EditorPage: React.FC = () => {
     initialSlideCount: 8,
   });
 
-  // 检查模式：有sessionToken是生成模式，没有是查看/编辑模式
-  useEffect(() => {
-    if (!sessionToken && presentationId) {
-      setIsViewMode(true);
-      console.log("💡 进入编辑模式，presentation ID:", presentationId);
-      loadPresentationData();
-    }
-  }, [sessionToken, presentationId]);
-
   // 加载演示文稿数据
-  const loadPresentationData = async () => {
+  const loadPresentationData = useCallback(async () => {
     if (!presentationId) return;
 
     setIsLoadingSlides(true);
@@ -94,7 +94,7 @@ const EditorPage: React.FC = () => {
             id: slide.id,
             slide_index: slide.slide_index,
             layout_type: slide.layout_type,
-            content: slide.content as JSONContent,
+            content: slide.content,
             styles: slide.styles,
             presentation_id: presentationId,
             created_at: new Date().toISOString(),
@@ -115,40 +115,143 @@ const EditorPage: React.FC = () => {
     } finally {
       setIsLoadingSlides(false);
     }
-  };
+  }, [presentationId]);
+
+  // 检查模式：有sessionToken是生成模式，没有是查看/编辑模式
+  useEffect(() => {
+    if (sessionToken) {
+      // 生成模式：等待模型加载完成后开始生成
+      console.log("💡 进入生成模式，session:", sessionToken);
+    } else {
+      // 编辑模式：直接加载现有数据
+      console.log("💡 进入编辑模式，presentation ID:", presentationId);
+      loadPresentationData();
+    }
+  }, [sessionToken, presentationId, loadPresentationData]);
+
+  // 监听流式生成的数据更新
+  useEffect(() => {
+    if (sessionToken && streamSlides && streamSlides.length > 0) {
+      // 将流式生成的数据转换为编辑器格式
+      const convertedSlides: SlideData[] = streamSlides.map((slide, index) => ({
+        id: `stream-${index}`,
+        slide_index: index,
+        layout_type: 1,
+        content: {
+          title: slide.title,
+          body: slide.content,
+        },
+        styles: {},
+        presentation_id: presentationId,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }));
+
+      setSlidesData(convertedSlides);
+      setIsLoadingSlides(false);
+
+      // 设置当前幻灯片为正在生成的幻灯片
+      if (currentGeneratingSlide !== undefined && currentGeneratingSlide >= 0) {
+        setCurrentSlideIndex(
+          Math.min(currentGeneratingSlide, convertedSlides.length - 1)
+        );
+      }
+    }
+  }, [streamSlides, currentGeneratingSlide, sessionToken, presentationId]);
+
+  // 生成完成后移除session参数
+  useEffect(() => {
+    if (isCompleted && sessionToken) {
+      console.log("🎉 生成完成，移除session参数");
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.delete("session");
+      newUrl.searchParams.delete("model");
+      window.history.replaceState({}, "", newUrl.toString());
+    }
+  }, [isCompleted, sessionToken]);
 
   // 处理幻灯片内容更新
-  const handleSlideContentChange = useCallback(
-    async (slideId: string, content: JSONContent) => {
-      try {
-        await SlidesAPI.updateSlideContent(slideId, content);
+  const handleSlideContentUpdate = useCallback(
+    async (field: string, value: string | string[]) => {
+      if (!slidesData[currentSlideIndex] || isGenerating) return;
 
-        // 更新本地状态
-        setSlidesData((prevSlides) =>
-          prevSlides.map((slide) =>
-            slide.id === slideId
-              ? { ...slide, content, updated_at: new Date().toISOString() }
-              : slide
-          )
-        );
+      const currentSlide = slidesData[currentSlideIndex];
+
+      try {
+        setAutoSaveLoading(true);
+
+        if (field === "images") {
+          // 更新整个幻灯片的图片数组
+          const updatedSlide = {
+            ...currentSlide,
+            images: value as string[],
+          };
+
+          await SlidesAPI.updateSlide(currentSlide.id, {
+            layout_type: updatedSlide.layout_type,
+            content: updatedSlide.content,
+            styles: updatedSlide.styles,
+          });
+
+          // 更新本地状态
+          setSlidesData((prevSlides) =>
+            prevSlides.map((slide, index) =>
+              index === currentSlideIndex
+                ? {
+                    ...slide,
+                    images: value as string[],
+                    updated_at: new Date().toISOString(),
+                  }
+                : slide
+            )
+          );
+        } else {
+          // 更新内容字段
+          const updatedContent = { ...currentSlide.content };
+          updatedContent[field] = value;
+
+          await SlidesAPI.updateSlide(currentSlide.id, {
+            layout_type: currentSlide.layout_type,
+            content: updatedContent,
+            styles: currentSlide.styles,
+          });
+
+          // 更新本地状态
+          setSlidesData((prevSlides) =>
+            prevSlides.map((slide, index) =>
+              index === currentSlideIndex
+                ? {
+                    ...slide,
+                    content: updatedContent,
+                    updated_at: new Date().toISOString(),
+                  }
+                : slide
+            )
+          );
+        }
       } catch (error) {
         console.error("❌ 更新幻灯片内容失败:", error);
         setEditError(error instanceof Error ? error.message : "更新失败");
+      } finally {
+        setAutoSaveLoading(false);
       }
     },
-    []
+    [slidesData, currentSlideIndex, isGenerating]
   );
 
   // 处理添加新幻灯片
   const handleAddSlide = async () => {
-    if (!presentationId) return;
+    if (!presentationId || isGenerating) return;
 
     try {
       const newSlideIndex = slidesData.length;
       const newSlide = await SlidesAPI.createSlide(presentationId, {
         slide_index: newSlideIndex,
         layout_type: 1,
-        content: { type: "doc", content: [] },
+        content: {
+          title: `新幻灯片 ${newSlideIndex + 1}`,
+          body: "点击编辑内容...",
+        },
         styles: {},
       });
 
@@ -162,7 +265,7 @@ const EditorPage: React.FC = () => {
 
   // 处理删除幻灯片
   const handleDeleteSlide = async (slideId: string, slideIndex: number) => {
-    if (slidesData.length <= 1) {
+    if (slidesData.length <= 1 || isGenerating) {
       alert("至少需要保留一张幻灯片");
       return;
     }
@@ -184,6 +287,13 @@ const EditorPage: React.FC = () => {
     }
   };
 
+  // 处理幻灯片点击
+  const handleSlideClick = (index: number) => {
+    if (!isGenerating) {
+      setCurrentSlideIndex(index);
+    }
+  };
+
   // 1. 获取模型列表
   useEffect(() => {
     const fetchAndSetModels = async () => {
@@ -199,363 +309,285 @@ const EditorPage: React.FC = () => {
 
   // 2. 当模型加载后，设置选中的模型
   useEffect(() => {
-    if (modelFromUrl) {
-      setSelectedModel(modelFromUrl);
-    } else if (availableModels.length > 0) {
-      const firstAvailableModel = availableModels.find((m) => m.is_available);
-      if (firstAvailableModel) {
-        setSelectedModel(firstAvailableModel.name);
-      } else if (availableModels[0]) {
-        setSelectedModel(availableModels[0].name);
+    if (availableModels.length > 0) {
+      if (modelFromUrl) {
+        const foundModel = availableModels.find(
+          (model) => model.name === modelFromUrl
+        );
+        if (foundModel) {
+          setSelectedModel(foundModel.name);
+          setIsReadyForGeneration(true);
+        }
+      } else {
+        // 默认选择第一个模型
+        setSelectedModel(availableModels[0]?.name || "");
+        setIsReadyForGeneration(true);
       }
     }
   }, [availableModels, modelFromUrl]);
 
-  // 3. 检查是否所有条件都满足以开始生成（仅在生成模式下）
+  // 3. 当准备好生成且有sessionToken时，自动开始生成（仅一次）
   useEffect(() => {
     if (
-      !isViewMode &&
+      isReadyForGeneration &&
       sessionToken &&
-      presentationId &&
       selectedModel &&
       !autoStarted &&
       !isGenerating
     ) {
-      setIsReadyForGeneration(true);
-    }
-  }, [
-    isViewMode,
-    sessionToken,
-    presentationId,
-    selectedModel,
-    autoStarted,
-    isGenerating,
-  ]);
-
-  // 4. 当准备好后，触发自动生成（仅在生成模式下）
-  useEffect(() => {
-    if (isReadyForGeneration && !isViewMode) {
-      console.log("✅ 所有条件满足，开始生成:", {
-        sessionToken,
-        presentationId,
-        selectedModel,
-      });
-      startGeneration();
+      console.log("🤖 自动开始生成流程");
       setAutoStarted(true);
-      setIsReadyForGeneration(false); // 重置以防重复
+      setIsLoadingSlides(true);
+      startGeneration();
     }
   }, [
     isReadyForGeneration,
-    isViewMode,
-    startGeneration,
     sessionToken,
-    presentationId,
     selectedModel,
+    autoStarted,
+    isGenerating,
+    startGeneration,
   ]);
 
+  // 处理按钮事件
   const handleBack = () => {
-    stopGeneration();
     router.push("/dashboard");
   };
 
   const handlePreview = () => {
-    // TODO: 实现预览功能
-    console.log("预览演示文稿");
+    window.open(`/play/${presentationId}`, "_blank");
   };
 
   const handleDownload = () => {
-    // TODO: 实现下载功能
-    console.log("下载演示文稿");
+    console.log("🔽 导出幻灯片");
+    // TODO: 实现导出功能
   };
 
   const handleShare = () => {
+    console.log("🔗 分享幻灯片");
     // TODO: 实现分享功能
-    console.log("分享演示文稿");
   };
 
   const handleRegenerate = async () => {
-    if (sessionToken && presentationId) {
-      // 生成模式：直接重新开始生成
-      console.log("🔄 重新生成（生成模式）");
-      startGeneration();
-    } else if (isViewMode && presentationId) {
-      // 编辑模式：需要创建新的生成任务
-      console.log("🔄 重新生成（编辑模式）");
-      try {
-        // TODO: 这里应该调用API创建新的生成任务
-        // 暂时提示功能开发中
-        alert(
-          "功能开发中：将创建新的生成会话来重新生成内容\n\n当前可以通过返回创建页面来重新生成"
-        );
-      } catch (error) {
-        console.error("❌ 创建重新生成任务失败:", error);
-        alert("创建重新生成任务失败，请稍后重试");
-      }
-    }
+    if (!selectedModel) return;
+
+    console.log("🔄 重新生成幻灯片");
+    setAutoStarted(false);
+    setIsLoadingSlides(true);
+    setSlidesData([]); // 清空现有数据
+    startGeneration();
   };
 
-  // 错误处理
-  if (!presentationId) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto p-8">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-            <h2 className="text-xl font-semibold text-red-600 mb-2">
-              参数错误
-            </h2>
-            <p className="text-gray-600 mb-4">缺少演示文稿ID参数</p>
-            <Button onClick={handleBack} variant="primary">
-              返回控制台
-            </Button>
-          </div>
-        </div>
+  // 渲染骨架屏
+  const renderSkeletonSlides = () => {
+    return Array.from({ length: 3 }).map((_, index) => (
+      <div
+        key={`skeleton-${index}`}
+        className="w-full max-w-[1280px] mx-auto mb-6"
+      >
+        <div className="aspect-video bg-gray-200 rounded-lg animate-pulse" />
       </div>
-    );
-  }
+    ));
+  };
 
-  if (error || editError) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto p-8">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-            <h2 className="text-xl font-semibold text-red-600 mb-2">
-              {isViewMode ? "加载失败" : "生成失败"}
-            </h2>
-            <p className="text-gray-600 mb-4">{error || editError}</p>
-            <div className="space-x-4">
-              <Button onClick={handleBack} variant="secondary">
-                返回控制台
-              </Button>
-              {isViewMode && (
-                <Button onClick={loadPresentationData} variant="primary">
-                  重试
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 编辑模式的UI
-  if (isViewMode) {
-    const currentSlide = slidesData[currentSlideIndex] || null;
-
-    return (
-      <div className="min-h-screen bg-gray-50">
-        {/* 顶部工具栏 */}
-        <div className="bg-white border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleBack}
-                icon={ArrowLeft}
-                iconPosition="left"
-              >
-                返回
-              </Button>
-              <div>
-                <h1 className="text-xl font-semibold text-gray-900">
-                  {presentationData?.presentation.title || "编辑演示文稿"}
-                </h1>
-                <p className="text-sm text-gray-500">
-                  {slidesData.length} 张幻灯片
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleAddSlide}
-                icon={Plus}
-                iconPosition="left"
-              >
-                添加幻灯片
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handlePreview}
-                icon={Eye}
-                iconPosition="left"
-              >
-                预览
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleDownload}
-                icon={Download}
-                iconPosition="left"
-              >
-                导出
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleShare}
-                icon={Share2}
-                iconPosition="left"
-              >
-                分享
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex h-[calc(100vh-80px)]">
-          {/* 左侧幻灯片缩略图 */}
-          <div className="w-64 bg-white border-r border-gray-200 overflow-y-auto">
-            <div className="p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-3">幻灯片</h3>
-              <div className="space-y-2">
-                {slidesData.map((slide, index) => (
-                  <div
-                    key={slide.id}
-                    className={`
-                      p-3 border rounded-lg cursor-pointer transition-all duration-200 group
-                      ${
-                        index === currentSlideIndex
-                          ? "border-blue-500 bg-blue-50"
-                          : "border-gray-200 hover:border-gray-300 bg-white"
-                      }
-                    `}
-                    onClick={() => setCurrentSlideIndex(index)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <div className="text-xs text-gray-500 mb-1">
-                          幻灯片 {index + 1}
-                        </div>
-                        <div className="text-sm text-gray-900 line-clamp-2">
-                          {slide.content?.content?.[0]?.content?.[0]?.text ||
-                            "空白幻灯片"}
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteSlide(slide.id, index);
-                        }}
-                        icon={Trash2}
-                        iconPosition="left"
-                        className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        删除
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* 右侧编辑器 */}
-          <div className="flex-1 flex flex-col">
-            <SlideEditor
-              slide={currentSlide}
-              onContentChange={handleSlideContentChange}
-              isLoading={isLoadingSlides}
-              className="flex-1"
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 生成模式的UI（保持原有逻辑）
+  // 统一的界面布局（生成模式和编辑模式）
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
+    <div className="min-h-screen bg-gray-100 flex flex-col">
+      {/* 自动保存加载状态 */}
+      {autoSaveLoading && (
+        <div className="fixed right-6 top-20 z-50 bg-white rounded-lg shadow-lg p-2 flex items-center space-x-2">
+          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+          <span className="text-sm text-gray-600">保存中...</span>
+        </div>
+      )}
+
+      {/* 头部导航 */}
+      <header className="bg-white border-b border-gray-200 px-6 py-4 z-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleBack}
-              icon={ArrowLeft}
-              iconPosition="left"
-            >
+            <Button onClick={handleBack}>
+              <ArrowLeft className="w-5 h-5 mr-2" />
               返回
             </Button>
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">
-                AI生成中...
+            <div className="flex flex-col">
+              <h1 className="text-lg font-semibold text-gray-900">
+                {presentationData?.presentation?.title ||
+                  (isGenerating ? "正在生成演示文稿..." : "编辑演示文稿")}
               </h1>
-              <p className="text-sm text-gray-500">
-                {status || "准备开始生成"}
-              </p>
+              {isGenerating && status && (
+                <p className="text-sm text-blue-600">{status}</p>
+              )}
+              {editError && <p className="text-sm text-red-600">{editError}</p>}
             </div>
           </div>
-        </div>
-      </div>
 
-      <div className="p-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold">生成进度</h2>
-              <div className="flex space-x-2">
+          <div className="flex items-center space-x-2">
+            {/* 生成模式下显示模型选择 */}
+            {sessionToken && availableModels.length > 0 && (
+              <select
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                className="px-3 py-1 border border-gray-300 rounded-md text-sm"
+                disabled={isGenerating}
+              >
+                {availableModels.map((model) => (
+                  <option key={model.name} value={model.name}>
+                    {model.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* 功能按钮 */}
+            <Button
+              onClick={handlePreview}
+              className="text-gray-700 hover:text-gray-900"
+              disabled={isGenerating || slidesData.length === 0}
+            >
+              <Eye className="w-4 h-4 mr-2" />
+              预览
+            </Button>
+            <Button
+              onClick={() => window.open(`/play/${presentationId}`, "_blank")}
+              className="text-green-700 hover:text-green-900"
+              disabled={isGenerating || slidesData.length === 0}
+            >
+              <Play className="w-4 h-4 mr-2" />
+              演示
+            </Button>
+            <Button
+              onClick={handleDownload}
+              className="text-blue-700 hover:text-blue-900"
+              disabled={isGenerating || slidesData.length === 0}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              导出
+            </Button>
+            <Button
+              onClick={handleShare}
+              className="text-purple-700 hover:text-purple-900"
+              disabled={isGenerating || slidesData.length === 0}
+            >
+              <Share2 className="w-4 h-4 mr-2" />
+              分享
+            </Button>
+            <Button
+              className="text-gray-700 hover:text-gray-900"
+              disabled={isGenerating}
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              设置
+            </Button>
+
+            {/* 重新生成按钮 */}
+            <Button
+              onClick={handleRegenerate}
+              disabled={isGenerating}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              <RefreshCw
+                className={`w-4 h-4 mr-2 ${isGenerating ? "animate-spin" : ""}`}
+              />
+              {isGenerating ? "生成中..." : "重新生成"}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* 主要内容区域 */}
+      <div
+        className="flex-1 flex overflow-hidden"
+        style={{ background: currentColors.background }}
+      >
+        {/* 左侧幻灯片导航 */}
+        <SidePanel
+          slides={slidesData}
+          selectedSlide={currentSlideIndex}
+          onSlideClick={handleSlideClick}
+          onAddSlide={handleAddSlide}
+          onDeleteSlide={handleDeleteSlide}
+          isMobilePanelOpen={isMobilePanelOpen}
+          setIsMobilePanelOpen={setIsMobilePanelOpen}
+          loading={isLoadingSlides}
+        />
+
+        {/* 右侧幻灯片编辑区域 */}
+        <div className="flex-1 h-[calc(100vh-100px)] overflow-y-auto">
+          <div className="mx-auto flex flex-col items-center justify-center p-2 sm:p-6 pt-0">
+            {isLoadingSlides || (isGenerating && slidesData.length === 0) ? (
+              // 加载状态：显示骨架屏
+              <div className="relative w-full h-[calc(100vh-120px)] mx-auto">
+                {renderSkeletonSlides()}
                 {isGenerating && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={stopGeneration}
-                  >
-                    停止生成
-                  </Button>
-                )}
-                {(isCompleted || error) && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={handleRegenerate}
-                    icon={RefreshCw}
-                    iconPosition="left"
-                  >
-                    重新生成
-                  </Button>
+                  <div className="fixed inset-0 bg-black bg-opacity-20 flex items-center justify-center z-20">
+                    <div className="bg-white rounded-lg p-6 text-center shadow-xl">
+                      <div className="text-6xl mb-4">🤖</div>
+                      <h2 className="text-xl font-bold text-gray-900 mb-2">
+                        正在生成演示文稿...
+                      </h2>
+                      <p className="text-gray-600 mb-4">
+                        {status || "AI正在为您创建精美的幻灯片"}
+                      </p>
+                      {currentGeneratingSlide !== undefined && (
+                        <p className="text-sm text-blue-600">
+                          当前正在生成第 {currentGeneratingSlide + 1} 页
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
-
-            {/* 生成状态显示 */}
-            <div className="space-y-4">
-              <div className="text-sm text-gray-600">当前状态: {status}</div>
-
-              {slides.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {slides.map((slide, index) => (
-                    <div
-                      key={index}
-                      className={`
-                        border rounded-lg p-4 transition-all duration-200
-                        ${
-                          index === currentSlide
-                            ? "border-blue-500 bg-blue-50"
-                            : "border-gray-200"
-                        }
-                      `}
-                    >
-                      <div className="text-sm font-medium text-gray-900 mb-2">
-                        幻灯片 {index + 1}
-                      </div>
-                      <div className="text-xs text-gray-600">
-                        {slide.title || "生成中..."}
-                      </div>
-                    </div>
-                  ))}
+            ) : slidesData.length > 0 ? (
+              // 有数据：显示幻灯片内容
+              slidesData.map((slide, index) => (
+                <div key={`slide-${index}-${slide.id}`} className="w-full mb-6">
+                  <SlideContent
+                    slide={slide}
+                    slideIndex={index}
+                    onContentUpdate={handleSlideContentUpdate}
+                    currentColors={currentColors}
+                  />
                 </div>
-              )}
-            </div>
+              ))
+            ) : (
+              // 无数据：显示空状态
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center">
+                  <div className="text-6xl mb-4">📄</div>
+                  <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                    暂无幻灯片
+                  </h2>
+                  <p className="text-gray-600 mb-4">开始创建您的第一张幻灯片</p>
+                  <Button onClick={handleAddSlide} disabled={isGenerating}>
+                    添加幻灯片
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* 错误状态 */}
+            {error && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-30">
+                <div className="bg-white rounded-lg p-6 max-w-md mx-4">
+                  <h3 className="text-lg font-semibold text-red-600 mb-2">
+                    生成失败
+                  </h3>
+                  <p className="text-gray-600 mb-4">{error}</p>
+                  <div className="flex space-x-2">
+                    <Button onClick={handleRegenerate} className="flex-1">
+                      重试
+                    </Button>
+                    <Button
+                      onClick={handleBack}
+                      variant="secondary"
+                      className="flex-1"
+                    >
+                      返回
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
