@@ -10,7 +10,8 @@ import {
   TrashIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
-import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
 import { fetchCurrentUser } from "../../../store/slices/authSlice";
 
@@ -116,50 +117,23 @@ const ImageDebugPage: React.FC = () => {
     },
   ];
 
-  // 当认证状态变化时更新状态信息和获取用户信息
-  useEffect(() => {
-    if (isAuthenticated && user) {
-      updateStatus(`已登录用户：${user.email}`, "success");
-      addLog(`用户认证成功：${user.email}`, "success");
-      // 自动获取可用模型
-      setTimeout(() => fetchAvailableModels(), 500);
-    } else if (isAuthenticated && !user && accessToken) {
-      // 已认证但没有用户信息，自动获取
-      dispatch(fetchCurrentUser());
-      updateStatus("正在获取用户信息...", "info");
-      addLog("正在获取用户信息...", "info");
-    } else {
-      updateStatus("请先登录系统以使用文生图功能", "error");
-      addLog("未登录状态，请先登录", "error");
-    }
-  }, [isAuthenticated, user, accessToken, dispatch]);
+  // 先定义回调函数
+  const addLog = useCallback(
+    (message: string, type: LogEntry["type"] = "info") => {
+      const timestamp = new Date().toLocaleTimeString();
+      setLogs((prev) => [...prev, { timestamp, message, type }]);
+    },
+    [setLogs]
+  );
 
-  // 自动滚动日志到底部
-  useEffect(() => {
-    if (logsContainerRef.current) {
-      logsContainerRef.current.scrollTop =
-        logsContainerRef.current.scrollHeight;
-    }
-  }, [logs]);
+  const updateStatus = useCallback(
+    (message: string, type: "info" | "success" | "error" = "info") => {
+      setStatus({ message, type });
+    },
+    [setStatus]
+  );
 
-  const addLog = (message: string, type: LogEntry["type"] = "info") => {
-    const timestamp = new Date().toLocaleTimeString();
-    setLogs((prev) => [...prev, { timestamp, message, type }]);
-  };
-
-  const updateStatus = (
-    message: string,
-    type: "info" | "success" | "error" = "info"
-  ) => {
-    setStatus({ message, type });
-  };
-
-  const clearLogs = () => {
-    setLogs([]);
-    addLog("日志已清空", "info");
-  };
-
-  const fetchAvailableModels = async () => {
+  const fetchAvailableModels = useCallback(async () => {
     if (!accessToken) {
       updateStatus("请先登录获取Token", "error");
       addLog("获取模型失败：未登录", "error");
@@ -205,6 +179,52 @@ const ImageDebugPage: React.FC = () => {
       updateStatus(`获取模型异常: ${errorMessage}`, "error");
       addLog(`❌ 获取模型异常：${errorMessage}`, "error");
     }
+  }, [
+    accessToken,
+    baseUrl,
+    addLog,
+    updateStatus,
+    setAvailableModels,
+    setSelectedModel,
+  ]);
+
+  // 当认证状态变化时更新状态信息和获取用户信息
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      updateStatus(`已登录用户：${user.email}`, "success");
+      addLog(`用户认证成功：${user.email}`, "success");
+      // 自动获取可用模型
+      setTimeout(() => fetchAvailableModels(), 500);
+    } else if (isAuthenticated && !user && accessToken) {
+      // 已认证但没有用户信息，自动获取
+      dispatch(fetchCurrentUser());
+      updateStatus("正在获取用户信息...", "info");
+      addLog("正在获取用户信息...", "info");
+    } else {
+      updateStatus("请先登录系统以使用文生图功能", "error");
+      addLog("未登录状态，请先登录", "error");
+    }
+  }, [
+    isAuthenticated,
+    user,
+    accessToken,
+    dispatch,
+    addLog,
+    updateStatus,
+    fetchAvailableModels,
+  ]);
+
+  // 自动滚动日志到底部
+  useEffect(() => {
+    if (logsContainerRef.current) {
+      logsContainerRef.current.scrollTop =
+        logsContainerRef.current.scrollHeight;
+    }
+  }, [logs]);
+
+  const clearLogs = () => {
+    setLogs([]);
+    addLog("日志已清空", "info");
   };
 
   const generateImage = async () => {
@@ -714,9 +734,11 @@ const ImageDebugPage: React.FC = () => {
               >
                 {item.status === "success" ? (
                   <div className="aspect-square bg-gray-100">
-                    <img
+                    <Image
                       src={item.imageUrl}
                       alt={item.prompt}
+                      width={400}
+                      height={400}
                       className="w-full h-full object-cover"
                     />
                   </div>

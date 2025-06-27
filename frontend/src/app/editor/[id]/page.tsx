@@ -3,6 +3,7 @@
 import { modelService } from "@/lib/api/services";
 import { AIModel } from "@/types";
 import { ArrowLeft, Download, Eye, RefreshCw, Share2 } from "lucide-react";
+import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import Button from "../../../components/ui/Button";
@@ -110,7 +111,14 @@ const EditorPage: React.FC = () => {
       setAutoStarted(true);
       setIsReadyForGeneration(false); // 重置以防重复
     }
-  }, [isReadyForGeneration, isViewMode, startGeneration]);
+  }, [
+    isReadyForGeneration,
+    isViewMode,
+    startGeneration,
+    sessionToken,
+    presentationId,
+    selectedModel,
+  ]);
 
   const handleBack = () => {
     stopGeneration();
@@ -406,9 +414,11 @@ const EditorPage: React.FC = () => {
                     {/* 图片 */}
                     {slides[currentSlide]?.image_url && (
                       <div className="mt-8">
-                        <img
+                        <Image
                           src={slides[currentSlide].image_url}
                           alt="生成的图片"
+                          width={400}
+                          height={300}
                           className="w-full max-w-md mx-auto rounded-lg shadow-sm"
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
