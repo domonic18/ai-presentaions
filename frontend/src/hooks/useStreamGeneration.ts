@@ -1,49 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-interface StreamEvent {
-  type: "status" | "chunk" | "complete" | "error";
-  status?: string;
-  chunk?: string;
-  slide_index?: number;
-  element_type?: string;
-  error?: string;
-  presentation?: {
-    id: string;
+// 统一的幻灯片数据结构，与SlideContent组件匹配
+export interface StreamSlideData {
+  id: string;
+  slide_index: number;
+  layout_type: number;
+  content: {
+    title?: string;
+    body?: string;
+    [key: string]: unknown;
   };
-}
-
-interface SlideContent {
-  title: string;
-  content: string;
-  image_url?: string;
+  styles: Record<string, unknown>;
+  images?: string[];
+  icons?: string[];
+  properties?: {
+    design_index?: number;
+    image_position?: string;
+  };
 }
 
 interface UseStreamGenerationProps {
   presentationId: string;
-  sessionToken: string;
   selectedModel?: string;
   initialSlideCount?: number;
 }
 
 interface UseStreamGenerationReturn {
-  slides: SlideContent[];
+  slides: StreamSlideData[];
   status: string;
   isGenerating: boolean;
   isCompleted: boolean;
   error: string | null;
   currentSlide: number;
-  setCurrentSlide: (index: number) => void;
   startGeneration: () => void;
   stopGeneration: () => void;
 }
 
 export const useStreamGeneration = ({
   presentationId,
-  sessionToken,
   selectedModel,
   initialSlideCount = 8,
 }: UseStreamGenerationProps): UseStreamGenerationReturn => {
-  const [slides, setSlides] = useState<SlideContent[]>([]);
+  const [slides, setSlides] = useState<StreamSlideData[]>([]);
   const [status, setStatus] = useState<string>("准备开始生成...");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -51,7 +49,7 @@ export const useStreamGeneration = ({
   const [currentSlide, setCurrentSlide] = useState(0);
   const eventSourceRef = useRef<EventSource | null>(null);
 
-  // 使用ref来跟踪SSE连接的状态，避免异步回调中的状态同步问题
+  // 使用ref来跟踪SSE连接的状态
   const connectionStateRef = useRef<{
     isCompleted: boolean;
     shouldClose: boolean;
@@ -62,129 +60,182 @@ export const useStreamGeneration = ({
     connectionId: "",
   });
 
-  // 初始化幻灯片
+  // 初始化幻灯片 - 使用统一的数据结构
   useEffect(() => {
-    const initialSlides: SlideContent[] = Array.from(
+    const initialSlides: StreamSlideData[] = Array.from(
       { length: initialSlideCount },
       (_, i) => ({
-        title: `幻灯片 ${i + 1}`,
-        content: "正在生成内容...",
+        id: `temp-slide-${i}`,
+        slide_index: i,
+        layout_type: 1, // 默认布局
+        content: {
+          title: `幻灯片 ${i + 1}`,
+          body: "正在生成内容...",
+        },
+        styles: {},
+        images: [],
+        icons: [],
+        properties: {
+          design_index: 0,
+          image_position: "right",
+        },
       })
     );
     setSlides(initialSlides);
     console.log("🎬 初始化幻灯片:", initialSlides.length, "页");
   }, [initialSlideCount]);
 
-  const handleStreamEvent = useCallback((event: StreamEvent) => {
-    console.log("📨 收到SSE事件:", event);
+  // 处理SSE消息 - 支持打字机效果
+  const handleSSEMessage = useCallback((event: MessageEvent) => {
+    const connectionId = connectionStateRef.current.connectionId;
+    console.log(`📨 收到SSE事件 [${connectionId}]:`, event.data);
 
-    switch (event.type) {
-      case "status":
-        setStatus(event.status || "处理中...");
-        console.log("📊 状态更新:", event.status);
-        break;
+    try {
+      const data = JSON.parse(event.data);
+      console.log("✅ 解析后的数据:", data);
 
-      case "chunk":
-        if (event.slide_index !== undefined && event.chunk) {
-          console.log(
-            `📝 更新第${event.slide_index + 1}页 ${event.element_type}:`,
-            event.chunk.slice(0, 50) + "..."
-          );
-          setSlides((prevSlides) => {
-            const newSlides = [...prevSlides];
-            const slideIndex = event.slide_index!;
+      if (data.type === "chunk") {
+        const { slide_index, element_type, chunk, layout_type } = data;
+        console.log(
+          `📝 更新第${slide_index + 1}页 ${element_type}: ${chunk.substring(
+            0,
+            50
+          )}...`
+        );
 
-            // 确保slideIndex在有效范围内
-            if (slideIndex >= 0 && slideIndex < newSlides.length) {
-              if (event.element_type === "title") {
-                // 流式更新标题
-                const currentTitle = newSlides[slideIndex].title;
-                const isInitialTitle =
-                  currentTitle === `幻灯片 ${slideIndex + 1}`;
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  title: isInitialTitle
-                    ? event.chunk!
-                    : currentTitle + event.chunk!,
-                };
-              } else if (event.element_type === "content") {
-                // 流式更新内容
-                const currentContent = newSlides[slideIndex].content;
-                const isInitialContent = currentContent === "正在生成内容...";
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  content: isInitialContent
-                    ? event.chunk!
-                    : currentContent + event.chunk!,
-                };
-              } else if (event.element_type === "image") {
-                // 添加图片
-                newSlides[slideIndex] = {
-                  ...newSlides[slideIndex],
-                  image_url: event.chunk!,
-                };
-              }
-
-              // 自动切换到当前生成的幻灯片
-              setCurrentSlide(slideIndex);
+        setSlides((prevSlides) => {
+          const newSlides = [...prevSlides];
+          if (slide_index >= 0 && slide_index < newSlides.length) {
+            // 更新布局类型
+            if (layout_type !== undefined) {
+              newSlides[slide_index] = {
+                ...newSlides[slide_index],
+                layout_type: layout_type,
+              };
             }
-            return newSlides;
-          });
-        }
-        break;
 
-      case "complete":
+            // 更新内容 - 支持打字机效果
+            if (element_type === "title") {
+              newSlides[slide_index] = {
+                ...newSlides[slide_index],
+                content: {
+                  ...newSlides[slide_index].content,
+                  title: chunk,
+                },
+              };
+            } else if (element_type === "content" || element_type === "body") {
+              newSlides[slide_index] = {
+                ...newSlides[slide_index],
+                content: {
+                  ...newSlides[slide_index].content,
+                  body: chunk,
+                },
+              };
+            } else if (element_type === "image") {
+              newSlides[slide_index] = {
+                ...newSlides[slide_index],
+                images: [chunk],
+              };
+            }
+            setCurrentSlide(slide_index);
+          }
+          return newSlides;
+        });
+      } else if (data.type === "slide_start") {
+        // 幻灯片开始生成
+        const { slide_index, layout_type } = data;
+        console.log(
+          `🎬 开始生成第${slide_index + 1}页，布局类型：${layout_type}`
+        );
+
+        setSlides((prevSlides) => {
+          const newSlides = [...prevSlides];
+          if (slide_index >= 0 && slide_index < newSlides.length) {
+            newSlides[slide_index] = {
+              ...newSlides[slide_index],
+              layout_type: layout_type || 1,
+              content: {
+                title: "",
+                body: "",
+              },
+            };
+          }
+          return newSlides;
+        });
+        setCurrentSlide(slide_index);
+      } else if (data.type === "status") {
+        console.log("📊 状态更新:", data.status);
+        setStatus(data.status);
+      } else if (data.type === "complete") {
         console.log("✅ 生成完成!");
-        setStatus("生成完成！");
-        setIsGenerating(false);
+        setStatus("生成完成");
         setIsCompleted(true);
+        setIsGenerating(false);
 
-        // 立即标记生成完成状态
+        // 标记连接应该关闭
         connectionStateRef.current.isCompleted = true;
         connectionStateRef.current.shouldClose = true;
 
-        // 延迟关闭连接，确保所有事件都被处理
-        setTimeout(() => {
-          if (eventSourceRef.current) {
-            console.log("🔌 SSE连接正常结束");
-            eventSourceRef.current.close();
-            eventSourceRef.current = null;
-          }
-        }, 100);
-        break;
-
-      case "error":
-        const errorMessage =
-          event.error || event.status || "生成过程中出现错误";
-        console.error("❌ SSE错误事件:", errorMessage);
-
-        // 检查是否是单页错误（可以继续其他页面的生成）
-        const isPartialError =
-          event.status && event.status.includes("页生成失败");
-
-        if (isPartialError) {
-          // 单页错误，不停止整个生成流程，只显示警告
-          console.warn("⚠️ 单页生成失败，继续其他页面:", errorMessage);
-          setStatus(errorMessage);
-        } else {
-          // 严重错误，停止整个生成流程
-          setError(errorMessage);
-          setIsGenerating(false);
-          if (eventSourceRef.current) {
-            eventSourceRef.current.close();
-            eventSourceRef.current = null;
-          }
+        // 关闭SSE连接
+        if (eventSourceRef.current) {
+          eventSourceRef.current.close();
+          eventSourceRef.current = null;
+          console.log("🔌 SSE连接正常结束");
         }
-        break;
+      } else if (data.type === "error") {
+        console.error("❌ 生成错误:", data.error);
+        setError(data.error || "生成过程中出现错误");
+        setIsGenerating(false);
+
+        if (eventSourceRef.current) {
+          eventSourceRef.current.close();
+          eventSourceRef.current = null;
+        }
+      }
+    } catch (parseError) {
+      console.error("❌ 解析SSE消息失败:", parseError, "原始数据:", event.data);
+    }
+  }, []);
+
+  // 处理SSE错误
+  const handleSSEError = useCallback((event: Event) => {
+    const connectionId = connectionStateRef.current.connectionId;
+    console.log(`📊 SSE错误事件详情 [${connectionId}]:`);
+    console.log(
+      "   连接状态:",
+      eventSourceRef.current?.readyState,
+      "(CONNECTING=0, OPEN=1, CLOSED=2)"
+    );
+    console.log("   错误事件:", event);
+    console.log("   生成完成:", connectionStateRef.current.isCompleted);
+    console.log("   应该关闭:", connectionStateRef.current.shouldClose);
+
+    // 如果是正常完成后的关闭，不报错
+    if (
+      connectionStateRef.current.isCompleted &&
+      connectionStateRef.current.shouldClose
+    ) {
+      console.log("ℹ️ SSE连接在生成完成后正常关闭");
+      return;
+    }
+
+    // 其他情况视为错误
+    console.error("❌ SSE连接发生错误");
+    setError("连接中断，请重试");
+    setIsGenerating(false);
+
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
     }
   }, []);
 
   const startGeneration = useCallback(() => {
     console.log("🚀 开始SSE流式生成...");
 
-    if (!sessionToken || !presentationId) {
-      console.error("❌ 缺少会话参数:", { sessionToken, presentationId });
-      setError("缺少会话参数");
+    if (!presentationId) {
+      console.error("❌ 缺少演示文稿ID:", { presentationId });
+      setError("缺少演示文稿ID");
       return;
     }
 
@@ -238,9 +289,8 @@ export const useStreamGeneration = ({
       return;
     }
 
-    // 构建SSE URL - 修复路径问题，使用正确的后端路由路径
-    const baseUrl = "http://localhost:8000/api/v1"; // 开发模式直接连接后端
-
+    // 构建SSE URL
+    const baseUrl = "http://localhost:8000/api/v1";
     const params = new URLSearchParams({
       presentation_id: presentationId,
       access_token: accessToken,
@@ -250,133 +300,45 @@ export const useStreamGeneration = ({
       params.append("ai_model_name", selectedModel);
     }
 
-    // 修复：使用正确的路由路径，保持/generate/stream/前缀
-    const sseUrl = `${baseUrl}/generate/stream/${sessionToken}?${params.toString()}`;
+    const streamUrl = `${baseUrl}/generate/stream?${params.toString()}`;
 
-    console.log("🔗 SSE连接URL:", sseUrl);
-    console.log("📋 连接参数:", {
-      presentationId,
-      sessionToken,
-      selectedModel,
-      hasAccessToken: !!accessToken,
-    });
+    console.log(`🌊 开始SSE连接 [${connectionId}]:`, streamUrl);
 
     try {
-      console.log("🎯 创建EventSource实例...");
-      const eventSource = new EventSource(sseUrl);
+      const eventSource = new EventSource(streamUrl);
       eventSourceRef.current = eventSource;
 
-      console.log("📡 EventSource已创建，当前状态:", eventSource.readyState);
-      console.log("📊 EventSource状态码说明:", {
-        CONNECTING: EventSource.CONNECTING,
-        OPEN: EventSource.OPEN,
-        CLOSED: EventSource.CLOSED,
-      });
+      eventSource.onmessage = handleSSEMessage;
+      eventSource.onerror = handleSSEError;
 
       eventSource.onopen = () => {
-        console.log("✅ SSE连接已建立");
-        console.log("📊 连接状态:", eventSource.readyState);
-        setStatus("连接成功，开始生成...");
-        clearTimeout(timeout);
+        console.log(`✅ SSE连接已建立 [${connectionId}]`);
+        setStatus("连接已建立，开始生成...");
       };
-
-      eventSource.onmessage = (event) => {
-        console.log("📨 收到SSE原始消息:", event.data);
-        try {
-          const data: StreamEvent = JSON.parse(event.data);
-          console.log("✅ 解析后的数据:", data);
-          handleStreamEvent(data);
-        } catch (err) {
-          console.error("❌ 解析SSE事件失败:", err, "原始数据:", event.data);
-          setError("数据解析错误");
-        }
-      };
-
-      eventSource.onerror = () => {
-        // 验证连接ID，防止过期连接的错误事件干扰
-        if (connectionStateRef.current.connectionId !== connectionId) {
-          console.log("⚠️ 过期连接的错误事件，忽略");
-          return;
-        }
-
-        const currentState = connectionStateRef.current;
-        const connectionState = eventSource.readyState;
-
-        console.log("📊 SSE错误事件详情:");
-        console.log(
-          `   连接状态: ${connectionState} (CONNECTING=${EventSource.CONNECTING}, OPEN=${EventSource.OPEN}, CLOSED=${EventSource.CLOSED})`
-        );
-        console.log(`   生成完成: ${currentState.isCompleted}`);
-        console.log(`   应该关闭: ${currentState.shouldClose}`);
-
-        // 智能判断错误类型
-        if (currentState.isCompleted && currentState.shouldClose) {
-          // 这是生成完成后的正常关闭
-          console.log("ℹ️ SSE连接在生成完成后正常关闭");
-          setStatus("生成完成，连接已关闭");
-        } else if (connectionState === EventSource.CONNECTING) {
-          // 连接中断，可能是网络问题
-          console.log("🔄 SSE连接中断，可能正在重连...");
-          setStatus("正在重连...");
-          setError("连接中断，正在重连...");
-        } else if (connectionState === EventSource.CLOSED) {
-          // 连接被意外关闭
-          if (currentState.shouldClose) {
-            console.log("ℹ️ SSE连接按预期关闭");
-            setStatus("连接已关闭");
-          } else {
-            console.log("❌ SSE连接意外关闭");
-            setError("连接意外关闭，请重试");
-            setIsGenerating(false);
-          }
-        } else {
-          // 其他未知错误
-          console.log("❌ SSE连接出现未知错误");
-          setError("连接出现问题，请重试");
-          setIsGenerating(false);
-        }
-      };
-
-      // 连接超时检测
-      const timeout = setTimeout(() => {
-        console.log("⏰ 检查连接超时，当前状态:", eventSource.readyState);
-        if (
-          eventSourceRef.current &&
-          eventSourceRef.current.readyState === EventSource.CONNECTING
-        ) {
-          console.error("⏱️ SSE连接超时");
-          setError("连接超时，请检查网络或后端服务");
-          setIsGenerating(false);
-          eventSourceRef.current.close();
-          eventSourceRef.current = null;
-        }
-      }, 15000); // 15秒超时
-    } catch (err) {
-      console.error("❌ 创建SSE连接失败:", err);
+    } catch (error) {
+      console.error(`❌ 创建SSE连接失败 [${connectionId}]:`, error);
       setError("无法建立连接，请重试");
       setIsGenerating(false);
     }
-  }, [presentationId, sessionToken, selectedModel, handleStreamEvent]);
+  }, [presentationId, selectedModel, handleSSEMessage, handleSSEError]);
 
   const stopGeneration = useCallback(() => {
-    console.log("🛑 手动停止SSE连接");
-
-    // 标记为应该关闭
-    connectionStateRef.current.shouldClose = true;
+    console.log("🛑 手动停止生成");
 
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
     }
+
     setIsGenerating(false);
-    setStatus("已停止生成");
+    setStatus("已停止");
   }, []);
 
-  // 清理函数
+  // 组件卸载时清理
   useEffect(() => {
     return () => {
       if (eventSourceRef.current) {
-        console.log("🧹 清理SSE连接");
+        console.log("🧹 组件卸载，清理SSE连接");
         eventSourceRef.current.close();
         eventSourceRef.current = null;
       }
@@ -390,7 +352,6 @@ export const useStreamGeneration = ({
     isCompleted,
     error,
     currentSlide,
-    setCurrentSlide,
     startGeneration,
     stopGeneration,
   };

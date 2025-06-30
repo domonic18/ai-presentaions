@@ -4,7 +4,6 @@ import type {
   AuthTokens,
   GenerateRequest,
   GenerateResponse,
-  GenerationStatus,
   IconSearchRequest,
   IconSearchResponse,
   OutlineResponse,
@@ -153,13 +152,13 @@ export const presentationService = {
     return response.data as OutlineResponse;
   },
 
-  // AI生成演示文稿
+  // AI生成演示文稿 - 参考Presenton的POST /ppt/generate/data
   generate: async (data: GenerateRequest): Promise<GenerateResponse> => {
     const response = await apiClient.post<GenerateResponse>(
-      "/generate/create",
+      "/generate/data", // 更新路径
       data,
       {
-        timeout: 60000, // 1分钟超时，创建生成任务的操作相对较快
+        timeout: 60000,
       }
     );
 
@@ -170,29 +169,20 @@ export const presentationService = {
     return response.data as GenerateResponse;
   },
 
-  // 获取生成状态
-  getGenerationStatus: async (
-    sessionToken: string
-  ): Promise<GenerationStatus> => {
-    const response = await apiClient.get<GenerationStatus>(
-      `/generate/status/${sessionToken}`
-    );
-
-    if (response.error) {
-      throw new Error(response.error.message);
-    }
-
-    return response.data as GenerationStatus;
-  },
-
+  // 创建流式连接 - 参考Presenton的GET /ppt/generate/stream
   createStreamConnection: (
     presentationId: string,
-    sessionToken: string
+    aiModelName?: string
   ): EventSource => {
-    return apiClient.createSSEConnection("/generate/stream", {
+    const params: Record<string, string> = {
       presentation_id: presentationId,
-      session_token: sessionToken,
-    });
+    };
+
+    if (aiModelName) {
+      params.ai_model_name = aiModelName;
+    }
+
+    return apiClient.createSSEConnection("/generate/stream", params);
   },
 };
 

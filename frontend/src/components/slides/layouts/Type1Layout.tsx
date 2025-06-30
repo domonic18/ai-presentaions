@@ -2,6 +2,7 @@
 
 import React from "react";
 import EditableText from "../../editor/EditableText";
+import TypewriterText from "../../ui/TypewriterText";
 import ImageEditor from "../elements/ImageEditor";
 
 interface Type1LayoutProps {
@@ -22,6 +23,8 @@ interface Type1LayoutProps {
     secondary?: string;
     background?: string;
   };
+  isGenerating?: boolean;
+  isCurrentSlide?: boolean;
 }
 
 const Type1Layout: React.FC<Type1LayoutProps> = ({
@@ -34,6 +37,8 @@ const Type1Layout: React.FC<Type1LayoutProps> = ({
   properties,
   onContentUpdate,
   currentColors,
+  isGenerating = false,
+  isCurrentSlide = false,
 }) => {
   const handleTitleUpdate = (content: string) => {
     if (onContentUpdate) {
@@ -49,6 +54,26 @@ const Type1Layout: React.FC<Type1LayoutProps> = ({
 
   const imagePosition = properties?.image_position || "right";
   const isImageLeft = imagePosition === "left";
+
+  // 生成模式下的文本显示组件
+  const GeneratingText: React.FC<{
+    text: string;
+    type: "title" | "description";
+    className: string;
+  }> = ({ text, type, className }) => {
+    if (isGenerating && isCurrentSlide) {
+      return (
+        <TypewriterText
+          text={text}
+          speed={type === "title" ? 80 : 50}
+          className={className}
+          showCursor={true}
+          isActive={true}
+        />
+      );
+    }
+    return <span className={className}>{text}</span>;
+  };
 
   return (
     <div
@@ -74,39 +99,89 @@ const Type1Layout: React.FC<Type1LayoutProps> = ({
             isImageLeft ? "lg:col-start-2" : ""
           }`}
         >
-          <EditableText
-            slideIndex={slideIndex}
-            elementId={`slide-${slideIndex}-title`}
-            type="title"
-            content={title}
-            onUpdate={handleTitleUpdate}
-          />
-          <EditableText
-            slideIndex={slideIndex}
-            elementId={`slide-${slideIndex}-description-body`}
-            type="description-body"
-            content={description}
-            onUpdate={handleDescriptionUpdate}
-          />
+          {/* 标题 */}
+          <div className="w-full">
+            {isGenerating ? (
+              <h1 className="slide-title text-xl sm:text-2xl lg:text-[40px] leading-[36px] lg:leading-[48px] font-bold text-gray-900">
+                <GeneratingText text={title || ""} type="title" className="" />
+              </h1>
+            ) : (
+              <EditableText
+                slideIndex={slideIndex}
+                elementId={`slide-${slideIndex}-title`}
+                type="title"
+                content={title}
+                onUpdate={handleTitleUpdate}
+              />
+            )}
+          </div>
+
+          {/* 描述内容 */}
+          <div className="w-full">
+            {isGenerating ? (
+              <div className="slide-description text-sm sm:text-base lg:text-[20px] leading-[20px] lg:leading-[30px] font-normal text-gray-800">
+                <GeneratingText
+                  text={description || ""}
+                  type="description"
+                  className=""
+                />
+              </div>
+            ) : (
+              <EditableText
+                slideIndex={slideIndex}
+                elementId={`slide-${slideIndex}-description-body`}
+                type="description-body"
+                content={description}
+                onUpdate={handleDescriptionUpdate}
+              />
+            )}
+          </div>
         </div>
 
         {/* 图片区域 */}
         <div className={`${isImageLeft ? "lg:col-start-1" : ""}`}>
-          <ImageEditor
-            elementId={`slide-${slideIndex}-image`}
-            slideIndex={slideIndex}
-            initialImage={images[0]}
-            title={title}
-            promptContent={imagePrompts?.[0]}
-            properties={properties}
-            onImageUpdate={(imageUrl) => {
-              if (onContentUpdate) {
-                onContentUpdate("images", [imageUrl]);
-              }
-            }}
-          />
+          {isGenerating ? (
+            <div className="w-full aspect-video bg-gray-100 rounded-lg flex items-center justify-center">
+              {images[0] ? (
+                <img
+                  src={images[0]}
+                  alt={title}
+                  className="w-full h-full object-cover rounded-lg"
+                  onLoad={() => console.log("图片加载完成")}
+                  onError={() => console.log("图片加载失败")}
+                />
+              ) : (
+                <div className="text-gray-400 text-center">
+                  <div className="text-4xl mb-2">🎨</div>
+                  <p>正在生成图片...</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <ImageEditor
+              elementId={`slide-${slideIndex}-image`}
+              slideIndex={slideIndex}
+              initialImage={images[0]}
+              title={title}
+              promptContent={imagePrompts?.[0]}
+              properties={properties}
+              onImageUpdate={(imageUrl) => {
+                if (onContentUpdate) {
+                  onContentUpdate("images", [imageUrl]);
+                }
+              }}
+            />
+          )}
         </div>
       </div>
+
+      {/* 生成状态指示器 */}
+      {isGenerating && isCurrentSlide && (
+        <div className="absolute top-4 right-4 flex items-center gap-2 bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-sm">
+          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+          正在生成...
+        </div>
+      )}
     </div>
   );
 };

@@ -27,6 +27,8 @@ interface SidePanelProps {
   isMobilePanelOpen?: boolean;
   setIsMobilePanelOpen?: (value: boolean) => void;
   loading?: boolean;
+  isGenerating?: boolean;
+  currentGeneratingSlide?: number;
 }
 
 const SidePanel: React.FC<SidePanelProps> = ({
@@ -38,6 +40,8 @@ const SidePanel: React.FC<SidePanelProps> = ({
   isMobilePanelOpen = false,
   setIsMobilePanelOpen,
   loading = false,
+  isGenerating = false,
+  currentGeneratingSlide = -1,
 }) => {
   const [isOpen, setIsOpen] = useState(true);
   const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
@@ -60,6 +64,10 @@ const SidePanel: React.FC<SidePanelProps> = ({
     const description = slide.content?.body || "";
     const image = slide.images?.[0] || "";
 
+    // 判断当前幻灯片是否正在生成
+    const isCurrentlyGenerating =
+      isGenerating && index === currentGeneratingSlide;
+
     // 根据幻灯片类型渲染不同的缩略图
     switch (slide.layout_type) {
       case 1:
@@ -71,6 +79,7 @@ const SidePanel: React.FC<SidePanelProps> = ({
             image={image}
             isSelected={selectedSlide === index}
             onClick={() => onSlideClick(index)}
+            isGenerating={isCurrentlyGenerating}
           />
         );
     }

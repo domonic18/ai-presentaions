@@ -276,8 +276,10 @@ const CreatePage: React.FC = () => {
       );
       console.log("✅ 生成任务创建成功:", generateResult);
 
-      // 跳转到编辑器，使用生成任务返回的presentation_id
-      const editorUrl = `${ROUTES.EDITOR}/${generateResult.presentation_id}?session=${generateResult.session_token}&model=${selectedModel}`;
+      // 跳转到编辑器，使用生成模式 - 参考重构后的架构
+      const editorUrl = `${ROUTES.EDITOR}/${
+        generateResult.presentation_id
+      }?generate=true&model=${encodeURIComponent(selectedModel)}`;
       console.log("🔗 跳转到编辑器:", editorUrl);
       router.push(editorUrl);
     } catch (error) {

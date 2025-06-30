@@ -204,6 +204,13 @@ class GenerationRequest(BaseModel):
     }
 
 
+class OutlineResponse(BaseModel):
+    """大纲生成响应"""
+    outline: List[OutlineItem] = Field(..., description="生成的大纲列表")
+    slide_count: int = Field(..., description="实际生成的幻灯片数量")
+    status: str = Field(default="success", description="生成状态")
+
+
 class GenerationResponse(BaseModel):
     """生成响应"""
     presentation_id: str
