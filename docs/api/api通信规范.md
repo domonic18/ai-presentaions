@@ -137,6 +137,7 @@ GET /presentations
     {
       "id": "uuid",
       "title": "幻灯片标题",
+      "description": "幻灯片描述",
       "theme_id": "default",
       "user_id": "uuid",
       "slide_count": 10,
@@ -154,6 +155,35 @@ GET /presentations
 }
 ```
 
+### 创建演示文稿
+```http
+POST /presentations
+```
+
+**请求体**:
+```json
+{
+  "title": "新的演示文稿",
+  "description": "演示文稿描述",
+  "theme_id": "default"
+}
+```
+
+**响应** (状态码: 201):
+```json
+{
+  "id": "uuid",
+  "title": "新的演示文稿",
+  "description": "演示文稿描述",
+  "theme_id": "default",
+  "user_id": "uuid",
+  "slide_count": 0,
+  "is_public": false,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
+}
+```
+
 ### 获取演示文稿详情
 ```http
 GET /presentations/{presentation_id}
@@ -168,6 +198,7 @@ GET /presentations/{presentation_id}
   "presentation": {
     "id": "uuid",
     "title": "幻灯片标题",
+    "description": "幻灯片描述",
     "theme_settings": {
       "name": "default",
       "colors": {
@@ -193,6 +224,119 @@ GET /presentations/{presentation_id}
   ]
 }
 ```
+
+### 更新演示文稿
+```http
+PUT /presentations/{presentation_id}
+```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
+
+**请求体**:
+```json
+{
+  "title": "更新的标题",
+  "description": "更新的描述",
+  "theme_id": "business"
+}
+```
+
+**响应**: 返回更新后的演示文稿详情（同获取详情接口格式）
+
+### 删除演示文稿
+```http
+DELETE /presentations/{presentation_id}
+```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
+
+**响应**: 状态码 204 (无内容)
+
+## 幻灯片编辑接口
+
+### 创建幻灯片
+```http
+POST /presentations/{presentation_id}/slides
+```
+
+**路径参数**:
+- `presentation_id`: 演示文稿ID
+
+**请求体**:
+```json
+{
+  "slide_index": 0,
+  "layout_type": 1,
+  "content": {
+    "title": "幻灯片标题",
+    "body": "幻灯片内容"
+  },
+  "styles": {}
+}
+```
+
+**响应** (状态码: 201):
+```json
+{
+  "id": "uuid",
+  "slide_index": 0,
+  "layout_type": 1,
+  "content": {
+    "title": "幻灯片标题",
+    "body": "幻灯片内容"
+  },
+  "styles": {},
+  "presentation_id": "uuid",
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
+}
+```
+
+### 获取单个幻灯片
+```http
+GET /slides/{slide_id}
+```
+
+**路径参数**:
+- `slide_id`: 幻灯片ID
+
+**响应**: 返回幻灯片详情（同创建响应格式）
+
+### 更新幻灯片
+```http
+PUT /slides/{slide_id}
+```
+
+**路径参数**:
+- `slide_id`: 幻灯片ID
+
+**请求体**:
+```json
+{
+  "layout_type": 2,
+  "content": {
+    "title": "更新的标题",
+    "body": "更新的内容"
+  },
+  "styles": {
+    "background": "#ffffff"
+  }
+}
+```
+
+**响应**: 返回更新后的幻灯片详情
+
+### 删除幻灯片
+```http
+DELETE /slides/{slide_id}
+```
+
+**路径参数**:
+- `slide_id`: 幻灯片ID
+
+**响应**: 状态码 204 (无内容)
 
 ### 更新演示文稿封面
 ```http
@@ -353,10 +497,12 @@ GET /models/defaults
 
 ## AI生成接口
 
-### 创建生成任务
+### 创建生成数据任务
 ```http
-POST /generate/create
+POST /generate/data
 ```
+
+**说明**: 创建演示文稿并启动后台生成任务 - 参考Presenton的POST /ppt/generate/data
 
 **请求体**:
 ```json
@@ -367,7 +513,20 @@ POST /generate/create
   "theme": "professional",
   "language": "zh-CN",
   "tone": "educational",
-  "ai_model_name": "qwen-max"
+  "ai_model_name": "qwen-max",
+  "outline": [
+    {
+      "slide_index": 0,
+      "title": "AI教育概述",
+      "points": ["人工智能基础", "教育应用现状"],
+      "slide_type": 1,
+      "needs_image": true
+    }
+  ],
+  "generation_options": {
+    "include_images": true,
+    "include_charts": false
+  }
 }
 ```
 
@@ -379,37 +538,38 @@ POST /generate/create
 - `language`: 枚举值，可选，["zh-CN", "en-US", "ja-JP"]，默认 "zh-CN"
 - `tone`: 字符串，可选，语调风格
 - `ai_model_name`: 字符串，可选，指定AI模型
-
-**⚠️ 重要变更**: 
-- 移除了 `description` 字段，所有描述性内容应包含在 `input_content` 中
-- 新增了字段最小长度验证，防止空字符串输入
+- `outline`: 数组，可选，如果提供则使用，否则后端生成
+- `generation_options`: 对象，可选，生成选项配置
 
 **响应**:
 ```json
 {
   "presentation_id": "uuid",
-  "session_token": "session_uuid",
+  "session_token": "",
   "status": "created"
 }
 ```
 
+**⚠️ 重要变更**: 
+- 新架构不再使用 `session_token`，该字段为空字符串
+- 移除了 `description` 字段，所有描述性内容应包含在 `input_content` 中
+- 支持预定义大纲或自动生成大纲
+
 ### 流式生成接口 (SSE)
 ```http
-GET /generate/stream/{session_token}
+GET /generate/stream
 ```
 
-**路径参数**:
-- `session_token`: 生成会话令牌
+**说明**: 流式生成接口 - 参考Presenton的GET /ppt/generate/stream
 
 **查询参数**:
-- `presentation_id`: 演示文稿ID (可选，如果不提供则使用会话中的ID)
-- `ai_model_name`: 指定使用的AI模型名称 (可选)
-
-**说明**: 该接口使用Server-Sent Events (SSE) 协议进行流式输出
+- `presentation_id`: 演示文稿ID，必填
+- `ai_model_name`: 指定使用的AI模型名称，可选
+- `access_token`: 访问令牌，可选（如果无法通过Header传递认证）
 
 **请求头**:
 ```
-Last-Event-ID: 12345  # 可选，用于断点续传
+Authorization: Bearer <token>
 ```
 
 **响应头**:
@@ -420,227 +580,24 @@ Connection: keep-alive
 Access-Control-Allow-Origin: *
 ```
 
-## SSE事件规范
-
-### 事件类型定义
-所有SSE事件必须严格按照以下格式发送，不允许使用其他变体：
-
-| 事件类型 | 说明 | 必需字段 | 可选字段 |
-|---------|------|----------|----------|
-| `status` | 状态更新消息 | `type`, `status` | - |
-| `chunk` | 内容块消息 | `type`, `chunk`, `slide_index`, `element_type` | - |
-| `complete` | 生成完成消息 | `type` | `status`, `presentation` |
-| `error` | 错误消息 | `type`, `error` | `status` |
-
-### 具体事件格式
-
-#### 1. 状态更新消息 (`status`)
-```
-data: {
-  "type": "status",
-  "status": "正在分析输入内容..."
-}
-```
-
-**状态值规范**:
-- `"开始准备生成内容..."`
-- `"正在生成大纲..."`
-- `"大纲生成完成..."`
-- `"正在生成第 N 页内容..."`
-- `"正在为第 N 页生成图片..."`
-- `"第 N 页图片生成失败，继续生成其他内容..."`
-
-#### 2. 内容块消息 (`chunk`)
-```
-data: {
-  "type": "chunk",
-  "chunk": "这是生成的文本片段",
-  "slide_index": 0,
-  "element_type": "title"
-}
-```
-
-**element_type 规范**:
-- `"title"`: 幻灯片标题
-- `"content"`: 幻灯片内容
-- `"image"`: 图片URL
-
-#### 3. 生成完成消息 (`complete`)
-```
-data: {
-  "type": "complete",
-  "status": "生成完成"
-}
-```
-
-**可选扩展格式**:
-```
-data: {
-  "type": "complete",
-  "status": "生成完成",
-  "presentation": {
-    "id": "uuid"
-  }
-}
-```
-
-#### 4. 错误消息 (`error`)
-```
-data: {
-  "type": "error",
-  "error": "具体错误信息",
-  "status": "第 N 页生成失败"
-}
-```
-
-### 事件发送规范
-
-#### 生成流程中的标准事件序列
-1. **开始阶段**: `status` → "开始准备生成内容..."
-2. **大纲阶段**: `status` → "正在生成大纲..." → `status` → "大纲生成完成..."
-3. **内容生成阶段**: 
-   - 对每一页: `status` → "正在生成第 N 页内容..."
-   - 标题生成: `chunk` (element_type: "title")
-   - 内容生成: `chunk` (element_type: "content")
-   - 图片生成: `status` → "正在为第 N 页生成图片..." → `chunk` (element_type: "image")
-4. **完成阶段**: `complete` → "生成完成"
-
-#### 错误处理规范
-- **单页错误**: 发送 `error` 事件但继续生成其他页面
-- **严重错误**: 发送 `error` 事件并终止生成流程
-- **网络错误**: 客户端检测到连接中断，应显示重连提示
-
-### 客户端处理规范
-
-#### EventSource配置
-```javascript
-const eventSource = new EventSource(sseUrl);
-
-eventSource.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  handleSSEEvent(data);
-};
-
-eventSource.onerror = (error) => {
-  // 检查是否为正常完成后的连接关闭
-  if (isGenerationComplete) {
-    // 正常结束，不显示错误
-  } else {
-    // 真实错误，显示错误信息
-  }
-};
-```
-
-#### 事件处理逻辑
-```javascript
-function handleSSEEvent(event) {
-  switch (event.type) {
-    case "status":
-      updateStatus(event.status);
-      break;
-    case "chunk":
-      updateSlideContent(event.slide_index, event.element_type, event.chunk);
-      break;
-    case "complete":
-      markGenerationComplete();
-      closeConnection();
-      break;
-    case "error":
-      handleError(event.error, event.status);
-      break;
-    default:
-      console.warn("未知事件类型:", event.type);
-  }
-}
-```
-
-### 兼容性说明
-- **版本**: 当前规范为 v1.0
-- **向后兼容**: 不再支持 `completed` 事件类型，统一使用 `complete`
-- **客户端要求**: 前端必须严格按照此规范处理事件
-- **服务端要求**: 后端必须严格按照此规范发送事件
-
-### 获取生成状态
-```http
-GET /generate/status/{session_token}
-```
-
-**路径参数**:
-- `session_token`: 生成会话令牌
-
-**响应**:
-```json
-{
-  "session_token": "session_uuid",
-  "presentation_id": "uuid",
-  "user_id": "uuid",
-  "generation_params": {
-    "title": "幻灯片标题",
-    "input_content": "用户输入内容"
-  },
-  "status": "generating",
-  "progress": 60,
-  "current_step": "正在生成第 6 张幻灯片...",
-  "estimated_time_remaining": 120
-}
-```
-
-### 取消生成任务
-```http
-DELETE /generate/cancel/{session_token}
-```
-
-**路径参数**:
-- `session_token`: 生成会话令牌
-
-**响应**:
-```json
-{
-  "status": "cancelled",
-  "message": "生成任务已取消"
-}
-```
-
-### 生成幻灯片大纲
+### 生成大纲接口
 ```http
 POST /generate/outline
 ```
 
+**说明**: 独立的大纲生成接口，用于预览生成效果
+
 **请求体**:
 ```json
 {
-  "title": "幻灯片标题",
-  "input_content": "用户输入的原始内容，包含所有需要的描述和说明",
-  "slide_count": 10,
+  "title": "AI在教育领域的应用",
+  "input_content": "关于AI教育应用的详细描述",
+  "slide_count": 8,
+  "theme": "professional",
   "language": "zh-CN",
   "ai_model_name": "qwen-max"
 }
 ```
-
-**参数说明**: 
-- `title`: 演示文稿标题，必填
-- `input_content`: 用户输入的原始内容，包含所有需要的描述和说明，必填
-- `slide_count`: 幻灯片数量，可选，默认为8
-- `language`: 语言设置，可选，默认为"zh-CN"
-- `ai_model_name`: AI模型名称，可选
-
-**响应字段说明**:
-- `slide_index`: 幻灯片索引,从0开始,用于确定幻灯片顺序
-- `title`: 幻灯片标题
-- `points`: 要点列表，包含2-4个要点
-- `slide_type`: 幻灯片类型(1-9)，详见下方类型说明
-- `needs_image`: 是否需要配图
-
-**幻灯片类型说明**:
-- `1`: 标题 + 描述 + 图片 (适用于封面页、概念介绍)
-- `2`: 标题 + 项目列表 (适用于要点列举、步骤说明)
-- `3`: 标题 + 项目列表 + 图片 (适用于带图解的要点说明)
-- `4`: 标题 + 项目列表 + 多图片 (适用于产品展示、案例对比)
-- `5`: 标题 + 描述 + 图表 (适用于数据分析、趋势展示)
-- `6`: 标题 + 描述 + 项目列表 (适用于详细说明、方案介绍)
-- `7`: 标题 + 项目列表 + 图标 (适用于功能特性、服务项目)
-- `8`: 标题 + 描述 + 项目列表 + 图标 (适用于完整解决方案)
-- `9`: 标题 + 项目列表 + 图表 (适用于数据分析、业绩展示)
 
 **响应**:
 ```json
@@ -648,143 +605,160 @@ POST /generate/outline
   "outline": [
     {
       "slide_index": 0,
-      "title": "幻灯片标题",
-      "points": ["要点1", "要点2"],
+      "title": "AI教育概述",
+      "points": ["人工智能基础", "教育应用现状"],
       "slide_type": 1,
       "needs_image": true
     },
     {
       "slide_index": 1,
-      "title": "第一章节",
-      "points": ["内容要点1", "内容要点2"],
+      "title": "个性化学习",
+      "points": ["学习路径定制", "智能推荐系统"],
       "slide_type": 2,
       "needs_image": false
     }
   ],
-  "slide_count": 10,
+  "slide_count": 8,
   "status": "success"
 }
 ```
 
-### 生成单张图片
+### 生成标题接口
 ```http
-POST /generate/image
+POST /generate/title
 ```
+
+**说明**: 为现有演示文稿生成标题和子标题
 
 **请求体**:
 ```json
 {
-  "prompt": "一个现代化的办公室",
-  "ai_model_name": "DALL-E-3",
-  "quality": "standard",
-  "size": "1024x1024",
-  "theme_prompt": "商务风格"
+  "presentation_id": "uuid",
+  "ai_model_name": "qwen-max"
 }
 ```
 
-**参数说明**:
-- `prompt`: 图片描述提示词，必填
-- `ai_model_name`: AI模型名称，可选
-- `quality`: 图片质量，可选，["standard", "hd"]
-- `size`: 图片尺寸，可选，["1024x1024", "1792x1024", "1024x1792"]
-- `theme_prompt`: 主题风格提示词，可选
+**响应**:
+```json
+{
+  "presentation_id": "uuid",
+  "title": "AI驱动的未来教育变革",
+  "slide_titles": [
+    "AI教育概述",
+    "个性化学习革命",
+    "智能评估系统",
+    "虚拟助教技术",
+    "挑战与机遇",
+    "发展趋势展望"
+  ],
+  "status": "completed"
+}
+```
+
+### 生成图片接口
+```http
+POST /generate/image
+```
+
+**说明**: 独立的图片生成接口
+
+**请求体**:
+```json
+{
+  "prompt": "modern classroom with AI technology integration",
+  "ai_model_name": "DALL-E-3",
+  "quality": "standard",
+  "size": "1024x1024",
+  "theme_prompt": "professional educational presentation style"
+}
+```
 
 **响应**:
 ```json
 {
   "image_url": "https://example.com/generated/image.jpg",
-  "prompt": "一个现代化的办公室",
-  "model": "DALL-E-3",
   "status": "success"
 }
 ```
 
-### 生成标题
-```http
-POST /generate/title
-```
+## SSE流式生成事件规范
 
-**说明**: 根据已有演示文稿的内容，生成主标题和每页幻灯片的子标题。
+### 事件类型定义
+流式生成接口使用Server-Sent Events (SSE) 协议，支持以下事件类型：
 
-**请求体**:
+| 事件类型 | 说明 | 必需字段 | 可选字段 |
+|---------|------|----------|----------|
+| `status` | 状态更新消息 | `type`, `status` | - |
+| `slide_start` | 幻灯片开始生成 | `type`, `slide_index`, `layout_type` | - |
+| `slide_content` | 幻灯片内容数据 | `type`, `slide_index`, `content` | - |
+| `slide_complete` | 幻灯片生成完成 | `type`, `slide_index` | - |
+| `complete` | 全部生成完成 | `type` | `message` |
+| `error` | 错误消息 | `type`, `error` | - |
+
+### 具体事件格式
+
+#### 1. 状态更新消息 (`status`)
 ```json
 {
-  "presentation_id": "uuid",
-  "ai_model_name": "qwen-max"
+  "type": "status",
+  "status": "正在生成大纲..."
 }
 ```
 
-**响应**:
+#### 2. 幻灯片开始生成 (`slide_start`)
 ```json
 {
-  "presentation_id": "uuid",
-  "title": "演示文稿主标题",
-  "slide_titles": [
-    "第一页标题",
-    "第二页标题",
-    "第三页标题"
-  ]
-}
-```
-
-### 生成研究报告
-```http
-POST /generate/report
-```
-**说明**: 根据用户提供的查询主题和语言，结合网络搜索结果（可选），生成一份结构化的研究报告。
-
-**请求体**:
-```json
-{
-  "query": "2024年人工智能行业发展趋势",
-  "language": "zh-CN",
-  "source": "web_search"
-}
-```
-**响应**:
-```json
-{
-  "report_id": "uuid",
-  "title": "2024年人工智能行业发展趋势研究报告",
-  "content_markdown": "报告的Markdown格式内容...",
-  "status": "completed",
-  "created_at": "2024-01-01T00:00:00Z",
-  "third_party_id": "ext_12345"
-}
-```
-
-### 编辑单页幻灯片
-```http
-POST /slides/{slide_id}/edit
-```
-**说明**: 根据用户的自然语言指令，编辑指定幻灯片的内容。
-
-**路径参数**:
-- `slide_id`: 要编辑的幻灯片ID。
-
-**请求体**:
-```json
-{
-  "prompt": "把这张幻灯片的要点第一项修改为'全新的市场策略'，并更换一张更有科技感的图片。",
-  "ai_model_name": "qwen-max"
-}
-```
-
-**响应**:
-```json
-{
-  "id": "uuid",
+  "type": "slide_start",
   "slide_index": 0,
-  "layout_type": 1,
-  "content": {
-    "title": "幻灯片标题",
-    "text": "幻灯片内容",
-    "items": ["全新的市场策略", "项目2"]
-  },
-  "styles": {},
-  "updated_at": "2024-01-01T00:00:00Z"
+  "layout_type": 1
 }
 ```
+
+#### 3. 幻灯片内容数据 (`slide_content`)
+```json
+{
+  "type": "slide_content",
+  "slide_index": 0,
+  "content": {
+    "title": "AI教育概述",
+    "body": "人工智能正在革命性地改变传统教育模式...",
+    "image_prompts": ["modern AI classroom technology"]
+  }
+}
+```
+
+#### 4. 幻灯片生成完成 (`slide_complete`)
+```json
+{
+  "type": "slide_complete",
+  "slide_index": 0
+}
+```
+
+#### 5. 全部生成完成 (`complete`)
+```json
+{
+  "type": "complete",
+  "message": "所有幻灯片生成完成"
+}
+```
+
+#### 6. 错误消息 (`error`)
+```json
+{
+  "type": "error",
+  "error": "生成过程中出现错误，请重试"
+}
+```
+
+### 标准生成流程
+1. `status` → "开始准备生成内容..."
+2. `status` → "正在生成大纲..."
+3. 对每张幻灯片：
+   - `slide_start` → 开始生成指定幻灯片
+   - `slide_content` → 幻灯片内容数据
+   - `slide_complete` → 幻灯片生成完成
+4. `complete` → 全部生成完成
 
 ## 幻灯片管理接口（基础CRUD）
 

@@ -45,6 +45,13 @@ markers = [
     "models: 模型管理相关测试",
     "generation: 内容生成相关测试",
     "streaming: 流式处理相关测试",
+    "presentations: 演示文稿相关测试",
+    "data: 数据生成相关测试",
+    "title: 标题生成相关测试",
+    "image: 图片生成相关测试",
+    
+    # 测试分类标记
+    "edge_cases: 异常边界测试用例",
     
     # 性能和特殊标记
     "slow: 执行时间较长的测试（>10秒）",

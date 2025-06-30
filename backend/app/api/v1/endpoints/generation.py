@@ -349,10 +349,12 @@ async def generate_image(
             image_request.ai_model_name
         )
         
-        # 构建响应格式
+        # 构建响应格式，包含测试期望的字段
         image_result = {
             "image_url": image_url,
-            "status": "success" if image_url else "failed"
+            "prompt": image_request.prompt,
+            "model": image_request.ai_model_name,
+            "status": "success" if image_url else "no_result"
         }
         
         logger.info(
