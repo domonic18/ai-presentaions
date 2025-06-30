@@ -46,6 +46,7 @@ markers = [
     "generation: 内容生成相关测试",
     "streaming: 流式处理相关测试",
     "presentations: 演示文稿相关测试",
+    "slides: 幻灯片相关测试",
     "data: 数据生成相关测试",
     "title: 标题生成相关测试",
     "image: 图片生成相关测试",
