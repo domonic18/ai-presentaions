@@ -11,6 +11,7 @@ import {
 } from "@heroicons/react/24/outline";
 import React, { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import { API_CONFIG } from "../../../lib/config/api";
 import { fetchCurrentUser } from "../../../store/slices/authSlice";
 
 interface ApiTest {
@@ -42,7 +43,7 @@ const ApiTestPage: React.FC = () => {
   );
 
   // 简化的状态管理
-  const [baseUrl, setBaseUrl] = useState("http://localhost:8000/api/v1");
+  const [baseUrl, setBaseUrl] = useState(API_CONFIG.API_URL);
 
   // 获取访问令牌
   const accessToken = tokens?.access_token || "";

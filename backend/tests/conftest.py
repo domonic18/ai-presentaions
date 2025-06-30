@@ -19,7 +19,7 @@ from tests.unit.test_database import create_test_database, setup_test_database, 
 
 
 # 测试服务器配置
-TEST_SERVER_URL = "http://localhost:8000"
+TEST_SERVER_URL = "http://localhost:8080"
 TEST_API_BASE = f"{TEST_SERVER_URL}/api/v1"
 
 # 强制使用测试数据库

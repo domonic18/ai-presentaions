@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_CONFIG } from "../lib/config/api";
 
 // 统一的幻灯片数据结构，与SlideContent组件匹配
 export interface StreamSlideData {
@@ -290,7 +291,7 @@ export const useStreamGeneration = ({
     }
 
     // 构建SSE URL
-    const baseUrl = "http://localhost:8000/api/v1";
+    const baseUrl = API_CONFIG.API_URL;
     const params = new URLSearchParams({
       presentation_id: presentationId,
       access_token: accessToken,

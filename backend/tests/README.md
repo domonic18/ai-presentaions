@@ -41,7 +41,7 @@ cd backend
 python main.py
 ```
 
-服务应该在 `http://localhost:8000` 运行。
+服务应该在 `http://localhost:8080` 运行。
 
 ## 运行测试
 
@@ -223,7 +223,7 @@ def test_invalid_email_registration(self, client: TestClient):
    ```
 
 4. **端口冲突**
-   - 确保8000端口没有被其他服务占用
+   - 确保8080端口没有被其他服务占用
    - 或修改测试配置中的服务器URL
 
 ### 调试技巧

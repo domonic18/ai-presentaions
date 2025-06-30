@@ -212,8 +212,8 @@ class Settings(BaseSettings):
     log_sql_queries: bool = False  # 是否记录SQL查询（仅调试时使用）
     
     # CORS配置
-    frontend_url: str = "http://localhost:3000"
-    cors_origins: str = '["http://localhost:3000", "http://127.0.0.1:3000"]'
+    frontend_url: str = "http://localhost:3005"
+    cors_origins: str = '["http://localhost:3005", "http://127.0.0.1:3005"]'
     
     @field_validator("cors_origins")
     @classmethod
@@ -222,7 +222,7 @@ class Settings(BaseSettings):
         try:
             return json.loads(v) if v else []
         except json.JSONDecodeError:
-            return ["http://localhost:3000"]
+            return ["http://localhost:3005"]
     
     model_config = ConfigDict(
         # 统一从项目根目录的.env文件读取配置

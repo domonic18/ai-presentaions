@@ -9,7 +9,7 @@ class ApiClient {
     const baseURL =
       process.env.NODE_ENV === "development"
         ? "/api/v1" // 开发模式使用相对路径，由Next.js代理到后端
-        : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+        : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
     this.client = axios.create({
       baseURL,

@@ -59,7 +59,7 @@ class TestBasicIntegration:
             "OPTIONS", 
             "/auth/register",
             headers={
-                "Origin": "http://localhost:3000",
+                "Origin": "http://localhost:3005",
                 "Access-Control-Request-Method": "POST",
                 "Access-Control-Request-Headers": "Content-Type"
             }

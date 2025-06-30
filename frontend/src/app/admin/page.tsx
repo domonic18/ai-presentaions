@@ -12,6 +12,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import React from "react";
+import { API_CONFIG } from "../../lib/config/api";
 
 const AdminDashboard: React.FC = () => {
   const quickActions = [
@@ -284,14 +285,28 @@ const AdminDashboard: React.FC = () => {
               → 文生图调试
             </Link>
             <a
-              href="http://localhost:8000/docs"
+              href={API_CONFIG.DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="block text-sm text-blue-600 hover:text-blue-800 hover:underline"
             >
-              → API文档 (FastAPI)
+              → API文档 (Swagger)
             </a>
           </div>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">开发工具</h3>
+        <div className="space-y-3">
+          <a
+            href={API_CONFIG.REDOC_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 transition-colors ml-3"
+          >
+            API文档 (Redoc)
+          </a>
         </div>
       </div>
     </div>

@@ -119,7 +119,7 @@ class TestPresentationsMainPath:
             assert "slide_count" in presentation
             assert "created_at" in presentation
             assert "updated_at" in presentation
-
+    
     def test_get_presentations_with_pagination(self, authenticated_user):
         """测试带分页参数的演示文稿列表"""
         client = authenticated_user["client"]
@@ -142,7 +142,7 @@ class TestPresentationsMainPath:
         assert pagination["page"] == 1
         assert pagination["limit"] == 3
         assert len(data["data"]) <= 3
-
+    
     def test_get_presentations_with_search(self, authenticated_user):
         """测试带搜索条件的演示文稿列表"""
         client = authenticated_user["client"]
@@ -165,7 +165,7 @@ class TestPresentationsMainPath:
         presentations = data["data"]
         found = any(p["title"] == "特殊搜索标题12345" for p in presentations)
         assert found, "应该能找到刚创建的演示文稿"
-
+    
     def test_get_presentation_detail_success(self, authenticated_user):
         """测试获取演示文稿详情成功"""
         client = authenticated_user["client"]
@@ -205,7 +205,7 @@ class TestPresentationsMainPath:
         slides_info = data["slides"]
         assert isinstance(slides_info, list)
         # 新创建的presentation可能没有slides，所以这里不强制要求slides存在
-
+    
     def test_update_presentation(self, authenticated_user):
         """测试更新演示文稿"""
         client = authenticated_user["client"]
@@ -488,7 +488,7 @@ class TestPresentationsEdgeCases:
         response = client.get(f"/presentations/{fake_id}")
         
         assert response.status_code == 404
-
+    
     def test_get_presentation_detail_unauthorized(self, client: HTTPTestClient):
         """测试未认证时获取幻灯片详情"""
         fake_id = "00000000-0000-0000-0000-000000000000"
@@ -496,7 +496,7 @@ class TestPresentationsEdgeCases:
         
         # 应该返回401或403
         assert response.status_code in [401, 403]
-
+    
     def test_get_presentation_detail_access_control(self, client: HTTPTestClient, multiple_users):
         """测试用户不能访问其他用户的幻灯片"""
         # 为两个用户分别创建认证客户端
@@ -544,7 +544,7 @@ class TestPresentationsEdgeCases:
         client.set_auth_token(token2)
         response = client.get(f"/presentations/{presentation_id}")
         assert response.status_code == 404  # 不存在或无权访问
-
+    
     def test_update_presentation_not_found(self, authenticated_user):
         """测试更新不存在的演示文稿"""
         client = authenticated_user["client"]
@@ -593,7 +593,7 @@ class TestSlidesEdgeCases:
             "presentation_id": response.json()["id"],
             "client": client
         }
-
+    
     def test_slide_access_control(self, authenticated_user, test_presentation):
         """测试幻灯片访问控制"""
         # 这里可以测试用户不能访问其他用户的幻灯片
@@ -617,7 +617,7 @@ class TestSlidesEdgeCases:
         # 验证创建者可以访问
         get_response = client.get(f"/slides/{slide_id}")
         assert get_response.status_code == 200
-
+    
     def test_slide_not_found(self, authenticated_user):
         """测试访问不存在的幻灯片"""
         client = authenticated_user["client"]

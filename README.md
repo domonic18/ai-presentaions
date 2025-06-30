@@ -70,7 +70,7 @@
 4. **启动后端应用**
    - 在VSCode中打开项目
    - 按F5或使用菜单启动后端调试
-   - 访问 http://localhost:8000/api/v1/docs 查看API文档
+   - 访问 http://localhost:8080/api/v1/docs 查看API文档
 
 5. **安装后端依赖** (如果需要本地开发)
    ```bash
@@ -84,8 +84,8 @@
 
 | 服务 | 端口 | 容器名 | 说明 |
 |------|------|--------|------|
-| 后端API | 8000 | - | FastAPI应用（本地开发） |
-| 前端应用 | 3000 | - | Next.js应用（本地开发） |
+| 后端API | 8080 | - | FastAPI应用（本地开发） |
+| 前端应用 | 3005 | - | Next.js应用（本地开发） |
 | PostgreSQL | 5432 | ai_ppt_postgres | 主数据库 |
 | Redis | 6379 | ai_ppt_redis | 缓存和消息队列 |
 | ChromaDB | 8001 | ai_ppt_chroma | 向量数据库 |

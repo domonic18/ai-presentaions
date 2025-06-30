@@ -13,6 +13,7 @@ import {
 import Image from "next/image";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../../hooks/redux";
+import { API_CONFIG } from "../../../lib/config/api";
 import { fetchCurrentUser } from "../../../store/slices/authSlice";
 
 interface LogEntry {
@@ -60,7 +61,7 @@ const ImageDebugPage: React.FC = () => {
   );
 
   // 简化的状态管理
-  const [baseUrl, setBaseUrl] = useState("http://localhost:8000/api/v1");
+  const [baseUrl, setBaseUrl] = useState(API_CONFIG.API_URL);
 
   // 获取访问令牌
   const accessToken = tokens?.access_token || "";

@@ -10,6 +10,7 @@ import {
   XCircleIcon,
 } from "@heroicons/react/24/outline";
 import React, { useRef, useState } from "react";
+import { API_CONFIG } from "../../../lib/config/api";
 
 interface LogEntry {
   timestamp: string;
@@ -38,7 +39,7 @@ interface AvailableModels {
 const SSEDebugPage: React.FC = () => {
   const [email, setEmail] = useState("debuguser@example.com");
   const [password, setPassword] = useState("password123");
-  const [baseUrl, setBaseUrl] = useState("http://localhost:8000/api/v1");
+  const [baseUrl, setBaseUrl] = useState(API_CONFIG.API_URL);
   const [selectedModel, setSelectedModel] = useState("qwen/qwen3-32b");
   const [availableModels, setAvailableModels] =
     useState<AvailableModels | null>(null);

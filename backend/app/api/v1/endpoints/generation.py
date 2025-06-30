@@ -210,7 +210,7 @@ async def generate_outline(
         
         # 生成大纲
         outline_data = await ai_service.outline_generator.generate(
-            generation_request,
+            generation_request, 
             generation_request.ai_model_name
         )
         
@@ -232,7 +232,7 @@ async def generate_outline(
             slide_count=len(outline_data),
             status="success"
         )
-        
+    
     except Exception as e:
         logger.error(
             message="大纲生成失败",
@@ -303,7 +303,7 @@ async def generate_title(
             slide_titles=title_result["slide_titles"],
             status="completed"
         )
-        
+    
     except Exception as e:
         logger.error(
             message="标题生成失败",
