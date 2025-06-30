@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
   // 开发模式下的配置
   ...(process.env.NODE_ENV === "development" && {
     typescript: {
