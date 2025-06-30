@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid3X3, LayoutList, Plus, Trash2, X } from "lucide-react";
+import { LayoutList, Plus, Trash2, X } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Type1Mini from "./thumbnails/Type1Mini";
@@ -44,7 +44,6 @@ const SidePanel: React.FC<SidePanelProps> = ({
   currentGeneratingSlide = -1,
 }) => {
   const [isOpen, setIsOpen] = useState(true);
-  const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
 
   useEffect(() => {
     if (window.innerWidth < 768) {
@@ -89,14 +88,14 @@ const SidePanel: React.FC<SidePanelProps> = ({
   if (loading || !slides || slides.length === 0) {
     return (
       <div className="w-80 bg-gray-50 border-r border-gray-200 p-4">
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded-lg animate-pulse bg-gray-200" />
             <div className="w-full h-2 rounded-lg animate-pulse bg-gray-200" />
           </div>
-          {Array.from({ length: 8 }).map((_, index) => (
+          {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="animate-pulse">
-              <div className="w-full aspect-video bg-gray-200 rounded-lg" />
+              <div className="w-full h-32 bg-gray-200 rounded-lg" />
             </div>
           ))}
         </div>
@@ -123,73 +122,57 @@ const SidePanel: React.FC<SidePanelProps> = ({
       <div className="hidden xl:flex w-80 bg-gray-50 border-r border-gray-200 flex-col">
         {/* 头部控制栏 */}
         <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-900">幻灯片</h2>
-            <Button
-              onClick={handleClose}
-              size="sm"
-              className="text-gray-500 hover:text-gray-700"
-            >
-              <X size={16} />
-            </Button>
-          </div>
-
-          {/* 视图模式切换 */}
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() => setViewMode("list")}
-              size="sm"
-              className={
-                viewMode === "list"
-                  ? "bg-blue-100 text-blue-600"
-                  : "text-gray-600"
-              }
-            >
-              <LayoutList size={16} />
-            </Button>
-            <Button
-              onClick={() => setViewMode("grid")}
-              size="sm"
-              className={
-                viewMode === "grid"
-                  ? "bg-blue-100 text-blue-600"
-                  : "text-gray-600"
-              }
-            >
-              <Grid3X3 size={16} />
-            </Button>
-            <div className="flex-1" />
-            <Button
-              onClick={onAddSlide}
-              size="sm"
-              className="bg-blue-600 text-white hover:bg-blue-700"
-            >
-              <Plus size={16} />
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={onAddSlide}
+                size="sm"
+                className="bg-blue-600 text-white hover:bg-blue-700"
+              >
+                <Plus size={16} />
+              </Button>
+              <Button
+                onClick={handleClose}
+                size="sm"
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <X size={16} />
+              </Button>
+            </div>
           </div>
         </div>
 
         {/* 幻灯片列表 */}
-        <div className="flex-1 overflow-y-auto p-4">
-          <div className="space-y-3">
+        <div className="flex-1 overflow-y-auto p-3">
+          <div className="space-y-2">
             {slides.map((slide, index) => (
               <div key={slide.id} className="relative group">
-                {/* 幻灯片缩略图 */}
-                {renderSlideContent(slide, index)}
+                {/* 幻灯片缩略图 - 缩小尺寸 */}
+                <div className="transform scale-75 origin-top-left">
+                  {renderSlideContent(slide, index)}
+                </div>
 
                 {/* 幻灯片信息 */}
-                <div className="mt-2 flex items-center justify-between">
-                  <div className="text-xs text-gray-600">第 {index + 1} 页</div>
+                <div className="mt-1 flex items-center justify-between px-2">
+                  <div className="text-xs text-gray-600 font-medium">
+                    第 {index + 1} 页
+                  </div>
                   {slides.length > 1 && (
                     <Button
                       onClick={() => onDeleteSlide(slide.id, index)}
                       size="sm"
-                      className="text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition-opacity p-1"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={10} />
                     </Button>
                   )}
                 </div>
+
+                {/* 选中状态指示器 */}
+                {selectedSlide === index && (
+                  <div className="absolute -left-1 top-0 w-1 h-full bg-blue-500 rounded-r" />
+                )}
               </div>
             ))}
           </div>
@@ -198,48 +181,70 @@ const SidePanel: React.FC<SidePanelProps> = ({
 
       {/* 移动端侧边栏 */}
       {isMobilePanelOpen && (
-        <div className="xl:hidden fixed inset-0 z-50 bg-black bg-opacity-50">
-          <div className="w-80 bg-white h-full flex flex-col">
-            {/* 移动端头部 */}
+        <div className="xl:hidden fixed inset-0 z-50 flex">
+          <div className="w-80 bg-white shadow-xl flex flex-col">
+            {/* 头部控制栏 */}
             <div className="p-4 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-gray-900">幻灯片</h2>
-                <Button
-                  onClick={handleClose}
-                  size="sm"
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  <X size={16} />
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    onClick={onAddSlide}
+                    size="sm"
+                    className="bg-blue-600 text-white hover:bg-blue-700"
+                  >
+                    <Plus size={16} />
+                  </Button>
+                  <Button
+                    onClick={() => setIsMobilePanelOpen?.(false)}
+                    size="sm"
+                    className="text-gray-500 hover:text-gray-700"
+                  >
+                    <X size={16} />
+                  </Button>
+                </div>
               </div>
             </div>
 
-            {/* 移动端幻灯片列表 */}
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="space-y-3">
+            {/* 幻灯片列表 */}
+            <div className="flex-1 overflow-y-auto p-3">
+              <div className="space-y-2">
                 {slides.map((slide, index) => (
-                  <div key={slide.id} className="relative">
-                    {renderSlideContent(slide, index)}
-                    <div className="mt-2 text-xs text-gray-600 text-center">
-                      第 {index + 1} 页
+                  <div key={slide.id} className="relative group">
+                    {/* 幻灯片缩略图 - 缩小尺寸 */}
+                    <div className="transform scale-75 origin-top-left">
+                      {renderSlideContent(slide, index)}
                     </div>
+
+                    {/* 幻灯片信息 */}
+                    <div className="mt-1 flex items-center justify-between px-2">
+                      <div className="text-xs text-gray-600 font-medium">
+                        第 {index + 1} 页
+                      </div>
+                      {slides.length > 1 && (
+                        <Button
+                          onClick={() => onDeleteSlide(slide.id, index)}
+                          size="sm"
+                          className="text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                        >
+                          <Trash2 size={10} />
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* 选中状态指示器 */}
+                    {selectedSlide === index && (
+                      <div className="absolute -left-1 top-0 w-1 h-full bg-blue-500 rounded-r" />
+                    )}
                   </div>
                 ))}
               </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* 移动端打开按钮 */}
-      {!isMobilePanelOpen && (
-        <div className="xl:hidden fixed left-4 bottom-4 z-50">
-          <Button
-            onClick={() => setIsMobilePanelOpen?.(true)}
-            className="bg-blue-600 text-white p-3 rounded-full shadow-lg"
-          >
-            <LayoutList size={20} />
-          </Button>
+          <div
+            className="flex-1 bg-black bg-opacity-50"
+            onClick={() => setIsMobilePanelOpen?.(false)}
+          />
         </div>
       )}
     </>

@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   Loader2,
+  Plus,
   RefreshCw,
   Settings,
   Share2,
@@ -225,10 +226,60 @@ const EditorPage: React.FC = () => {
     fetchPresentationSlides,
   ]);
 
+  // 监听滚动，自动更新选中的幻灯片
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!slidesData || slidesData.length === 0) return;
+
+      const scrollContainer = document.querySelector(".overflow-y-auto");
+      if (!scrollContainer) return;
+
+      const slides = slidesData
+        .map((_, index) => document.getElementById(`slide-${index}`))
+        .filter(Boolean);
+
+      const containerRect = scrollContainer.getBoundingClientRect();
+      const centerY = containerRect.top + containerRect.height / 2;
+
+      // 找到最接近中心的幻灯片
+      let closestSlide = 0;
+      let minDistance = Infinity;
+
+      slides.forEach((slide, index) => {
+        if (slide) {
+          const slideRect = slide.getBoundingClientRect();
+          const slideCenter = slideRect.top + slideRect.height / 2;
+          const distance = Math.abs(slideCenter - centerY);
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            closestSlide = index;
+          }
+        }
+      });
+
+      if (closestSlide !== selectedSlide) {
+        setSelectedSlide(closestSlide);
+      }
+    };
+
+    const scrollContainer = document.querySelector(".overflow-y-auto");
+    if (scrollContainer) {
+      scrollContainer.addEventListener("scroll", handleScroll);
+      return () => scrollContainer.removeEventListener("scroll", handleScroll);
+    }
+  }, [slidesData, selectedSlide]);
+
   // 处理幻灯片点击
   const handleSlideClick = (index: number) => {
-    if (!isGenerating) {
-      setSelectedSlide(index);
+    setSelectedSlide(index);
+    // 滚动到对应的幻灯片
+    const slideElement = document.getElementById(`slide-${index}`);
+    if (slideElement) {
+      slideElement.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
     }
   };
 
@@ -464,8 +515,8 @@ const EditorPage: React.FC = () => {
           />
         </div>
 
-        {/* 右侧编辑区域 */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        {/* 右侧编辑区域 - 改为滚动显示所有幻灯片 */}
+        <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
           {loading ? (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
@@ -475,23 +526,60 @@ const EditorPage: React.FC = () => {
                 </p>
               </div>
             </div>
-          ) : slidesData[selectedSlide] ? (
-            <SlideContent
-              slide={slidesData[selectedSlide]}
-              slideIndex={selectedSlide}
-              onContentUpdate={(field: string, value: string | string[]) => {
-                const updatedContent = { ...slidesData[selectedSlide].content };
-                updatedContent[field] = value;
-                handleSlideUpdate(selectedSlide, updatedContent);
-              }}
-              currentColors={currentColors}
-              isGenerating={isGenerating}
-              isCurrentSlide={selectedSlide === currentGeneratingSlide}
-            />
+          ) : slidesData && slidesData.length > 0 ? (
+            <div className="flex-1 overflow-y-auto">
+              <div className="mx-auto flex flex-col items-center p-2 sm:p-6 pt-6">
+                {slidesData.map((slide, index) => (
+                  <div
+                    key={slide.id}
+                    id={`slide-${index}`}
+                    className="w-full max-w-[1280px] flex items-center justify-center relative mb-8"
+                  >
+                    {/* 生成状态指示器 */}
+                    {isGenerating && index === currentGeneratingSlide && (
+                      <Loader2 className="w-8 h-8 absolute right-2 top-2 z-30 text-blue-800 animate-spin" />
+                    )}
+
+                    <div className="w-full group">
+                      <SlideContent
+                        slide={slide}
+                        slideIndex={index}
+                        onContentUpdate={(
+                          field: string,
+                          value: string | string[]
+                        ) => {
+                          const updatedContent = { ...slide.content };
+                          updatedContent[field] = value;
+                          handleSlideUpdate(index, updatedContent);
+                        }}
+                        currentColors={currentColors}
+                        isGenerating={isGenerating}
+                        isCurrentSlide={index === currentGeneratingSlide}
+                      />
+
+                      {/* 添加新幻灯片按钮 */}
+                      {!isGenerating && (
+                        <div className="group-hover:opacity-100 opacity-0 transition-opacity duration-300 my-4">
+                          <div
+                            onClick={handleAddSlide}
+                            className="bg-white shadow-md w-[80px] py-2 border hover:border-blue-500 duration-300 flex items-center justify-center rounded-lg cursor-pointer mx-auto"
+                          >
+                            <Plus className="text-gray-500 text-base cursor-pointer" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
-                <p className="text-gray-600">请选择一张幻灯片进行编辑</p>
+                <p className="text-gray-600">暂无幻灯片内容</p>
+                <Button onClick={handleAddSlide} className="mt-4">
+                  创建第一张幻灯片
+                </Button>
               </div>
             </div>
           )}
