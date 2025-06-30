@@ -84,18 +84,18 @@ const SidePanel: React.FC<SidePanelProps> = ({
     }
   };
 
-  // 加载状态
+  // 加载状态 - 参照Presenton的实现
   if (loading || !slides || slides.length === 0) {
     return (
       <div className="w-80 bg-gray-50 border-r border-gray-200 p-4">
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded-lg animate-pulse bg-gray-200" />
             <div className="w-full h-2 rounded-lg animate-pulse bg-gray-200" />
           </div>
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="animate-pulse">
-              <div className="w-full h-32 bg-gray-200 rounded-lg" />
+              <div className="w-full aspect-video bg-gray-200 rounded-lg" />
             </div>
           ))}
         </div>
@@ -143,39 +143,35 @@ const SidePanel: React.FC<SidePanelProps> = ({
           </div>
         </div>
 
-        {/* 幻灯片列表 */}
-        <div className="flex-1 overflow-y-auto p-3">
-          <div className="space-y-2">
-            {slides.map((slide, index) => (
-              <div key={slide.id} className="relative group">
-                {/* 幻灯片缩略图 - 缩小尺寸 */}
-                <div className="transform scale-75 origin-top-left">
-                  {renderSlideContent(slide, index)}
-                </div>
+        {/* 幻灯片列表 - 参照Presenton的实现 */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {slides.map((slide, index) => (
+            <div
+              key={slide.id}
+              className={`flex justify-center items-center cursor-pointer ${
+                selectedSlide === index
+                  ? "ring-2 ring-blue-500"
+                  : "hover:ring-2 hover:ring-gray-200"
+              } rounded-lg relative group`}
+              onClick={() => onSlideClick(index)}
+            >
+              {renderSlideContent(slide, index)}
 
-                {/* 幻灯片信息 */}
-                <div className="mt-1 flex items-center justify-between px-2">
-                  <div className="text-xs text-gray-600 font-medium">
-                    第 {index + 1} 页
-                  </div>
-                  {slides.length > 1 && (
-                    <Button
-                      onClick={() => onDeleteSlide(slide.id, index)}
-                      size="sm"
-                      className="text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                    >
-                      <Trash2 size={10} />
-                    </Button>
-                  )}
-                </div>
-
-                {/* 选中状态指示器 */}
-                {selectedSlide === index && (
-                  <div className="absolute -left-1 top-0 w-1 h-full bg-blue-500 rounded-r" />
-                )}
-              </div>
-            ))}
-          </div>
+              {/* 删除按钮 - 仅在hover时显示，不占用额外空间 */}
+              {!isGenerating && slides.length > 1 && (
+                <Button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteSlide(slide.id, index);
+                  }}
+                  size="sm"
+                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 text-white hover:bg-red-600 p-1"
+                >
+                  <Trash2 size={12} />
+                </Button>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -207,38 +203,34 @@ const SidePanel: React.FC<SidePanelProps> = ({
             </div>
 
             {/* 幻灯片列表 */}
-            <div className="flex-1 overflow-y-auto p-3">
-              <div className="space-y-2">
-                {slides.map((slide, index) => (
-                  <div key={slide.id} className="relative group">
-                    {/* 幻灯片缩略图 - 缩小尺寸 */}
-                    <div className="transform scale-75 origin-top-left">
-                      {renderSlideContent(slide, index)}
-                    </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {slides.map((slide, index) => (
+                <div
+                  key={slide.id}
+                  className={`flex justify-center items-center cursor-pointer ${
+                    selectedSlide === index
+                      ? "ring-2 ring-blue-500"
+                      : "hover:ring-2 hover:ring-gray-200"
+                  } rounded-lg relative group`}
+                  onClick={() => onSlideClick(index)}
+                >
+                  {renderSlideContent(slide, index)}
 
-                    {/* 幻灯片信息 */}
-                    <div className="mt-1 flex items-center justify-between px-2">
-                      <div className="text-xs text-gray-600 font-medium">
-                        第 {index + 1} 页
-                      </div>
-                      {slides.length > 1 && (
-                        <Button
-                          onClick={() => onDeleteSlide(slide.id, index)}
-                          size="sm"
-                          className="text-red-500 hover:text-red-700 opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                        >
-                          <Trash2 size={10} />
-                        </Button>
-                      )}
-                    </div>
-
-                    {/* 选中状态指示器 */}
-                    {selectedSlide === index && (
-                      <div className="absolute -left-1 top-0 w-1 h-full bg-blue-500 rounded-r" />
-                    )}
-                  </div>
-                ))}
-              </div>
+                  {/* 删除按钮 */}
+                  {!isGenerating && slides.length > 1 && (
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteSlide(slide.id, index);
+                      }}
+                      size="sm"
+                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 text-white hover:bg-red-600 p-1"
+                    >
+                      <Trash2 size={12} />
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
           <div
