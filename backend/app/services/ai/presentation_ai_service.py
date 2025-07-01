@@ -9,7 +9,7 @@ from typing import Dict, Any, List, Optional, AsyncGenerator
 from app.core.logging import get_logger
 from app.schemas.presentation import GenerationRequest
 from .base.client import BaseAIClient
-from .base.types import StatusUpdate, ContentChunk
+from .base.types import StatusEvent, SlideContentEvent, CompleteEvent, ErrorEvent
 from .generators import OutlineGenerator, SlideGenerator, ImageGenerator, TitleGenerator
 
 logger = get_logger(__name__)
@@ -36,266 +36,241 @@ class PresentationAIService(BaseAIClient):
         presentation_id: str,
         session_token: str,
         ai_model_name: Optional[str] = None,
-        presentation_service=None  # 添加presentation_service参数
+        presentation_service=None
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
-        流式生成幻灯片内容
+        流式生成幻灯片内容 - 基于Presenton架构重构
         
-        Args:
-            request: 生成请求参数
-            presentation_id: 演示文稿ID
-            session_token: 会话令牌
-            ai_model_name: AI模型名称
-            presentation_service: 演示文稿服务实例（用于保存数据）
+        流程：
+        1. 准备大纲
+        2. 流式生成所有幻灯片内容
+        3. 统一生成图片资源
+        4. 保存到数据库
         """
-        generated_slides_data = []  # 收集生成的幻灯片数据
-        
         try:
-            # 使用传递的AI模型名称，否则使用默认值
             ai_model_name = ai_model_name or request.ai_model_name or "GPT-4o"
             
             logger.info(
-                message="开始流式生成内容",
+                message="🚀 开始流式生成内容",
                 extra_data={
                     "presentation_id": presentation_id,
-                    "session_token": session_token,
                     "ai_model_name": ai_model_name,
-                    "slide_count": request.slide_count,
-                    "has_outline": request.outline is not None
+                    "slide_count": request.slide_count
                 },
                 operation="stream_generation_start"
             )
             
-            yield StatusUpdate("开始准备生成内容...").to_dict()
+            # 阶段1：准备大纲
+            yield StatusEvent("正在准备大纲...").to_dict()
+            outline = await self._prepare_outline(request, ai_model_name)
             
-            # 首先创建基础的幻灯片数据，即使AI调用失败也能显示基本结构
-            outline = []
-            if request.outline:
-                # 使用前端传递的大纲
-                logger.info(
-                    message="使用前端传递的大纲",
-                    extra_data={
-                        "outline_count": len(request.outline),
-                        "session_token": session_token
-                    },
-                    operation="use_frontend_outline"
-                )
-                outline = [item.dict() for item in request.outline]
-                yield StatusUpdate("使用已生成的大纲...").to_dict()
-            else:
-                # 后端生成大纲
-                try:
-                    logger.info(
-                        message="后端生成大纲",
-                        extra_data={"session_token": session_token},
-                        operation="generate_outline"
-                    )
-                    yield StatusUpdate("正在生成大纲...").to_dict()
-                    outline = await self.outline_generator.generate(request, ai_model_name)
-                    yield StatusUpdate("大纲生成完成...").to_dict()
-                except Exception as outline_error:
-                    logger.error(
-                        message="大纲生成失败，使用默认大纲",
-                        extra_data={"error": str(outline_error)},
-                        operation="outline_generation_fallback"
-                    )
-                    # 生成默认大纲，确保有内容显示
-                    outline = []
-                    for i in range(request.slide_count):
-                        outline.append({
-                            "title": f"幻灯片 {i + 1}",
-                            "points": [f"内容点 {i + 1}.1", f"内容点 {i + 1}.2"],
-                            "needs_image": False
-                        })
-                    yield StatusUpdate("使用默认大纲结构...").to_dict()
+            # 阶段2：流式生成幻灯片内容
+            yield StatusEvent("开始生成幻灯片内容...").to_dict()
+            slide_models = []
             
-            logger.info(
-                message="大纲准备完成",
-                extra_data={
-                    "outline_slides": len(outline),
-                    "session_token": session_token
-                },
-                operation="outline_ready"
-            )
-            
-            # 先发送初始的幻灯片结构，让前端能立即显示骨架
-            for slide_index, slide_info in enumerate(outline):
-                # 创建基础幻灯片数据
-                slide_data = {
-                    "slide_index": slide_index,
-                    "layout_type": 1,  # 默认布局类型
-                    "content": {
-                        "title": slide_info.get("title", f"幻灯片 {slide_index + 1}"),
-                        "content": "正在生成内容..."
-                    },
-                    "styles": {},
-                    "image_url": None
-                }
-                
-                # 立即发送标题，让前端显示基本结构
-                yield ContentChunk(
-                    type="chunk",
-                    chunk=slide_data["content"]["title"],
-                    slide_index=slide_index,
-                    element_type="title"
-                ).to_dict()
-                
-                generated_slides_data.append(slide_data)
-            
-            # 现在逐一生成详细内容
-            for slide_index, slide_info in enumerate(outline):
-                try:
-                    yield StatusUpdate(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
+            async for slide_data in self._generate_slides_content(request, outline, ai_model_name):
+                if slide_data["type"] == "slide_content":
+                    slide_models.append(slide_data["slide"])
                     
-                    # 尝试生成幻灯片内容
-                    try:
-                        slide_content = await self.slide_generator.generate_slide_content(
-                            request, outline, slide_index, ai_model_name
-                        )
-                        
-                        # 更新幻灯片数据
-                        if slide_content.get('content'):
-                            generated_slides_data[slide_index]["content"]["content"] = slide_content['content']
-                            yield ContentChunk(
-                                type="chunk",
-                                chunk=slide_content['content'],
-                                slide_index=slide_index,
-                                element_type="content"
-                            ).to_dict()
-                        
-                        # 如果需要图片，生成图片
-                        if slide_info.get('needs_image', False):
-                            try:
-                                yield StatusUpdate(f"正在为第 {slide_index + 1} 页生成图片...").to_dict()
-                                
-                                image_prompt = slide_content.get('image_prompt', slide_info.get('title', ''))
-                                theme_prompt = getattr(request, 'theme', None) or "professional business presentation"
-                                image_url = await self.image_generator.generate_image(
-                                    image_prompt, 
-                                    ai_model_name,
-                                    theme_prompt=theme_prompt
-                                )
-                                
-                                if image_url:
-                                    generated_slides_data[slide_index]["image_url"] = image_url
-                                    generated_slides_data[slide_index]["content"]["image_url"] = image_url
-                                    yield ContentChunk(
-                                        type="chunk",
-                                        chunk=image_url,
-                                        slide_index=slide_index,
-                                        element_type="image"
-                                    ).to_dict()
-                            except Exception as img_error:
-                                logger.warning(
-                                    message=f"第 {slide_index + 1} 页图片生成失败",
-                                    extra_data={
-                                        "slide_index": slide_index,
-                                        "error": str(img_error)
-                                    },
-                                    operation="image_generation_warning"
-                                )
-                                yield StatusUpdate(f"第 {slide_index + 1} 页图片生成失败，继续生成其他内容...").to_dict()
+                    # 流式返回完整的幻灯片内容
+                    slide = slide_data["slide"]
                     
-                    except Exception as content_error:
-                        # 单页内容生成失败，使用默认内容
-                        logger.warning(
-                            message=f"第 {slide_index + 1} 页AI内容生成失败，使用默认内容",
-                            extra_data={
-                                "slide_index": slide_index,
-                                "error": str(content_error)
-                            },
-                            operation="slide_content_fallback"
-                        )
-                        
-                        # 使用默认内容
-                        default_content = f"这是第 {slide_index + 1} 页的内容。由于AI生成遇到问题，这里显示默认内容。"
-                        generated_slides_data[slide_index]["content"]["content"] = default_content
-                        
-                        yield ContentChunk(
-                            type="chunk",
-                            chunk=default_content,
-                            slide_index=slide_index,
-                            element_type="content"
+                    # 返回标题
+                    yield SlideContentEvent(
+                        slide_index=slide["slide_index"],
+                        element_type="title",
+                        content=slide["content"]["title"]
+                    ).to_dict()
+                    
+                    # 返回内容
+                    yield SlideContentEvent(
+                        slide_index=slide["slide_index"],
+                        element_type="content",
+                        content=slide["content"]["content"]
+                    ).to_dict()
+                    
+                    # 如果有图片提示词，也返回
+                    if slide["content"].get("image_prompt"):
+                        yield SlideContentEvent(
+                            slide_index=slide["slide_index"],
+                            element_type="image_prompt",
+                            content=slide["content"]["image_prompt"]
+                        ).to_dict()
+                    
+                    # 如果有备注，也返回
+                    if slide["content"].get("notes"):
+                        yield SlideContentEvent(
+                            slide_index=slide["slide_index"],
+                            element_type="notes",
+                            content=slide["content"]["notes"]
                         ).to_dict()
                         
-                        # 发送单页错误事件，但不中断整个流程
-                        yield {
-                            "type": "error",
-                            "status": f"第 {slide_index + 1} 页AI生成失败，已使用默认内容",
-                            "error": f"内容生成失败: {str(content_error)}"
-                        }
-                    
-                except Exception as slide_error:
-                    # 整个幻灯片处理失败
-                    logger.error(
-                        message=f"第 {slide_index + 1} 页处理完全失败",
-                        extra_data={
-                            "slide_index": slide_index,
-                            "slide_title": slide_info.get('title', 'unknown'),
-                            "error": str(slide_error)
-                        },
-                        operation="slide_processing_error"
-                    )
-                    yield {
-                        "type": "error",
-                        "status": f"第 {slide_index + 1} 页处理失败",
-                        "error": f"处理失败: {str(slide_error)}"
-                    }
+                elif slide_data["type"] == "status":
+                    yield slide_data
             
-            # 生成完成，保存数据到数据库
-            if presentation_service and generated_slides_data:
-                try:
-                    yield StatusUpdate("正在保存生成的内容...").to_dict()
-                    
-                    # 保存所有生成的幻灯片到数据库
-                    await self._save_slides_to_database(
-                        presentation_service,
-                        presentation_id,
-                        generated_slides_data
-                    )
-                    
-                    logger.info(
-                        message="生成内容保存成功",
-                        extra_data={
-                            "presentation_id": presentation_id,
-                            "slides_count": len(generated_slides_data),
-                            "session_token": session_token
-                        },
-                        operation="slides_save_success"
-                    )
-                    
-                except Exception as save_error:
-                    logger.error(
-                        message="保存生成内容失败",
-                        extra_data={
-                            "presentation_id": presentation_id,
-                            "session_token": session_token,
-                            "error": str(save_error)
-                        },
-                        operation="slides_save_error"
-                    )
-                    yield {
-                        "type": "error",
-                        "status": "保存失败",
-                        "error": f"保存生成内容失败: {str(save_error)}"
-                    }
+            # 阶段3：生成图片资源
+            if any(slide.get("needs_image", False) for slide in outline):
+                yield StatusEvent("正在生成图片资源...").to_dict()
+                await self._generate_slide_images(slide_models, request.theme or "professional")
+                yield StatusEvent("图片资源生成完成").to_dict()
             
-            yield {
-                "type": "complete",
-                "status": "生成完成"
-            }
+            # 阶段4：保存到数据库
+            if presentation_service and slide_models:
+                yield StatusEvent("正在保存内容...").to_dict()
+                await self._save_slides_to_database(presentation_service, presentation_id, slide_models)
+                yield StatusEvent("内容保存完成").to_dict()
+            
+            yield CompleteEvent().to_dict()
+            
         except Exception as e:
             logger.error(
-                message="生成内容时发生错误",
-                extra_data={"presentation_id": presentation_id, "session_token": session_token},
+                message="流式生成失败",
+                extra_data={"presentation_id": presentation_id, "error": str(e)},
                 operation="stream_generation_error",
                 exception=e
             )
-            yield {
-                "type": "error",
-                "status": "生成失败",
-                "error": str(e)
-            }
+            yield ErrorEvent(f"生成失败: {str(e)}").to_dict()
+
+    async def _prepare_outline(self, request: GenerationRequest, ai_model_name: str) -> List[Dict]:
+        """准备演示文稿大纲"""
+        try:
+            if request.outline:
+                logger.info(message="使用前端传递的大纲", operation="use_frontend_outline")
+                return [item.dict() for item in request.outline]
+            else:
+                logger.info(message="后端生成大纲", operation="generate_outline")
+                return await self.outline_generator.generate(request, ai_model_name)
+        except Exception as e:
+            logger.warning(
+                message="大纲生成失败，使用默认大纲",
+                extra_data={"error": str(e)},
+                operation="outline_fallback"
+            )
+            # 生成默认大纲
+            return [
+                {
+                    "title": f"幻灯片 {i + 1}",
+                    "points": [f"要点 {i + 1}.1", f"要点 {i + 1}.2"],
+                    "needs_image": i % 3 == 0  # 每3页生成一张图片
+                }
+                for i in range(request.slide_count)
+            ]
+
+    async def _generate_slides_content(
+        self, 
+        request: GenerationRequest, 
+        outline: List[Dict], 
+        ai_model_name: str
+    ) -> AsyncGenerator[Dict, None]:
+        """流式生成所有幻灯片内容"""
+        slide_models = []
+        
+        for slide_index, slide_info in enumerate(outline):
+            try:
+                yield StatusEvent(f"正在生成第 {slide_index + 1} 页内容...").to_dict()
+                
+                # 生成幻灯片内容
+                slide_content = await self._generate_single_slide(
+                    request, outline, slide_index, ai_model_name
+                )
+                
+                # 构建幻灯片模型
+                slide_model = {
+                    "slide_index": slide_index,
+                    "layout_type": 1,
+                    "content": {
+                        "title": slide_content.get("title", slide_info.get("title", f"幻灯片 {slide_index + 1}")),
+                        "content": slide_content.get("content", ""),
+                        "image_prompt": slide_content.get("image_prompt"),
+                        "notes": slide_content.get("notes")
+                    },
+                    "styles": {},
+                    "image_url": None,
+                    "needs_image": slide_info.get("needs_image", False)
+                }
+                
+                slide_models.append(slide_model)
+                
+                yield {
+                    "type": "slide_content",
+                    "slide": slide_model
+                }
+                
+            except Exception as e:
+                logger.warning(
+                    message=f"第 {slide_index + 1} 页生成失败，使用默认内容",
+                    extra_data={"slide_index": slide_index, "error": str(e)},
+                    operation="slide_generation_fallback"
+                )
+                
+                # 使用默认内容
+                default_slide = {
+                    "slide_index": slide_index,
+                    "layout_type": 1,
+                    "content": {
+                        "title": slide_info.get("title", f"幻灯片 {slide_index + 1}"),
+                        "content": f"这是第 {slide_index + 1} 页的默认内容。由于AI生成失败，我们为您提供了基础内容框架，您可以根据需要进行编辑和完善。",
+                        "image_prompt": None,
+                        "notes": None
+                    },
+                    "styles": {},
+                    "image_url": None,
+                    "needs_image": False
+                }
+                
+                slide_models.append(default_slide)
+                yield {"type": "slide_content", "slide": default_slide}
+
+    async def _generate_single_slide(
+        self, 
+        request: GenerationRequest, 
+        outline: List[Dict], 
+        slide_index: int, 
+        ai_model_name: str
+    ) -> Dict:
+        """生成单张幻灯片内容"""
+        try:
+            return await self.slide_generator.generate_slide_content(
+                request, outline, slide_index, ai_model_name
+            )
+        except Exception as e:
+            logger.warning(
+                message=f"单页内容生成失败",
+                extra_data={"slide_index": slide_index, "error": str(e)},
+                operation="single_slide_generation_error"
+            )
+            return {"content": f"第 {slide_index + 1} 页内容生成中遇到问题，请稍后重试。"}
+
+    async def _generate_slide_images(self, slide_models: List[Dict], theme: str) -> None:
+        """统一生成所有需要图片的幻灯片图片"""
+        image_tasks = []
+        
+        for slide_model in slide_models:
+            if slide_model.get("needs_image", False):
+                try:
+                    # 生成图片提示词
+                    image_prompt = slide_model["content"]["title"]
+                    
+                    # 异步生成图片
+                    image_url = await self.image_generator.generate_image(
+                        image_prompt,
+                        "dall-e-3",  # 默认图像模型
+                        theme_prompt=f"{theme} presentation style"
+                    )
+                    
+                    if image_url:
+                        slide_model["image_url"] = image_url
+                        slide_model["content"]["image_url"] = image_url
+                        
+                except Exception as e:
+                    logger.warning(
+                        message=f"第 {slide_model['slide_index'] + 1} 页图片生成失败",
+                        extra_data={
+                            "slide_index": slide_model["slide_index"],
+                            "error": str(e)
+                        },
+                        operation="image_generation_warning"
+                    )
 
     async def _save_slides_to_database(
         self,

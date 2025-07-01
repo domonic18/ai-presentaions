@@ -411,25 +411,119 @@ POST /generate/data
 
 ### 5.2 监听生成进度 (SSE)
 ```http
-GET /generate/stream?session_token={session_token}&user_id={user_id}
+GET /generate/stream?presentation_id={presentation_id}&ai_model_name={ai_model_name}&access_token={access_token}
 ```
 
-**说明**: Server-Sent Events流式接口
+**说明**: Server-Sent Events流式接口，基于Presenton架构重构
 
-**响应流示例**:
+**查询参数**:
+- `presentation_id`: 演示文稿ID（必需）
+- `ai_model_name`: AI模型名称（可选，默认使用GPT-4o）
+- `access_token`: 访问令牌（必需，用于EventSource认证）
+
+**认证方式**: 
+- 由于EventSource不支持自定义headers，使用查询参数`access_token`进行认证
+- 后端通过`get_current_user_from_query`依赖函数验证token
+
+**流式生成流程**:
+1. **阶段1**: 准备大纲（使用前端传递的大纲或后端生成）
+2. **阶段2**: 流式生成所有幻灯片内容
+3. **阶段3**: 统一生成图片资源（仅对标记需要图片的幻灯片）
+4. **阶段4**: 保存到数据库
+
+**标准化事件格式**:
+
+**状态更新事件**:
 ```
-event: progress
-data: {"progress": 10, "message": "正在生成大纲..."}
-
-event: outline
-data: {"outline": [{"slide_index": 0, "title": "标题页", "points": ["介绍AI技术"]}]}
-
-event: slide
-data: {"slide_index": 0, "content": {"title": "AI技术发展", "content": ["人工智能的发展历程"]}}
-
-event: complete
-data: {"presentation_id": "uuid", "status": "completed"}
+data: {"type": "status", "status": "正在准备大纲..."}
+data: {"type": "status", "status": "正在生成第1页内容..."}
+data: {"type": "status", "status": "正在生成图片资源..."}
 ```
+
+**内容块事件**:
+```
+data: {
+  "type": "chunk",
+  "slide_index": 0,
+  "element_type": "title",
+  "chunk": "AI技术发展"
+}
+
+data: {
+  "type": "chunk",
+  "slide_index": 0,
+  "element_type": "content",
+  "chunk": "人工智能（AI）是计算机科学的一个分支，旨在创建能够执行通常需要人类智能的任务的系统。\n• **机器学习**：通过数据训练算法\n• **深度学习**：模拟人脑神经网络\n• **自然语言处理**：理解和生成人类语言"
+}
+
+data: {
+  "type": "chunk",
+  "slide_index": 0,
+  "element_type": "image_prompt",
+  "chunk": "modern AI technology concept, neural networks, digital brain illustration, professional tech style"
+}
+
+data: {
+  "type": "chunk",
+  "slide_index": 0,
+  "element_type": "notes",
+  "chunk": "重点强调AI技术的三个核心领域，可以结合实际应用案例进行讲解"
+}
+```
+
+**element_type类型说明**:
+- `title`: 幻灯片标题
+- `content`: 幻灯片主要内容（支持Markdown格式）
+- `image_prompt`: 图片生成提示词（当幻灯片需要图片时）
+- `notes`: 演讲备注（可选）
+
+**完成事件**:
+```
+data: {"type": "complete", "status": "生成完成"}
+```
+
+**错误事件**:
+```
+data: {"type": "error", "error": "生成失败: 详细错误信息"}
+```
+
+**响应流完整示例**:
+```
+data: {"type": "status", "status": "正在准备大纲..."}
+
+data: {"type": "status", "status": "开始生成幻灯片内容..."}
+
+data: {"type": "status", "status": "正在生成第1页内容..."}
+
+data: {"type": "chunk", "slide_index": 0, "element_type": "title", "chunk": "AI技术概述"}
+
+data: {"type": "chunk", "slide_index": 0, "element_type": "content", "chunk": "人工智能技术的核心概念和应用领域\n• **定义**：模拟人类智能的计算机系统\n• **应用**：图像识别、语音处理、自动驾驶\n• **发展**：从规则系统到深度学习"}
+
+data: {"type": "chunk", "slide_index": 0, "element_type": "image_prompt", "chunk": "AI technology overview, modern computer systems, neural networks visualization"}
+
+data: {"type": "status", "status": "正在生成第2页内容..."}
+
+data: {"type": "chunk", "slide_index": 1, "element_type": "title", "chunk": "发展历程"}
+
+data: {"type": "chunk", "slide_index": 1, "element_type": "content", "chunk": "AI技术的历史发展阶段\n• **1950年代**：AI概念提出\n• **1980年代**：专家系统兴起\n• **2010年代**：深度学习突破\n• **现在**：大语言模型时代"}
+
+data: {"type": "chunk", "slide_index": 1, "element_type": "notes", "chunk": "可以结合具体的里程碑事件，如图灵测试、AlphaGo等进行讲解"}
+
+data: {"type": "status", "status": "正在生成图片资源..."}
+
+data: {"type": "status", "status": "图片资源生成完成"}
+
+data: {"type": "status", "status": "正在保存内容..."}
+
+data: {"type": "status", "status": "内容保存完成"}
+
+data: {"type": "complete", "status": "生成完成"}
+```
+
+**错误处理机制**:
+- **分层错误处理**: 每个阶段独立处理错误
+- **优雅降级**: 单页生成失败不影响整体流程，使用默认内容
+- **容错机制**: AI模型调用失败时自动重试或使用备用方案
 
 ### 5.3 生成大纲
 ```http

@@ -39,4 +39,50 @@ class StatusUpdate:
         return {
             "type": "status",
             "status": self.status
-        } 
+        }
+
+
+class SSEEvent:
+    """SSE事件基类"""
+    
+    def __init__(self, event_type: str, data: Dict[str, Any]):
+        self.event_type = event_type
+        self.data = data
+    
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "type": self.event_type,
+            **self.data
+        }
+
+
+class SlideContentEvent(SSEEvent):
+    """幻灯片内容事件"""
+    
+    def __init__(self, slide_index: int, element_type: str, content: str):
+        super().__init__("chunk", {
+            "slide_index": slide_index,
+            "element_type": element_type,
+            "chunk": content
+        })
+
+
+class StatusEvent(SSEEvent):
+    """状态事件"""
+    
+    def __init__(self, status: str):
+        super().__init__("status", {"status": status})
+
+
+class CompleteEvent(SSEEvent):
+    """完成事件"""
+    
+    def __init__(self, status: str = "生成完成"):
+        super().__init__("complete", {"status": status})
+
+
+class ErrorEvent(SSEEvent):
+    """错误事件"""
+    
+    def __init__(self, error: str):
+        super().__init__("error", {"error": error}) 

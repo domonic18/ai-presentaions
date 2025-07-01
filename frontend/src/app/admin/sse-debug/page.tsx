@@ -59,7 +59,6 @@ const SSEDebugPage: React.FC = () => {
 
   const [accessToken, setAccessToken] = useState("");
   const [presentationId, setPresentationId] = useState("");
-  const [sessionToken, setSessionToken] = useState("");
 
   const logsContainerRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -279,11 +278,12 @@ const SSEDebugPage: React.FC = () => {
       return;
     }
 
-    addLog("📝 开始创建生成任务...");
-    updateStatus("正在创建生成任务...", "info");
+    addLog("📝 开始创建演示文稿...");
+    updateStatus("正在创建演示文稿...", "info");
 
     try {
-      const response = await fetch(`${baseUrl}/generate/create`, {
+      // 先创建演示文稿
+      const response = await fetch(`${baseUrl}/presentations`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -291,38 +291,34 @@ const SSEDebugPage: React.FC = () => {
         },
         body: JSON.stringify({
           title: "SSE调试测试演示文稿",
-          input_content:
+          description:
             "这是一个用于测试SSE流式连接的演示文稿，请生成关于人工智能技术发展趋势的内容。",
-          slide_count: 5,
-          language: "zh",
-          theme: "default",
-          ai_model_name: selectedModel,
+          theme_id: "default",
         }),
       });
 
       if (response.ok) {
         const data = await response.json();
-        setPresentationId(data.presentation_id);
-        setSessionToken(data.session_token);
-        addLog(`✅ 生成任务创建成功!`, "success");
-        addLog(`   Presentation ID: ${data.presentation_id}`, "success");
-        addLog(`   Session Token: ${data.session_token}`, "success");
-        updateStatus("生成任务创建成功，可以开始SSE测试", "success");
+        setPresentationId(data.id);
+        addLog(`✅ 演示文稿创建成功!`, "success");
+        addLog(`   Presentation ID: ${data.id}`, "success");
+        addLog(`   标题: ${data.title}`, "success");
+        updateStatus("演示文稿创建成功，可以开始SSE测试", "success");
       } else {
         const error = await response.text();
-        addLog(`❌ 创建生成任务失败: ${response.status} ${error}`, "error");
-        updateStatus("创建生成任务失败", "error");
+        addLog(`❌ 创建演示文稿失败: ${response.status} ${error}`, "error");
+        updateStatus("创建演示文稿失败", "error");
       }
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
-      addLog(`❌ 创建生成任务异常: ${errorMessage}`, "error");
-      updateStatus("创建生成任务异常", "error");
+      addLog(`❌ 创建演示文稿异常: ${errorMessage}`, "error");
+      updateStatus("创建演示文稿异常", "error");
     }
   };
 
   const testSSE = () => {
-    if (!accessToken || !sessionToken) {
+    if (!accessToken || !presentationId) {
       addLog("❌ 请先登录并创建生成任务", "error");
       return;
     }
@@ -350,13 +346,15 @@ const SSEDebugPage: React.FC = () => {
       connectionId,
     };
 
-    // 构建SSE URL，添加access_token参数用于认证
-    const sseUrl = `${baseUrl}/generate/stream/${sessionToken}?presentation_id=${presentationId}&ai_model_name=${selectedModel}&access_token=${accessToken}`;
+    // 构建SSE URL - 修复：使用查询参数匹配后端实现，包含access_token
+    const sseUrl = `${baseUrl}/generate/stream?presentation_id=${presentationId}&ai_model_name=${selectedModel}&access_token=${accessToken}`;
 
     addLog(`🔗 连接URL: ${sseUrl.replace(accessToken, "***")}`, "info");
     addLog(`🆔 连接ID: ${connectionId}`, "info");
 
     try {
+      // 创建EventSource - 由于EventSource不支持自定义headers，需要依赖后端的查询参数认证
+      // 或者使用fetch + readablestream代替
       const eventSource = new EventSource(sseUrl);
       eventSourceRef.current = eventSource;
 
@@ -403,39 +401,15 @@ const SSEDebugPage: React.FC = () => {
               addLog(`   状态: ${data.status}`, "info");
               updateStatus(`生成中: ${data.status}`, "info");
               break;
-            case "outline_generated":
+            case "chunk":
               addLog(
-                `   大纲生成完成: ${data.outline?.length || 0} 个页面`,
+                `   内容块: 第${data.slide_index + 1}页 ${data.element_type}`,
                 "success"
               );
-              break;
-            case "slide_generated":
-              addLog(`   幻灯片生成: 第${data.slide_index + 1}页`, "success");
-              addLog(`     标题: ${data.slide?.title || "无标题"}`, "info");
-              break;
-            case "image_generated":
-              addLog(`   图片生成: 第${data.slide_index + 1}页`, "success");
-              addLog(
-                `     URL: ${data.image_url ? "已生成" : "生成失败"}`,
-                data.image_url ? "success" : "error"
-              );
-              break;
-            case "slide_error":
-              addLog(
-                `   ⚠️ 第${data.slide_index + 1}页生成失败: ${data.error}`,
-                "error"
-              );
+              addLog(`     内容: ${data.chunk.substring(0, 50)}...`, "info");
               break;
             case "complete":
               addLog("🎉 生成完成!", "success");
-              if (data.total_slides !== undefined) {
-                addLog(`   总页数: ${data.total_slides}`, "success");
-                addLog(`   成功页数: ${data.successful_slides}`, "success");
-                addLog(
-                  `   失败页数: ${data.failed_slides}`,
-                  data.failed_slides > 0 ? "error" : "success"
-                );
-              }
               if (data.status) {
                 addLog(`   状态: ${data.status}`, "success");
               }
@@ -708,15 +682,15 @@ const SSEDebugPage: React.FC = () => {
             className="flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
           >
             <CheckCircleIcon className="h-5 w-5 mr-2" />
-            3. 创建生成任务
+            3. 创建演示文稿
           </button>
           <button
             onClick={testSSE}
-            disabled={!accessToken || !sessionToken || isConnected}
+            disabled={!accessToken || !presentationId || isConnected}
             className="flex items-center justify-center px-4 py-3 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
           >
             <PlayIcon className="h-5 w-5 mr-2" />
-            {isConnected ? "正在连接中..." : "4. 测试SSE连接"}
+            {isConnected ? "正在连接中..." : "4. 测试SSE流式输出"}
           </button>
           <button
             onClick={stopSSE}
@@ -759,8 +733,8 @@ const SSEDebugPage: React.FC = () => {
         </div>
 
         {/* 会话信息 */}
-        {(accessToken || presentationId || sessionToken) && (
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        {(accessToken || presentationId) && (
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             <div>
               <span className="font-medium text-gray-700">Access Token:</span>
               <div className="text-gray-600 break-all">
@@ -773,12 +747,6 @@ const SSEDebugPage: React.FC = () => {
               </span>
               <div className="text-gray-600 break-all">
                 {presentationId || "未创建"}
-              </div>
-            </div>
-            <div>
-              <span className="font-medium text-gray-700">Session Token:</span>
-              <div className="text-gray-600 break-all">
-                {sessionToken || "未创建"}
               </div>
             </div>
           </div>
@@ -871,11 +839,11 @@ const SSEDebugPage: React.FC = () => {
           </p>
           <p>
             <strong>步骤4：</strong>{" "}
-            点击&ldquo;创建生成任务&rdquo;获取presentation_id和session_token
+            点击&ldquo;创建演示文稿&rdquo;获取presentation_id
           </p>
           <p>
             <strong>步骤5：</strong>{" "}
-            点击&ldquo;测试SSE连接&rdquo;开始流式生成测试
+            点击&ldquo;测试SSE流式输出&rdquo;开始流式生成测试
           </p>
           <p>
             <strong>注意：</strong>{" "}
