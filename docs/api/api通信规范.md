@@ -462,20 +462,12 @@ data: {
   "element_type": "image_prompt",
   "chunk": "modern AI technology concept, neural networks, digital brain illustration, professional tech style"
 }
-
-data: {
-  "type": "chunk",
-  "slide_index": 0,
-  "element_type": "notes",
-  "chunk": "重点强调AI技术的三个核心领域，可以结合实际应用案例进行讲解"
-}
 ```
 
 **element_type类型说明**:
 - `title`: 幻灯片标题
 - `content`: 幻灯片主要内容（支持Markdown格式）
 - `image_prompt`: 图片生成提示词（当幻灯片需要图片时）
-- `notes`: 演讲备注（可选）
 
 **完成事件**:
 ```
@@ -506,8 +498,6 @@ data: {"type": "status", "status": "正在生成第2页内容..."}
 data: {"type": "chunk", "slide_index": 1, "element_type": "title", "chunk": "发展历程"}
 
 data: {"type": "chunk", "slide_index": 1, "element_type": "content", "chunk": "AI技术的历史发展阶段\n• **1950年代**：AI概念提出\n• **1980年代**：专家系统兴起\n• **2010年代**：深度学习突破\n• **现在**：大语言模型时代"}
-
-data: {"type": "chunk", "slide_index": 1, "element_type": "notes", "chunk": "可以结合具体的里程碑事件，如图灵测试、AlphaGo等进行讲解"}
 
 data: {"type": "status", "status": "正在生成图片资源..."}
 

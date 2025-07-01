@@ -24,7 +24,7 @@ class ModelConfig:
         # 图像生成参数
         self.quality = config_dict.get("quality", "standard")
         self.size = config_dict.get("size", "1024x1024")
-        
+    
         # 网络配置
         self.timeout = config_dict.get("timeout", 60)  # 默认60秒超时
         self.max_retries = config_dict.get("max_retries", 2)  # 默认重试2次

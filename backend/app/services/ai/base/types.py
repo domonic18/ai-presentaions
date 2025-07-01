@@ -39,7 +39,7 @@ class StatusUpdate:
         return {
             "type": "status",
             "status": self.status
-        }
+        } 
 
 
 class SSEEvent:
@@ -57,7 +57,13 @@ class SSEEvent:
 
 
 class SlideContentEvent(SSEEvent):
-    """幻灯片内容事件"""
+    """幻灯片内容事件
+    
+    支持的element_type类型：
+    - "title": 幻灯片标题
+    - "content": 幻灯片主要内容（支持Markdown格式）
+    - "image_prompt": 图片生成提示词
+    """
     
     def __init__(self, slide_index: int, element_type: str, content: str):
         super().__init__("chunk", {

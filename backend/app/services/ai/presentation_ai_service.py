@@ -97,13 +97,7 @@ class PresentationAIService(BaseAIClient):
                             content=slide["content"]["image_prompt"]
                         ).to_dict()
                     
-                    # 如果有备注，也返回
-                    if slide["content"].get("notes"):
-                        yield SlideContentEvent(
-                            slide_index=slide["slide_index"],
-                            element_type="notes",
-                            content=slide["content"]["notes"]
-                        ).to_dict()
+
                         
                 elif slide_data["type"] == "status":
                     yield slide_data
@@ -181,8 +175,7 @@ class PresentationAIService(BaseAIClient):
                     "content": {
                         "title": slide_content.get("title", slide_info.get("title", f"幻灯片 {slide_index + 1}")),
                         "content": slide_content.get("content", ""),
-                        "image_prompt": slide_content.get("image_prompt"),
-                        "notes": slide_content.get("notes")
+                        "image_prompt": slide_content.get("image_prompt")
                     },
                     "styles": {},
                     "image_url": None,
@@ -210,8 +203,7 @@ class PresentationAIService(BaseAIClient):
                     "content": {
                         "title": slide_info.get("title", f"幻灯片 {slide_index + 1}"),
                         "content": f"这是第 {slide_index + 1} 页的默认内容。由于AI生成失败，我们为您提供了基础内容框架，您可以根据需要进行编辑和完善。",
-                        "image_prompt": None,
-                        "notes": None
+                        "image_prompt": None
                     },
                     "styles": {},
                     "image_url": None,

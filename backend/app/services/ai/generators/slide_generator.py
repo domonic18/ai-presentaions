@@ -97,8 +97,7 @@ class SlideGenerator(BaseGenerator):
             return {
                 "title": result["title"].strip(),
                 "content": result["content"].strip(),
-                "image_prompt": result.get("image_prompt", "").strip() if result.get("image_prompt") else None,
-                "notes": result.get("notes", "").strip() if result.get("notes") else None
+                "image_prompt": result.get("image_prompt", "").strip() if result.get("image_prompt") else None
             }
             
         except ValueError as e:
