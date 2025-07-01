@@ -1,68 +1,24 @@
-import { LucideIcon } from "lucide-react";
-import React from "react";
-import {
-  BASE_STYLES,
-  combineStyles,
-  conditionalStyle,
-} from "../../lib/constants/styles";
+import * as React from "react";
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label?: string;
-  error?: string;
-  icon?: LucideIcon;
-  iconPosition?: "left" | "right";
-  fullWidth?: boolean;
-}
+import { cn } from "@/lib/utils";
 
-const Input: React.FC<InputProps> = ({
-  label,
-  error,
-  icon: Icon,
-  iconPosition = "left",
-  fullWidth = false,
-  className = "",
-  ...props
-}) => {
-  const iconPadding = Icon
-    ? iconPosition === "left"
-      ? "pl-10 pr-3"
-      : "pl-3 pr-10"
-    : "px-3";
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
-  const inputClasses = combineStyles(
-    BASE_STYLES.INPUT_BASE,
-    iconPadding,
-    "py-2.5",
-    conditionalStyle(!!error, BASE_STYLES.INPUT_ERROR),
-    className
-  );
-
-  return (
-    <div className={fullWidth ? "w-full" : ""}>
-      {label && (
-        <label className={`${BASE_STYLES.TEXT.LABEL} mb-2`}>{label}</label>
-      )}
-      <div className="relative">
-        {Icon && iconPosition === "left" && (
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Icon className="h-5 w-5 text-gray-400" />
-          </div>
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, ...props }, ref) => {
+    return (
+      <input
+        type={type}
+        className={cn(
+          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          className,
         )}
-        <input className={inputClasses} {...props} />
-        {Icon && iconPosition === "right" && (
-          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-            <Icon className="h-5 w-5 text-gray-400" />
-          </div>
-        )}
-      </div>
-      {error && (
-        <p className={`mt-2 ${BASE_STYLES.TEXT.ERROR}`}>
-          <span className="mr-1">⚠</span>
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};
+        ref={ref}
+        {...props}
+      />
+    );
+  },
+);
+Input.displayName = "Input";
 
-export default Input;
+export { Input };

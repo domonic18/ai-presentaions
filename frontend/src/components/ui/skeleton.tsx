@@ -1,21 +1,15 @@
-import React from "react";
+import { cn } from "@/lib/utils"
 
-interface SkeletonProps {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export const Skeleton: React.FC<SkeletonProps> = ({
-  className = "",
-  children,
-}) => {
+function Skeleton({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`animate-pulse bg-gray-200 rounded ${className}`}
-      role="status"
-      aria-label="Loading"
-    >
-      {children && <span className="sr-only">{children}</span>}
-    </div>
-  );
-};
+      className={cn("animate-pulse rounded-md bg-muted", className)}
+      {...props}
+    />
+  )
+}
+
+export { Skeleton }
