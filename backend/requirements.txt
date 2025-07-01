@@ -8,6 +8,7 @@ sqlalchemy==2.0.29
 alembic==1.13.1
 psycopg2-binary==2.9.9
 asyncpg==0.29.0
+greenlet==3.0.3
 redis==5.0.3
 
 # 认证与安全
