@@ -10,8 +10,11 @@ text_models:
     description: "Qwen3-32B"
     enabled: true
     # 推理参数配置
-    temperature: 0.7
+    temperature: 0.3
     max_tokens: 8192
+    # 网络配置
+    timeout: 120 # 120秒超时
+    max_retries: 2
 
   - name: "gpt-4.1"
     api_key: "${HK33SMART_API_KEY}"
@@ -22,6 +25,9 @@ text_models:
     # 推理参数配置
     temperature: 0.6
     max_tokens: 8192
+    # 网络配置
+    timeout: 120 # 120秒超时
+    max_retries: 2
 
   - name: "GPT-4o"
     api_key: "${HK33SMART_API_KEY}"
@@ -32,6 +38,9 @@ text_models:
     # 推理参数配置
     temperature: 0.7
     max_tokens: 8192
+    # 网络配置
+    timeout: 120 # 120秒超时
+    max_retries: 2
 
   # 示例：其他服务商的模型配置
   # - name: "claude-3-haiku"
@@ -52,6 +61,9 @@ image_models:
     # 图像生成参数（如果支持）
     quality: "standard"
     size: "1024x1024"
+    # 网络配置
+    timeout: 180 # 图像生成需要更长时间
+    max_retries: 1
 
   - name: "dall-e-3"
     api_key: "${HK33SMART_API_KEY}"
@@ -62,6 +74,9 @@ image_models:
     # 图像生成参数
     quality: "hd"
     size: "1024x1024"
+    # 网络配置
+    timeout: 180 # 图像生成需要更长时间
+    max_retries: 1
 
   # 示例：其他图像生成服务
   # - name: "midjourney"
@@ -79,6 +94,9 @@ embedding_models:
     provider: "openai"
     description: "OpenAI大型嵌入模型 - 高精度"
     enabled: true
+    # 网络配置
+    timeout: 60 # 嵌入模型通常较快
+    max_retries: 2
 
 # 默认模型设置
 defaults:
