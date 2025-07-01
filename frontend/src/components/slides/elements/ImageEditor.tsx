@@ -1,8 +1,7 @@
 "use client";
 
-import { Upload, Wand2, X } from "lucide-react";
-import React, { useRef, useState } from "react";
-import Button from "../../ui/Button";
+import React, { useState } from "react";
+import { SlideProperties } from "../../../types/slide";
 
 interface ImageEditorProps {
   elementId: string;
@@ -10,197 +9,94 @@ interface ImageEditorProps {
   initialImage?: string;
   title: string;
   promptContent?: string;
-  properties?: {
-    design_index?: number;
-    image_position?: string;
-  } | null;
+  properties?: SlideProperties | null;
   onImageUpdate?: (imageUrl: string) => void;
 }
 
 const ImageEditor: React.FC<ImageEditorProps> = ({
   elementId,
-  slideIndex,
   initialImage,
   title,
   promptContent,
   onImageUpdate,
 }) => {
-  const [currentImage, setCurrentImage] = useState<string>(initialImage || "");
-  const [isUploading, setIsUploading] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [showUploadOptions, setShowUploadOptions] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imageUrl, setImageUrl] = useState(initialImage || "");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleFileUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    try {
-      // TODO: 实现文件上传逻辑
-      const imageUrl = URL.createObjectURL(file);
-      setCurrentImage(imageUrl);
-      if (onImageUpdate) {
-        onImageUpdate(imageUrl);
-      }
-    } catch (error) {
-      console.error("上传图片失败:", error);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleAIGenerate = async () => {
-    if (!promptContent) return;
-
-    setIsGenerating(true);
-    try {
-      // TODO: 实现AI生成图片逻辑
-      console.log("生成图片:", promptContent);
-      // 模拟生成结果
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const generatedImageUrl =
-        "https://via.placeholder.com/400x300?text=AI+Generated";
-      setCurrentImage(generatedImageUrl);
-      if (onImageUpdate) {
-        onImageUpdate(generatedImageUrl);
-      }
-    } catch (error) {
-      console.error("生成图片失败:", error);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleRemoveImage = () => {
-    setCurrentImage("");
+  const handleImageChange = (newImageUrl: string) => {
+    setImageUrl(newImageUrl);
     if (onImageUpdate) {
-      onImageUpdate("");
+      onImageUpdate(newImageUrl);
+    }
+  };
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setIsLoading(true);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        handleImageChange(result);
+        setIsLoading(false);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
   return (
     <div
-      className="relative group w-full h-[200px] md:h-[250px] lg:h-[300px] overflow-hidden rounded-lg border-2 border-gray-200 bg-gray-50 hover:border-blue-300 transition-all duration-200"
-      data-element-type="image"
-      data-slide-index={slideIndex}
+      className="w-full aspect-video bg-gray-100 rounded-lg overflow-hidden relative group"
       data-element-id={elementId}
+      data-element-type="image-editor"
     >
-      {currentImage ? (
-        <>
-          <img
-            src={currentImage}
-            alt={title}
-            className="w-full h-full object-cover"
-          />
-          {/* 图片操作按钮 */}
-          <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="flex space-x-2">
-              <Button
-                size="sm"
-                onClick={handleRemoveImage}
-                className="bg-red-500 text-white hover:bg-red-600"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                className="bg-blue-500 text-white hover:bg-blue-600"
-              >
-                <Upload className="w-4 h-4" />
-              </Button>
-              {promptContent && (
-                <Button
-                  size="sm"
-                  onClick={handleAIGenerate}
-                  disabled={isGenerating}
-                  className="bg-purple-500 text-white hover:bg-purple-600"
-                >
-                  <Wand2 className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-col items-center justify-center h-full space-y-4">
-          <div className="text-gray-400 text-sm text-center">
-            点击上传图片或使用AI生成
-          </div>
-          <div className="flex space-x-2">
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="bg-blue-500 text-white hover:bg-blue-600"
-            >
-              <Upload className="w-4 h-4 mr-2" />
-              {isUploading ? "上传中..." : "上传图片"}
-            </Button>
-            {promptContent && (
-              <Button
-                onClick={handleAIGenerate}
-                disabled={isGenerating}
-                className="bg-purple-500 text-white hover:bg-purple-600"
-              >
-                <Wand2 className="w-4 h-4 mr-2" />
-                {isGenerating ? "生成中..." : "AI生成"}
-              </Button>
-            )}
+      {isLoading ? (
+        <div className="w-full h-full flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
+            <p className="text-gray-500 text-sm">加载中...</p>
           </div>
         </div>
-      )}
-
-      {/* 隐藏的文件输入 */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleFileUpload}
-        className="hidden"
-      />
-
-      {/* 上传选项弹窗 */}
-      {showUploadOptions && (
-        <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center z-10">
-          <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4">
-            <h3 className="text-lg font-semibold mb-4">选择图片来源</h3>
-            <div className="space-y-3">
-              <Button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  setShowUploadOptions(false);
-                }}
-                disabled={isUploading}
-                className="w-full justify-start"
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {isUploading ? "上传中..." : "上传新图片"}
-              </Button>
-              {promptContent && (
-                <Button
-                  onClick={() => {
-                    handleAIGenerate();
-                    setShowUploadOptions(false);
-                  }}
-                  disabled={isGenerating}
-                  className="w-full justify-start"
-                >
-                  <Wand2 className="w-4 h-4 mr-2" />
-                  {isGenerating ? "生成中..." : "AI生成图片"}
-                </Button>
-              )}
-              <Button
-                onClick={() => setShowUploadOptions(false)}
-                variant="secondary"
-                className="w-full"
-              >
-                取消
-              </Button>
-            </div>
+      ) : imageUrl ? (
+        <div className="relative w-full h-full">
+          <img
+            src={imageUrl}
+            alt={title}
+            className="w-full h-full object-cover"
+            onError={() => {
+              setImageUrl("");
+            }}
+          />
+          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 flex items-center justify-center">
+            <label className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white bg-opacity-90 px-4 py-2 rounded-lg cursor-pointer hover:bg-opacity-100">
+              <span className="text-sm font-medium text-gray-700">
+                更换图片
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+        </div>
+      ) : (
+        <div className="w-full h-full flex items-center justify-center">
+          <div className="text-center">
+            <div className="text-4xl mb-4 text-gray-400">🖼️</div>
+            <p className="text-gray-500 mb-4">
+              {promptContent || "点击添加图片"}
+            </p>
+            <label className="inline-block bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg cursor-pointer transition-colors">
+              <span className="text-sm font-medium">选择图片</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
           </div>
         </div>
       )}

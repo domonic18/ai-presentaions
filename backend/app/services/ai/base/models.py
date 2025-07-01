@@ -24,10 +24,16 @@ class ModelConfig:
         # 图像生成参数
         self.quality = config_dict.get("quality", "standard")
         self.size = config_dict.get("size", "1024x1024")
+        
+        # 网络配置
+        self.timeout = config_dict.get("timeout", 60)  # 默认60秒超时
+        self.max_retries = config_dict.get("max_retries", 2)  # 默认重试2次
     
     def get_client(self) -> openai.AsyncOpenAI:
         """获取异步OpenAI客户端"""
         return openai.AsyncOpenAI(
             api_key=self.api_key,
-            base_url=self.base_url
+            base_url=self.base_url,
+            timeout=self.timeout,
+            max_retries=self.max_retries
         ) 

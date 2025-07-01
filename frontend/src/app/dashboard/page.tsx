@@ -30,9 +30,11 @@ const DashboardPage: React.FC = () => {
   const router = useRouter();
   const dispatch = useAppDispatch();
 
-  const { presentations, isLoading, pagination } = useAppSelector(
-    (state: RootState) => state.presentation
-  );
+  const {
+    presentations,
+    isLoadingList: isLoading,
+    pagination,
+  } = useAppSelector((state: RootState) => state.presentation);
   const { isAuthenticated } = useAppSelector((state: RootState) => state.auth);
 
   // 搜索相关状态
@@ -145,7 +147,8 @@ const DashboardPage: React.FC = () => {
     return presentations.filter(
       (presentation) =>
         presentation.title.toLowerCase().includes(searchTerm) ||
-        presentation.description.toLowerCase().includes(searchTerm)
+        (presentation.description &&
+          presentation.description.toLowerCase().includes(searchTerm))
     );
   }, [presentations, searchInput]);
 
