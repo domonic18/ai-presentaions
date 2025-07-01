@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SlideProperties } from "../../types/slide";
 import Type1Layout from "./layouts/Type1Layout";
 
 interface SlideData {
@@ -15,10 +16,7 @@ interface SlideData {
   styles: Record<string, unknown>;
   images?: string[];
   icons?: string[];
-  properties?: {
-    design_index?: number;
-    image_position?: string;
-  };
+  properties?: SlideProperties;
 }
 
 interface SlideContentProps {
@@ -38,9 +36,13 @@ interface SlideContentProps {
 const SlideContent: React.FC<SlideContentProps> = ({
   slide,
   slideIndex,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onContentUpdate,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   currentColors,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   isGenerating = false,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   isCurrentSlide = false,
 }) => {
   const renderSlideByType = () => {
@@ -62,12 +64,8 @@ const SlideContent: React.FC<SlideContentProps> = ({
             slideId={slide.id}
             images={images}
             slideIndex={slideIndex}
-            imagePrompts={imagePrompts}
+            image_prompts={imagePrompts}
             properties={slide.properties}
-            onContentUpdate={onContentUpdate}
-            currentColors={currentColors}
-            isGenerating={isGenerating}
-            isCurrentSlide={isCurrentSlide}
           />
         );
 

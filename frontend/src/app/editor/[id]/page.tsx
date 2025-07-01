@@ -2,7 +2,7 @@
 
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import Button from "../../../components/ui/Button";
 import { RootState } from "../../../store/store";
@@ -56,10 +56,7 @@ const PresentationEditorPage: React.FC = () => {
   }, [currentColors, currentTheme, dispatch]);
 
   // 设置主题颜色变量
-  const setColorsVariables = (
-    colors: Record<string, unknown>,
-    theme: string
-  ) => {
+  const setColorsVariables = (colors: any, theme: string) => {
     const root = document.documentElement;
     Object.entries(colors).forEach(([key, value]) => {
       const cssKey = key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
@@ -68,7 +65,7 @@ const PresentationEditorPage: React.FC = () => {
   };
 
   // 获取现有幻灯片数据
-  const fetchUserSlides = async () => {
+  const fetchUserSlides = useCallback(async () => {
     try {
       logOperation("Fetching user slides");
 
@@ -97,10 +94,10 @@ const PresentationEditorPage: React.FC = () => {
       console.error("Error fetching user slides:", err);
       setLoading(false);
     }
-  };
+  }, [presentationId, dispatch]);
 
   // 流式生成函数
-  const fetchSlides = async () => {
+  const fetchSlides = useCallback(async () => {
     logOperation("Starting slide streaming");
     dispatch(setStreaming(true));
 
@@ -147,7 +144,8 @@ const PresentationEditorPage: React.FC = () => {
                 index: slide_index,
                 type: 1, // 默认类型
                 content: {
-                  [element_type]: chunk,
+                  title: element_type === "title" ? chunk : "",
+                  body: element_type === "content" ? chunk : "",
                 },
                 images: [],
                 presentation_id: presentationId,
@@ -167,7 +165,7 @@ const PresentationEditorPage: React.FC = () => {
                   ...newSlides[existingSlideIndex],
                   content: {
                     ...newSlides[existingSlideIndex].content,
-                    [element_type]: chunk,
+                    [element_type === "title" ? "title" : "body"]: chunk,
                   },
                 };
               } else {
@@ -246,7 +244,14 @@ const PresentationEditorPage: React.FC = () => {
       setLoading(false);
       dispatch(setStreaming(false));
     }
-  };
+  }, [
+    presentationId,
+    aiModel,
+    dispatch,
+    currentColors,
+    currentTheme,
+    presentationData,
+  ]);
 
   // 主效果 - 根据模式决定获取数据方式
   useEffect(() => {
@@ -261,7 +266,7 @@ const PresentationEditorPage: React.FC = () => {
         evtSourceRef.current.close();
       }
     };
-  }, [presentationId, isGenerateMode]);
+  }, [presentationId, isGenerateMode, fetchSlides, fetchUserSlides]);
 
   // 滚动到指定幻灯片
   const handleSlideClick = (index: number) => {

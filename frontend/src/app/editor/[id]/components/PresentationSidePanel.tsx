@@ -25,6 +25,7 @@ const PresentationSidePanel: React.FC<PresentationSidePanelProps> = ({
   const { presentationData, isStreaming } = useSelector(
     (state: RootState) => state.presentation
   );
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { currentTheme, currentColors } = useSelector(
     (state: RootState) => state.theme
   );

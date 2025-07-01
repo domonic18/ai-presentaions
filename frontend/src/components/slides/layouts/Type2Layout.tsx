@@ -17,7 +17,9 @@ const Type2Layout: React.FC<Type2LayoutProps> = ({
   slideId,
   slideIndex,
   body,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   language = "English",
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   design_index = 2,
 }) => {
   const { currentColors } = useSelector((state: RootState) => state.theme);

@@ -71,7 +71,7 @@ const PresentationSlideContent: React.FC<PresentationSlideContentProps> = ({
         });
       }
     }
-  }, [presentationData?.slides, isStreaming, index]);
+  }, [presentationData, isStreaming, index]);
 
   const language = presentationData?.presentation?.language || "Chinese";
 

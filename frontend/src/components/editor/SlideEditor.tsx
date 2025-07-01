@@ -51,7 +51,7 @@ const SlideEditor: React.FC<SlideEditorProps> = ({
         }
       }
     }
-  }, [slide?.id, slide?.content]);
+  }, [slide]);
 
   // 防抖保存内容
   useEffect(() => {
@@ -61,7 +61,7 @@ const SlideEditor: React.FC<SlideEditorProps> = ({
         onContentChange(slide.id, debouncedContent);
       }
     }
-  }, [debouncedContent, slide?.id, slide?.content, onContentChange]);
+  }, [debouncedContent, slide, onContentChange]);
 
   // 处理内容更新
   const handleContentUpdate = useCallback((content: JSONContent) => {

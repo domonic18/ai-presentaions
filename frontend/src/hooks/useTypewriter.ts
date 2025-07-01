@@ -31,7 +31,7 @@ export const useTypewriter = (
     } else if (!enabled) {
       setDisplayText(text);
     }
-  }, [text, enabled]);
+  }, [text, enabled, displayText]);
 
   return { displayText };
 };
