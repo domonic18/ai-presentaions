@@ -3,7 +3,7 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
+# from uuid import UUID  # 不再需要UUID类型
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +27,7 @@ class CustomThemeService:
     async def create_theme(
         self, 
         create_data: CustomThemeCreate, 
-        user_id: UUID
+        user_id: str
     ) -> CustomThemeResponse:
         """创建自定义主题"""
         try:
@@ -42,7 +42,7 @@ class CustomThemeService:
     async def get_theme_by_id(
         self, 
         theme_id: str, 
-        user_id: Optional[UUID] = None
+        user_id: Optional[str] = None
     ) -> CustomThemeResponse:
         """根据ID获取主题"""
         theme = await self.repository.get_custom_theme_by_id(theme_id)
@@ -66,7 +66,7 @@ class CustomThemeService:
         self, 
         theme_id: str, 
         update_data: CustomThemeUpdate, 
-        user_id: UUID
+        user_id: str
     ) -> CustomThemeResponse:
         """更新主题"""
         # 检查主题是否存在及权限
@@ -101,7 +101,7 @@ class CustomThemeService:
                 detail=f"更新主题失败: {str(e)}"
             )
     
-    async def delete_theme(self, theme_id: str, user_id: UUID) -> bool:
+    async def delete_theme(self, theme_id: str, user_id: str) -> bool:
         """删除主题"""
         # 检查主题是否存在及权限
         theme = await self.repository.get_custom_theme_by_id(theme_id)
@@ -134,7 +134,7 @@ class CustomThemeService:
     
     async def get_user_themes(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> CustomThemeListResponse:
@@ -183,7 +183,7 @@ class CustomThemeService:
                 detail=f"获取公开主题列表失败: {str(e)}"
             )
     
-    async def get_user_theme_count(self, user_id: UUID) -> int:
+    async def get_user_theme_count(self, user_id: str) -> int:
         """获取用户主题总数"""
         try:
             return await self.repository.get_user_custom_theme_count(user_id)

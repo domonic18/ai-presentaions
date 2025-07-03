@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional, Dict, Any
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
 from sqlalchemy.sql import and_
@@ -29,7 +28,7 @@ class PresentationRepository(BaseRepository):
     async def create_presentation(
         self, 
         create_data: PresentationCreate, 
-        user_id: UUID
+        user_id: str
     ) -> Presentation:
         """创建演示文稿（包含基础文档）"""
         # 生成ID
@@ -139,7 +138,7 @@ class PresentationRepository(BaseRepository):
     
     async def get_user_presentations(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10,
         search: Optional[str] = None
@@ -236,7 +235,7 @@ class PresentationRepository(BaseRepository):
         
         return list(presentations), total
     
-    async def get_user_presentation_count(self, user_id: UUID) -> int:
+    async def get_user_presentation_count(self, user_id: str) -> int:
         """获取用户演示文稿总数"""
         stmt = (
             select(count(Presentation.id))

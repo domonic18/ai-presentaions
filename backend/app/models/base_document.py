@@ -34,7 +34,7 @@ class BaseDocument(Base):
     id = Column(String(30), primary_key=True, index=True)
     title = Column(String(255), nullable=False)
     type = Column(ENUM(DocumentType, name="document_type"), nullable=False)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     thumbnail_url = Column(Text, nullable=True)
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     updated_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)

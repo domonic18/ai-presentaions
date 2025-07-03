@@ -195,7 +195,7 @@ async def generate_outline(
         )
         
         return result
-    
+        
     except Exception as e:
         logger.error(
             message="大纲生成失败",
@@ -253,7 +253,7 @@ async def generate_title(
         )
         
         return result
-    
+        
     except Exception as e:
         logger.error(
             message="标题生成失败",

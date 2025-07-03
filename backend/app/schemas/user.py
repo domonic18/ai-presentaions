@@ -5,7 +5,6 @@
 
 from datetime import datetime
 from typing import Dict, Any, Optional, List
-from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 
@@ -56,7 +55,7 @@ class UserUpdate(BaseModel):
 
 class User(UserBase):
     """用户响应模型"""
-    id: UUID
+    id: str  # 修改为str类型以支持CUID格式
     preferences: Dict[str, Any]
     created_at: datetime
     updated_at: datetime

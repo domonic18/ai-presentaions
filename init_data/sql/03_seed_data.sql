@@ -15,7 +15,7 @@ INSERT INTO
         preferences
     )
 VALUES (
-        uuid_generate_v4 (),
+        generate_cuid (),
         'admin@ai-ppt.com',
         'AI PPT Administrator',
         '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj0wce9Ks7SM', -- password: admin123
@@ -42,7 +42,7 @@ INSERT INTO
         preferences
     )
 VALUES (
-        uuid_generate_v4 (),
+        generate_cuid (),
         'user@ai-ppt.com',
         'Test User',
         '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj0wce9Ks7SM', -- password: admin123
@@ -126,7 +126,7 @@ ON CONFLICT (id) DO NOTHING;
 -- 4. 创建示例基础文档和演示文稿
 DO $$
 DECLARE
-    test_user_id UUID;
+    test_user_id VARCHAR(30);
     doc_id VARCHAR(30);
 BEGIN
     -- 获取测试用户ID
@@ -188,8 +188,8 @@ BEGIN
             "metadata": {
                 "version": "1.0",
                 "createdBy": "AI PPT System"
-            }
-        }'::jsonb,
+        }
+    }'::jsonb,
         'daktilo',
         'zh-CN',
         ARRAY['欢迎', '功能介绍', '开始使用']

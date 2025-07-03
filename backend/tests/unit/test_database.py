@@ -88,7 +88,7 @@ def setup_test_database():
         engine = get_test_engine()
         
         # 导入所有模型确保它们被注册
-        from app.models import user, presentation
+        from app.models import user, base_document, presentation, custom_theme, favorite, generated_image
         
         # 创建所有表
         Base.metadata.create_all(bind=engine)
@@ -104,9 +104,13 @@ def truncate_test_tables():
     try:
         engine = get_test_engine()
         with engine.begin() as conn:
-            # 按照依赖关系逆序删除数据
-            conn.execute(text("TRUNCATE TABLE slides RESTART IDENTITY CASCADE"))
+            # 按照依赖关系逆序删除数据 - 新的数据库结构
+            # 删除依赖表数据
+            conn.execute(text("TRUNCATE TABLE favorite_documents RESTART IDENTITY CASCADE"))
+            conn.execute(text("TRUNCATE TABLE generated_images RESTART IDENTITY CASCADE"))
             conn.execute(text("TRUNCATE TABLE presentations RESTART IDENTITY CASCADE"))
+            conn.execute(text("TRUNCATE TABLE base_documents RESTART IDENTITY CASCADE"))
+            conn.execute(text("TRUNCATE TABLE custom_themes RESTART IDENTITY CASCADE"))
             conn.execute(text("TRUNCATE TABLE users RESTART IDENTITY CASCADE"))
             
         print("🧹 测试数据库表数据清理成功")
@@ -127,21 +131,36 @@ def check_test_database():
             print(f"📊 用户表记录数: {user_count}")
             
             if user_count > 0:
-                result = conn.execute(text("SELECT email, full_name FROM users LIMIT 5"))
+                result = conn.execute(text("SELECT id, email, full_name FROM users LIMIT 5"))
                 users = result.fetchall()
                 print("👥 用户列表:")
                 for user in users:
-                    print(f"  - {user[0]} ({user[1]})")
+                    print(f"  - {user[1]} ({user[2]}) - ID: {user[0]}")
+            
+            # 检查基础文档表
+            result = conn.execute(text("SELECT COUNT(*) FROM base_documents"))
+            base_doc_count = result.scalar()
+            print(f"📊 基础文档表记录数: {base_doc_count}")
             
             # 检查演示文稿表
             result = conn.execute(text("SELECT COUNT(*) FROM presentations"))
             presentation_count = result.scalar()
             print(f"📊 演示文稿表记录数: {presentation_count}")
             
-            # 检查幻灯片表
-            result = conn.execute(text("SELECT COUNT(*) FROM slides"))
-            slide_count = result.scalar()
-            print(f"📊 幻灯片表记录数: {slide_count}")
+            # 检查自定义主题表
+            result = conn.execute(text("SELECT COUNT(*) FROM custom_themes"))
+            theme_count = result.scalar()
+            print(f"📊 自定义主题表记录数: {theme_count}")
+            
+            # 检查收藏文档表
+            result = conn.execute(text("SELECT COUNT(*) FROM favorite_documents"))
+            favorite_count = result.scalar()
+            print(f"📊 收藏文档表记录数: {favorite_count}")
+            
+            # 检查生成图片表
+            result = conn.execute(text("SELECT COUNT(*) FROM generated_images"))
+            image_count = result.scalar()
+            print(f"📊 生成图片表记录数: {image_count}")
             
     except Exception as e:
         print(f"❌ 检查测试数据库失败: {e}")

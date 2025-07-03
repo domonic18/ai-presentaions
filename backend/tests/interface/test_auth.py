@@ -192,8 +192,10 @@ class TestAuthIntegration:
         # 1. 直接在数据库中创建未激活用户
         from app.models.user import User
         from app.core.security import get_password_hash
+        from app.utils.cuid import generate_cuid
         
         inactive_user = User(
+            id=generate_cuid(),  # 添加ID生成
             email=f"inactive-{uuid.uuid4().hex[:8]}@example.com",
             full_name="未激活用户",
             hashed_password=get_password_hash("password123"),

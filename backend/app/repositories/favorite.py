@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from sqlalchemy.sql import and_
@@ -24,7 +23,7 @@ class FavoriteRepository(BaseRepository):
     async def add_favorite_document(
         self, 
         create_data: FavoriteDocumentCreate, 
-        user_id: UUID
+        user_id: str
     ) -> FavoriteDocument:
         """添加收藏文档"""
         # 检查是否已经收藏
@@ -45,7 +44,7 @@ class FavoriteRepository(BaseRepository):
     async def remove_favorite_document(
         self, 
         document_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> bool:
         """移除收藏文档"""
         stmt = delete(FavoriteDocument).where(
@@ -61,7 +60,7 @@ class FavoriteRepository(BaseRepository):
     async def is_document_favorited(
         self, 
         document_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> Optional[FavoriteDocument]:
         """检查文档是否已被收藏"""
         stmt = select(FavoriteDocument).where(
@@ -75,7 +74,7 @@ class FavoriteRepository(BaseRepository):
     
     async def get_user_favorite_documents(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> tuple[List[FavoriteDocument], int]:
@@ -101,7 +100,7 @@ class FavoriteRepository(BaseRepository):
         
         return list(favorites), total
     
-    async def get_user_favorite_count(self, user_id: UUID) -> int:
+    async def get_user_favorite_count(self, user_id: str) -> int:
         """获取用户收藏文档总数"""
         stmt = select(count(FavoriteDocument.id)).where(FavoriteDocument.user_id == user_id)
         result = await self.db.execute(stmt)

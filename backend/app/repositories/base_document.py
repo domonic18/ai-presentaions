@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
 from sqlalchemy.sql.functions import count
@@ -28,7 +27,7 @@ class BaseDocumentRepository(BaseRepository):
     async def create_base_document(
         self, 
         create_data: BaseDocumentCreate, 
-        user_id: UUID
+        user_id: str
     ) -> BaseDocument:
         """创建基础文档"""
         db_document = BaseDocument(
@@ -87,7 +86,7 @@ class BaseDocumentRepository(BaseRepository):
     
     async def get_user_documents(
         self, 
-        user_id: UUID, 
+        user_id: str, 
         document_type: Optional[DocumentType] = None,
         skip: int = 0, 
         limit: int = 10
@@ -140,7 +139,7 @@ class BaseDocumentRepository(BaseRepository):
         
         return list(documents), total
     
-    async def get_user_document_count(self, user_id: UUID) -> int:
+    async def get_user_document_count(self, user_id: str) -> int:
         """获取用户文档总数"""
         stmt = select(count(BaseDocument.id)).where(BaseDocument.user_id == user_id)
         result = await self.db.execute(stmt)

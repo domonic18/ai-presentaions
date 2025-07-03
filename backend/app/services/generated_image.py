@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +26,7 @@ class GeneratedImageService:
     async def create_generated_image(
         self, 
         create_data: GeneratedImageCreate, 
-        user_id: UUID
+        user_id: str
     ) -> GeneratedImageResponse:
         """创建生成图片记录"""
         try:
@@ -42,7 +41,7 @@ class GeneratedImageService:
     async def get_image_by_id(
         self, 
         image_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> GeneratedImageResponse:
         """根据ID获取生成图片"""
         image = await self.repository.get_generated_image_by_id(image_id)
@@ -62,7 +61,7 @@ class GeneratedImageService:
         
         return GeneratedImageResponse.model_validate(image)
     
-    async def delete_image(self, image_id: str, user_id: UUID) -> bool:
+    async def delete_image(self, image_id: str, user_id: str) -> bool:
         """删除生成图片记录"""
         # 检查图片是否存在及权限
         image = await self.repository.get_generated_image_by_id(image_id)
@@ -95,7 +94,7 @@ class GeneratedImageService:
     
     async def get_user_images(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> GeneratedImageListResponse:
@@ -145,7 +144,7 @@ class GeneratedImageService:
                 detail=f"获取模型图片列表失败: {str(e)}"
             )
     
-    async def get_user_image_count(self, user_id: UUID) -> int:
+    async def get_user_image_count(self, user_id: str) -> int:
         """获取用户生成图片总数"""
         try:
             return await self.repository.get_user_generated_image_count(user_id)
@@ -158,7 +157,7 @@ class GeneratedImageService:
     async def generate_image(
         self, 
         request: ImageGenerationRequest, 
-        user_id: UUID
+        user_id: str
     ) -> GeneratedImageResponse:
         """生成图片（集成AI生成功能）"""
         # TODO: 集成实际的AI图片生成服务

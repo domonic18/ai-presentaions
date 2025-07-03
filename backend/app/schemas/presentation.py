@@ -67,7 +67,7 @@ class PresentationResponse(BaseModel):
     # 基础文档信息
     id: str = Field(..., description="演示文稿ID")
     title: str = Field(..., description="演示文稿标题")
-    user_id: UUID = Field(..., description="用户ID")
+    user_id: str = Field(..., description="用户ID")
     thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
     is_public: bool = Field(..., description="是否公开")
     created_at: datetime = Field(..., description="创建时间")

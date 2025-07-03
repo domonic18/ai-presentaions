@@ -14,9 +14,9 @@ CREATE TYPE document_type AS ENUM (
     'MIND_MAP', 'RAG', 'RESEARCH_PAPER', 'FLIPBOOK', 'PRESENTATION'
 );
 
--- 2. 用户表（保持现有设计不变）
+-- 2. 用户表（修改为CUID格式的字符串ID）
 CREATE TABLE IF NOT EXISTS users (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
+    id VARCHAR(30) PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
     full_name VARCHAR(255) NOT NULL,
     hashed_password VARCHAR(255) NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS base_documents (
     id VARCHAR(30) PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     type document_type NOT NULL,
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     thumbnail_url TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS custom_themes (
     id VARCHAR(30) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     description TEXT,
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     logo_url TEXT,
     is_public BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -68,9 +68,9 @@ CREATE TABLE IF NOT EXISTS presentations (
 
 -- 6. 收藏文档表
 CREATE TABLE IF NOT EXISTS favorite_documents (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
+    id VARCHAR(30) PRIMARY KEY,
     document_id VARCHAR(30) NOT NULL REFERENCES base_documents (id) ON DELETE CASCADE,
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS generated_images (
     url TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     prompt TEXT NOT NULL
 );
 

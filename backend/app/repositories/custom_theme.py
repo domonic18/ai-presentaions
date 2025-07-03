@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
 from sqlalchemy.sql.functions import count
@@ -23,7 +22,7 @@ class CustomThemeRepository(BaseRepository):
     async def create_custom_theme(
         self, 
         create_data: CustomThemeCreate, 
-        user_id: UUID
+        user_id: str
     ) -> CustomTheme:
         """创建自定义主题"""
         db_theme = CustomTheme(
@@ -82,7 +81,7 @@ class CustomThemeRepository(BaseRepository):
     
     async def get_user_custom_themes(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> tuple[List[CustomTheme], int]:
@@ -133,7 +132,7 @@ class CustomThemeRepository(BaseRepository):
         
         return list(themes), total
     
-    async def get_user_custom_theme_count(self, user_id: UUID) -> int:
+    async def get_user_custom_theme_count(self, user_id: str) -> int:
         """获取用户自定义主题总数"""
         stmt = select(count(CustomTheme.id)).where(CustomTheme.user_id == user_id)
         result = await self.db.execute(stmt)

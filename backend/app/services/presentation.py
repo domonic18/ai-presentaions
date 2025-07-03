@@ -3,7 +3,6 @@
 """
 
 from typing import Optional, List
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Presentation, BaseDocument, DocumentType
@@ -31,7 +30,7 @@ class PresentationService:
     async def create_presentation(
         self, 
         create_data: PresentationCreate, 
-        user_id: UUID
+        user_id: str
     ) -> PresentationResponse:
         """创建演示文稿"""
         try:
@@ -72,7 +71,7 @@ class PresentationService:
     async def get_presentation_by_id(
         self, 
         presentation_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> PresentationResponse:
         """获取演示文稿详情"""
         try:
@@ -129,7 +128,7 @@ class PresentationService:
         self, 
         presentation_id: str, 
         update_data: PresentationUpdate, 
-        user_id: UUID
+        user_id: str
     ) -> PresentationResponse:
         """更新演示文稿"""
         try:
@@ -193,7 +192,7 @@ class PresentationService:
     async def delete_presentation(
         self, 
         presentation_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> None:
         """删除演示文稿"""
         try:
@@ -230,7 +229,7 @@ class PresentationService:
     
     async def get_user_presentations(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0,
         limit: int = 10,
         search: Optional[str] = None

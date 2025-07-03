@@ -5,7 +5,6 @@ Repository基础类
 
 from abc import ABC, abstractmethod
 from typing import Optional, Type, TypeVar, Union
-from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.sql.functions import count as func_count
@@ -27,25 +26,18 @@ class BaseRepository(ABC):
         """返回Repository对应的模型类"""
         pass
 
-    async def get_by_id(self, id: Union[str, UUID]) -> Optional[ModelType]:
+    async def get_by_id(self, id: str) -> Optional[ModelType]:
         """根据ID获取单个记录"""
-        query = select(self.model).filter(self.model.id == str(id))
+        query = select(self.model).filter(self.model.id == id)
         result = await self.db.execute(query)
         return result.scalars().first()
 
     async def create(self, **kwargs) -> ModelType:
         """创建新记录"""
-        # 确保UUID字段转换正确
-        if 'id' in kwargs and isinstance(kwargs['id'], str):
-            import uuid
-            kwargs['id'] = uuid.UUID(kwargs['id'])
-        if 'user_id' in kwargs and isinstance(kwargs['user_id'], str):
-            import uuid
-            kwargs['user_id'] = uuid.UUID(kwargs['user_id'])
-        if ('presentation_id' in kwargs and
-            isinstance(kwargs['presentation_id'], str)):
-            import uuid
-            kwargs['presentation_id'] = uuid.UUID(kwargs['presentation_id'])
+        # 如果模型有id字段但kwargs中没有提供id，自动生成CUID
+        if hasattr(self.model, 'id') and 'id' not in kwargs:
+            from app.utils.cuid import generate_cuid
+            kwargs['id'] = generate_cuid()
 
         instance = self.model(**kwargs)
         self.db.add(instance)
@@ -54,7 +46,7 @@ class BaseRepository(ABC):
         return instance
 
     async def update(
-        self, id: Union[str, UUID], **kwargs
+        self, id: str, **kwargs
     ) -> Optional[ModelType]:
         """更新记录"""
         instance = await self.get_by_id(id)
@@ -69,7 +61,7 @@ class BaseRepository(ABC):
         await self.db.refresh(instance)
         return instance
 
-    async def delete(self, id: Union[str, UUID]) -> bool:
+    async def delete(self, id: str) -> bool:
         """删除记录"""
         instance = await self.get_by_id(id)
         if not instance:

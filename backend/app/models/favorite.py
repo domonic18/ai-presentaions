@@ -17,7 +17,7 @@ class FavoriteDocument(Base):
     
     id = Column(String(30), primary_key=True, index=True)
     document_id = Column(String(30), ForeignKey("base_documents.id", ondelete="CASCADE"), nullable=False)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
     # 关联关系

@@ -3,7 +3,6 @@
 """
 
 from typing import List, Optional
-from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from sqlalchemy.sql.functions import count
@@ -22,7 +21,7 @@ class GeneratedImageRepository(BaseRepository):
     async def create_generated_image(
         self, 
         create_data: GeneratedImageCreate, 
-        user_id: UUID
+        user_id: str
     ) -> GeneratedImage:
         """创建生成图片记录"""
         db_image = GeneratedImage(
@@ -54,7 +53,7 @@ class GeneratedImageRepository(BaseRepository):
     
     async def get_user_generated_images(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> tuple[List[GeneratedImage], int]:
@@ -79,7 +78,7 @@ class GeneratedImageRepository(BaseRepository):
         
         return list(images), total
     
-    async def get_user_generated_image_count(self, user_id: UUID) -> int:
+    async def get_user_generated_image_count(self, user_id: str) -> int:
         """获取用户生成图片总数"""
         stmt = select(count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
         result = await self.db.execute(stmt)

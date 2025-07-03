@@ -3,7 +3,6 @@
 """
 
 from typing import List
-from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +27,7 @@ class FavoriteService:
     async def add_favorite(
         self, 
         create_data: FavoriteDocumentCreate, 
-        user_id: UUID
+        user_id: str
     ) -> FavoriteDocumentResponse:
         """添加收藏文档"""
         # 检查文档是否存在
@@ -60,7 +59,7 @@ class FavoriteService:
     async def remove_favorite(
         self, 
         document_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> bool:
         """移除收藏文档"""
         try:
@@ -82,7 +81,7 @@ class FavoriteService:
     async def check_favorite_status(
         self, 
         document_id: str, 
-        user_id: UUID
+        user_id: str
     ) -> bool:
         """检查文档是否已被收藏"""
         try:
@@ -96,7 +95,7 @@ class FavoriteService:
     
     async def get_user_favorites(
         self, 
-        user_id: UUID,
+        user_id: str,
         skip: int = 0, 
         limit: int = 10
     ) -> FavoriteDocumentListResponse:
@@ -120,7 +119,7 @@ class FavoriteService:
                 detail=f"获取收藏列表失败: {str(e)}"
             )
     
-    async def get_user_favorite_count(self, user_id: UUID) -> int:
+    async def get_user_favorite_count(self, user_id: str) -> int:
         """获取用户收藏总数"""
         try:
             return await self.repository.get_user_favorite_count(user_id)

@@ -7,7 +7,7 @@ import asyncio
 import json
 import time
 from typing import Dict, Any, Optional, List, AsyncGenerator
-from uuid import uuid4, UUID
+from uuid import uuid4  # 保留uuid4用于生成session token
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -202,7 +202,7 @@ class GenerationService:
     
     async def create_presentation_and_generate(
         self,
-        user_id: UUID,
+        user_id: str,
         generation_request: GenerationRequest
     ) -> Dict[str, Any]:
         """创建演示文稿并启动生成"""
@@ -259,7 +259,7 @@ class GenerationService:
     async def stream_generate_content(
         self,
         presentation_id: str,
-        user_id: UUID,
+        user_id: str,
         generation_request: GenerationRequest,
         ai_model_name: Optional[str] = None
     ) -> AsyncGenerator[Dict[str, Any], None]:
@@ -295,7 +295,7 @@ class GenerationService:
     
     async def generate_outline(
         self,
-        user_id: UUID,
+        user_id: str,
         generation_request: GenerationRequest
     ) -> OutlineResponse:
         """生成演示文稿大纲"""
@@ -334,7 +334,7 @@ class GenerationService:
     
     async def generate_title(
         self,
-        user_id: UUID,
+        user_id: str,
         title_request: TitleGenerationRequest
     ) -> TitleGenerationResponse:
         """生成标题"""
@@ -377,7 +377,7 @@ class GenerationService:
     
     async def generate_image(
         self,
-        user_id: UUID,
+        user_id: str,
         image_request: ImageGenerationRequest
     ) -> Dict[str, Any]:
         """生成图片"""
@@ -423,7 +423,7 @@ class GenerationService:
         session = await self.session_manager.get_session(session_token)
         return session.to_dict() if session else None
     
-    async def get_user_sessions(self, user_id: UUID) -> List[Dict[str, Any]]:
+    async def get_user_sessions(self, user_id: str) -> List[Dict[str, Any]]:
         """获取用户的所有生成会话"""
         sessions = await self.session_manager.get_user_sessions(str(user_id))
         return [session.to_dict() for session in sessions]

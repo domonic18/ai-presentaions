@@ -17,7 +17,7 @@ class GeneratedImage(Base):
     __tablename__ = "generated_images"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     prompt = Column(Text, nullable=False)
     image_url = Column(Text, nullable=False)
     model_name = Column(String(100), nullable=False)
