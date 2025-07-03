@@ -1,180 +1,211 @@
 """
 幻灯片相关的Pydantic模型
 用于API请求和响应的数据验证
+完全向前端Prisma模型看齐
 """
 
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Union
 from uuid import UUID
+from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 
 
-# 基础内容模型
-class HeadingModel(BaseModel):
-    """项目标题和描述模型"""
-    heading: str = Field(..., description="项目标题")
-    description: str = Field(..., description="项目描述")
+class DocumentType(str, Enum):
+    """文档类型枚举"""
+    NOTE = "NOTE"
+    DOCUMENT = "DOCUMENT"
+    DRAWING = "DRAWING"
+    DESIGN = "DESIGN"
+    STICKY_NOTES = "STICKY_NOTES"
+    MIND_MAP = "MIND_MAP"
+    RAG = "RAG"
+    RESEARCH_PAPER = "RESEARCH_PAPER"
+    FLIPBOOK = "FLIPBOOK"
+    PRESENTATION = "PRESENTATION"
 
 
-class SlideContentModel(BaseModel):
-    """幻灯片内容基础模型"""
-    title: str = Field(..., description="幻灯片标题")
+# ===== 基础文档相关模型 =====
+
+class BaseDocumentBase(BaseModel):
+    """基础文档基础模型"""
+    title: str = Field(..., description="文档标题")
+    type: DocumentType = Field(..., description="文档类型")
+    thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
+    is_public: bool = Field(False, description="是否公开")
+    document_type: str = Field(..., description="文档类型字符串")
 
 
-# 各种类型的内容模型
-class Type1Content(SlideContentModel):
-    """Type 1 - 标题+描述+图片"""
-    body: str = Field(..., description="主要描述文本")
-    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
-
-
-class Type2Content(SlideContentModel):
-    """Type 2 - 标题+项目列表"""
-    body: List[HeadingModel] = Field(..., description="项目列表")
-
-
-class Type3Content(SlideContentModel):
-    """Type 3 - 标题+项目列表+图片"""
-    body: List[HeadingModel] = Field(..., description="项目列表")
-    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
-
-
-class Type4Content(SlideContentModel):
-    """Type 4 - 标题+项目列表+多图片"""
-    body: List[HeadingModel] = Field(..., description="项目列表")
-    image_prompts: List[str] = Field(default=[], description="图片生成提示词列表")
-
-
-class Type5Content(SlideContentModel):
-    """Type 5 - 标题+描述+图表"""
-    body: str = Field(..., description="主要描述文本")
-    chart_data: Dict[str, Any] = Field(default={}, description="图表数据")
-
-
-class Type6Content(SlideContentModel):
-    """Type 6 - 标题+描述+项目列表"""
-    body: str = Field(..., description="主要描述文本")
-    items: List[HeadingModel] = Field(..., description="项目列表")
-
-
-class Type7Content(SlideContentModel):
-    """Type 7 - 标题+项目列表+图标"""
-    body: List[HeadingModel] = Field(..., description="项目列表")
-    icons: List[str] = Field(default=[], description="图标列表")
-
-
-class Type8Content(SlideContentModel):
-    """Type 8 - 标题+描述+项目列表+图标"""
-    body: str = Field(..., description="主要描述文本")
-    items: List[HeadingModel] = Field(..., description="项目列表")
-    icons: List[str] = Field(default=[], description="图标列表")
-
-
-class Type9Content(SlideContentModel):
-    """Type 9 - 标题+项目列表+图表"""
-    body: List[HeadingModel] = Field(..., description="项目列表")
-    chart_data: Dict[str, Any] = Field(default={}, description="图表数据")
-
-
-# 联合类型用于处理所有内容类型
-SlideContentUnion = Union[
-    Type1Content, Type2Content, Type3Content, Type4Content, Type5Content,
-    Type6Content, Type7Content, Type8Content, Type9Content
-]
-
-
-class SlideProperties(BaseModel):
-    """幻灯片属性配置"""
-    design_index: int = Field(default=1, description="设计变体索引")
-    image_position: str = Field(default="right", description="图片位置")
-    animation: Optional[str] = Field(None, description="动画效果")
-    background: Optional[str] = Field(None, description="背景设置")
-
-
-class SlideContent(BaseModel):
-    """单个幻灯片内容（改进版）"""
-    title: Optional[str] = None
-    content: Optional[Union[Dict[str, Any], SlideContentUnion]] = None
-    layout_type: int = Field(default=1, ge=1, le=9, description="幻灯片类型(1-9)")
-    images: Optional[List[str]] = Field(default=[], description="图片路径列表")
-    icons: Optional[List[str]] = Field(default=[], description="图标路径列表")
-    charts: Optional[List[Dict[str, Any]]] = Field(default=[], description="图表配置列表")
-    properties: Optional[SlideProperties] = Field(default=None, description="布局属性配置")
-
-
-class PresentationBase(BaseModel):
-    """幻灯片基础信息"""
-    title: str
-    description: Optional[str] = ""
-    theme_id: Optional[str] = None
-
-
-class PresentationCreate(PresentationBase):
-    """创建幻灯片请求"""
+class BaseDocumentCreate(BaseDocumentBase):
+    """创建基础文档请求"""
     pass
 
 
-class PresentationResponse(PresentationBase):
-    """幻灯片响应模型"""
-    id: str
-    user_id: str
-    slide_count: int = 0
-    is_public: bool = False
-    created_at: datetime
-    updated_at: datetime
+class BaseDocumentResponse(BaseDocumentBase):
+    """基础文档响应模型"""
+    id: str = Field(..., description="文档ID")
+    user_id: UUID = Field(..., description="用户ID")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class PaginationInfo(BaseModel):
-    """分页信息"""
-    page: int
-    limit: int
-    total: int
-    total_pages: int
+# ===== 自定义主题相关模型 =====
+
+class CustomThemeBase(BaseModel):
+    """自定义主题基础模型"""
+    name: str = Field(..., description="主题名称")
+    description: Optional[str] = Field(None, description="主题描述")
+    logo_url: Optional[str] = Field(None, description="主题Logo URL")
+    is_public: bool = Field(False, description="是否公开")
+    theme_data: Dict[str, Any] = Field(..., description="完整的主题配置")
 
 
-class PresentationDetailInfo(BaseModel):
-    """幻灯片详情信息（用于详情接口）"""
-    id: str
-    title: str
-    description: str
-    theme_settings: Optional[Dict[str, Any]] = None
-    created_at: datetime
-    updated_at: datetime
-
-    model_config = ConfigDict(from_attributes=True)
+class CustomThemeCreate(CustomThemeBase):
+    """创建自定义主题请求"""
+    pass
 
 
-class SlideDetailInfo(BaseModel):
-    """幻灯片页面详情信息"""
-    id: str
-    slide_index: int
-    layout_type: int
-    content: Dict[str, Any]
-    styles: Dict[str, Any]
+class CustomThemeResponse(CustomThemeBase):
+    """自定义主题响应模型"""
+    id: str = Field(..., description="主题ID")
+    user_id: UUID = Field(..., description="用户ID")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class PresentationDetailResponse(BaseModel):
-    """幻灯片详情响应（包含presentation信息和slides列表）"""
-    presentation: PresentationDetailInfo
-    slides: List[SlideDetailInfo]
+# ===== 演示文稿相关模型 =====
+
+class PresentationBase(BaseModel):
+    """演示文稿基础模型"""
+    content: Dict[str, Any] = Field(..., description="演示文稿内容，包含幻灯片、主题等")
+    theme: str = Field("default", description="主题名称")
+    image_model: Optional[str] = Field(None, description="用于生成图片的模型")
+    presentation_style: Optional[str] = Field(None, description="演示文稿样式")
+    language: str = Field("en-US", description="演示文稿语言")
+    outline: Optional[List[str]] = Field(None, description="演示文稿大纲")
+    template_id: Optional[str] = Field(None, description="模板ID")
+    custom_theme_id: Optional[str] = Field(None, description="自定义主题ID")
+
+
+class PresentationCreate(BaseModel):
+    """创建演示文稿请求"""
+    # 基础文档信息
+    title: str = Field(..., description="演示文稿标题")
+    thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
+    is_public: bool = Field(False, description="是否公开")
+    
+    # 演示文稿内容
+    content: Dict[str, Any] = Field(default_factory=dict, description="演示文稿内容")
+    theme: str = Field("default", description="主题名称")
+    image_model: Optional[str] = Field(None, description="图片生成模型")
+    presentation_style: Optional[str] = Field(None, description="演示文稿样式")
+    language: str = Field("zh-CN", description="演示文稿语言")
+    outline: Optional[List[str]] = Field(None, description="演示文稿大纲")
+    template_id: Optional[str] = Field(None, description="模板ID")
+    custom_theme_id: Optional[str] = Field(None, description="自定义主题ID")
 
 
 class PresentationUpdate(BaseModel):
-    """更新幻灯片请求"""
-    title: Optional[str] = None
-    description: Optional[str] = None
-    theme_id: Optional[str] = None
+    """更新演示文稿请求"""
+    # 基础文档信息
+    title: Optional[str] = Field(None, description="演示文稿标题")
+    thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
+    is_public: Optional[bool] = Field(None, description="是否公开")
+    
+    # 演示文稿内容
+    content: Optional[Dict[str, Any]] = Field(None, description="演示文稿内容")
+    theme: Optional[str] = Field(None, description="主题名称")
+    image_model: Optional[str] = Field(None, description="图片生成模型")
+    presentation_style: Optional[str] = Field(None, description="演示文稿样式")
+    language: Optional[str] = Field(None, description="演示文稿语言")
+    outline: Optional[List[str]] = Field(None, description="演示文稿大纲")
+    template_id: Optional[str] = Field(None, description="模板ID")
+    custom_theme_id: Optional[str] = Field(None, description="自定义主题ID")
+
+
+class PresentationResponse(BaseModel):
+    """演示文稿响应模型"""
+    # 基础文档信息
+    id: str = Field(..., description="演示文稿ID")
+    title: str = Field(..., description="演示文稿标题")
+    type: DocumentType = Field(..., description="文档类型")
+    user_id: UUID = Field(..., description="用户ID")
+    thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
+    is_public: bool = Field(..., description="是否公开")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
+    
+    # 演示文稿特有信息
+    content: Dict[str, Any] = Field(..., description="演示文稿内容")
+    theme: str = Field(..., description="主题名称")
+    image_model: Optional[str] = Field(None, description="图片生成模型")
+    presentation_style: Optional[str] = Field(None, description="演示文稿样式")
+    language: str = Field(..., description="演示文稿语言")
+    outline: Optional[List[str]] = Field(None, description="演示文稿大纲")
+    template_id: Optional[str] = Field(None, description="模板ID")
+    custom_theme_id: Optional[str] = Field(None, description="自定义主题ID")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ===== 收藏文档相关模型 =====
+
+class FavoriteDocumentCreate(BaseModel):
+    """创建收藏文档请求"""
+    document_id: str = Field(..., description="文档ID")
+
+
+class FavoriteDocumentResponse(BaseModel):
+    """收藏文档响应模型"""
+    id: UUID = Field(..., description="收藏记录ID")
+    document_id: str = Field(..., description="文档ID")
+    user_id: UUID = Field(..., description="用户ID")
+    created_at: datetime = Field(..., description="创建时间")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ===== 生成图片相关模型 =====
+
+class GeneratedImageCreate(BaseModel):
+    """创建生成图片请求"""
+    url: str = Field(..., description="图片URL")
+    prompt: str = Field(..., description="生成提示词")
+
+
+class GeneratedImageResponse(BaseModel):
+    """生成图片响应模型"""
+    id: str = Field(..., description="图片ID")
+    url: str = Field(..., description="图片URL")
+    user_id: UUID = Field(..., description="用户ID")
+    prompt: str = Field(..., description="生成提示词")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ===== 分页相关模型 =====
+
+class PaginationInfo(BaseModel):
+    """分页信息"""
+    current_page: int = Field(..., description="当前页码")
+    page_size: int = Field(..., description="每页大小")
+    total: int = Field(..., description="总数")
+    total_pages: int = Field(..., description="总页数")
 
 
 class PresentationListResponse(BaseModel):
-    """幻灯片列表响应"""
+    """演示文稿列表响应"""
     data: List[PresentationResponse]
     pagination: PaginationInfo
 
+
+# ===== AI生成相关模型 =====
 
 class OutlineItem(BaseModel):
     """大纲条目"""
@@ -185,30 +216,30 @@ class OutlineItem(BaseModel):
     needs_image: bool = Field(default=False, description="是否需要配图")
 
 
-class GenerationRequest(BaseModel):
-    """内容生成请求"""
-    title: str = Field(..., min_length=1, max_length=200, description="幻灯片标题，最长200字符")
-    input_content: str = Field(..., min_length=1, max_length=50000, description="用户输入的原始内容，最长50000字符")
-    slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量，3-20之间，默认8")
-    theme: str = Field(default="default", description="主题")
-    language: str = Field(default="zh-CN", description="语言，支持zh-CN, en-US, ja-JP")
-    tone: Optional[str] = Field(None, description="语调风格")
+class OutlineGenerationRequest(BaseModel):
+    """大纲生成请求"""
+    topic: str = Field(..., min_length=1, max_length=200, description="演示文稿主题")
+    style: Optional[str] = Field("professional", description="演示风格")
+    target_audience: Optional[str] = Field("general", description="目标受众")
+    slide_count: int = Field(default=5, ge=3, le=20, description="幻灯片数量")
+    language: str = Field(default="zh-CN", description="语言")
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
-    outline: Optional[List[OutlineItem]] = Field(None, description="可选的大纲数据，如果提供则使用，否则后端生成")
-    generation_options: Optional[Dict[str, Any]] = {
-        "include_images": True,
-        "include_charts": False,
-        "text_model": "GPT-4o",
-        "image_model": "DALL-E-3",
-        "temperature": 0.7
-    }
 
 
-class OutlineResponse(BaseModel):
+class OutlineGenerationResponse(BaseModel):
     """大纲生成响应"""
-    outline: List[OutlineItem] = Field(..., description="生成的大纲列表")
-    slide_count: int = Field(..., description="实际生成的幻灯片数量")
-    status: str = Field(default="success", description="生成状态")
+    presentation_id: str
+    outline: List[OutlineItem]
+    title: str
+    estimated_duration: int = Field(description="预估演示时长(分钟)")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GenerationRequest(BaseModel):
+    """生成请求"""
+    presentation_id: str = Field(..., description="演示文稿ID")
+    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
 
 
 class GenerationResponse(BaseModel):
@@ -218,15 +249,6 @@ class GenerationResponse(BaseModel):
     status: str = "created"
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class ImageGenerationRequest(BaseModel):
-    """图片生成请求"""
-    prompt: str = Field(..., min_length=1, description="图片生成提示词")
-    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
-    quality: Optional[str] = Field(None, description="图片质量，如standard或hd")
-    size: Optional[str] = Field(None, description="图片尺寸，如1024x1024")
-    theme_prompt: Optional[str] = Field(None, description="主题风格提示词，如：professional business presentation")
 
 
 class TitleGenerationRequest(BaseModel):
@@ -241,51 +263,11 @@ class TitleGenerationResponse(BaseModel):
     title: str
     slide_titles: List[str]
 
-
-class SlideCreate(BaseModel):
-    """创建幻灯片请求"""
-    slide_index: int
-    layout_type: int = 1
-    content: Dict[str, Any] = {}
-    styles: Dict[str, Any] = {}
-
-
-class SlideResponse(BaseModel):
-    """幻灯片响应模型"""
-    id: str
-    slide_index: int
-    layout_type: int
-    content: Dict[str, Any]
-    styles: Dict[str, Any]
-    presentation_id: str
-    created_at: datetime
-    updated_at: datetime
-
     model_config = ConfigDict(from_attributes=True)
 
 
-class SlideUpdate(BaseModel):
-    """更新幻灯片请求"""
-    layout_type: Optional[int] = None
-    content: Optional[Dict[str, Any]] = None
-    styles: Optional[Dict[str, Any]] = None
+# ===== 文件上传相关模型 =====
 
-
-class SlideBatchUpdateItem(BaseModel):
-    """批量更新单个幻灯片数据"""
-    id: str
-    slide_index: int
-    layout_type: Optional[int] = None
-    content: Optional[Dict[str, Any]] = None
-    styles: Optional[Dict[str, Any]] = None
-
-
-class SlideBatchUpdate(BaseModel):
-    """批量更新幻灯片请求"""
-    slides: List[SlideBatchUpdateItem]
-
-
-# 文件上传相关schemas
 class FileUploadResponse(BaseModel):
     """文件上传响应"""
     file_id: str

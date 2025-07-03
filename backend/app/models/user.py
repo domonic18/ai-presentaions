@@ -33,8 +33,11 @@ class User(Base):
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     updated_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
-    # 关联关系
-    presentations = relationship("Presentation", back_populates="user", cascade="all, delete-orphan")
+    # 关联关系 - 更新以适配新的数据库结构
+    base_documents = relationship("BaseDocument", back_populates="user", cascade="all, delete-orphan")
+    custom_themes = relationship("CustomTheme", back_populates="user", cascade="all, delete-orphan")
+    favorite_documents = relationship("FavoriteDocument", back_populates="user", cascade="all, delete-orphan")
+    generated_images = relationship("GeneratedImage", back_populates="user", cascade="all, delete-orphan")
     
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email})>" 
