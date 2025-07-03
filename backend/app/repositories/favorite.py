@@ -17,6 +17,10 @@ from .base import BaseRepository
 class FavoriteRepository(BaseRepository):
     """收藏文档Repository"""
     
+    @property
+    def model(self):
+        return FavoriteDocument
+    
     def __init__(self, db: AsyncSession):
         super().__init__(db)
     

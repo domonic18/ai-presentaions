@@ -15,6 +15,10 @@ from .base import BaseRepository
 class GeneratedImageRepository(BaseRepository):
     """生成图片Repository"""
     
+    @property
+    def model(self):
+        return GeneratedImage
+    
     def __init__(self, db: AsyncSession):
         super().__init__(db)
     
