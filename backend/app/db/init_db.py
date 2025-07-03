@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.database import SessionLocal, sync_engine
 from app.models.user import User
-from app.models.presentation import Presentation, Slide
+from app.models.presentation import Presentation
 
 
 def init_db() -> None:

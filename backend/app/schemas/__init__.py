@@ -57,7 +57,7 @@ from .generated_image import (
 
 __all__ = [
     # 用户相关
-    "UserCreate", "UserUpdate",
+    "UserCreate", "UserResponse", "UserUpdate",
     
     # 基础文档相关
     "BaseDocumentCreate", "BaseDocumentUpdate", "BaseDocumentResponse", "BaseDocumentListResponse",

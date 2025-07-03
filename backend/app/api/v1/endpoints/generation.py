@@ -19,8 +19,7 @@ from app.schemas.presentation import (
     TitleGenerationResponse,
     OutlineResponse,
 )
-from app.services.presentation import PresentationService
-from app.services.ai.presentation_ai_service import PresentationAIService
+from app.services.generation import GenerationService
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -34,7 +33,7 @@ async def create_generation_data(
     db: AsyncSession = Depends(get_db),
 ) -> GenerationResponse:
     """创建演示文稿并启动后台生成任务 - 参考Presenton的POST /ppt/generate/data"""
-    presentation_service = PresentationService(db)
+    generation_service = GenerationService(db)
     
     logger.info(
         message="AI生成数据请求",
@@ -49,31 +48,15 @@ async def create_generation_data(
     )
     
     try:
-        # 创建演示文稿
-        presentation = await presentation_service.create_presentation(
+        result = await generation_service.create_presentation_and_generate(
             user_id=current_user.id,
-            title=generation_request.title,
-            description="",
-            theme_id=generation_request.theme
-        )
-        
-        # 启动后台生成任务（异步，不阻塞响应）
-        # 这里只是标记生成已开始，实际生成在stream接口中进行
-        
-        logger.user_action(
-            action="创建AI生成数据任务",
-            user_id=str(current_user.id),
-            details={
-                "presentation_id": str(presentation.id),
-                "slide_count": generation_request.slide_count
-            },
-            request_id=getattr(request.state, "request_id", None)
+            generation_request=generation_request
         )
         
         return GenerationResponse(
-            presentation_id=str(presentation.id),
-            session_token="",  # 不再使用session_token
-            status="created"
+            presentation_id=result["presentation_id"],
+            session_token=result["session_token"],
+            status=result["status"]
         )
         
     except Exception as e:
@@ -113,41 +96,27 @@ async def stream_generation(
         operation="sse_stream_request_start"
     )
     
-    # 检查演示文稿权限
-    presentation_service = PresentationService(db)
-    presentation = await presentation_service.get_by_id(presentation_id)
-    if not presentation or str(presentation.user_id) != str(current_user.id):
-        logger.warning(
-            message="演示文稿不存在或无权访问",
-            extra_data={"presentation_id": presentation_id},
-            user_id=str(current_user.id),
-            operation="sse_stream_presentation_access_denied"
-        )
-        raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
+    generation_service = GenerationService(db)
     
     async def generate_stream():
         """流式生成器"""
         try:
-            # 初始化AI服务
-            ai_service = PresentationAIService()
-            
             # 构建生成请求（从演示文稿信息中获取）
             generation_request = GenerationRequest(
-                title=presentation.title,
-                input_content=f"生成一份关于{presentation.title}的专业幻灯片演示",
+                title="",  # 将由service从演示文稿中获取
+                input_content=f"生成专业幻灯片演示",
                 slide_count=8,  # 默认8页
-                theme=presentation.theme_id or "professional",
+                theme="professional",
                 language="zh-CN",
                 ai_model_name=ai_model_name or "GPT-4o"
             )
             
-            # 开始流式生成，直接在生成过程中保存到数据库
-            async for event in ai_service.generate_content_stream(
-                generation_request, 
-                presentation_id, 
-                "",  # 不再使用session_token
-                ai_model_name,
-                presentation_service
+            # 开始流式生成
+            async for event in generation_service.stream_generate_content(
+                presentation_id=presentation_id,
+                user_id=current_user.id,
+                generation_request=generation_request,
+                ai_model_name=ai_model_name
             ):
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
                 
@@ -191,6 +160,7 @@ async def generate_outline(
     db: AsyncSession = Depends(get_db),
 ) -> OutlineResponse:
     """生成演示文稿大纲"""
+    generation_service = GenerationService(db)
     
     logger.info(
         message="大纲生成请求",
@@ -205,20 +175,17 @@ async def generate_outline(
     )
     
     try:
-        # 初始化AI服务
-        ai_service = PresentationAIService()
-        
-        # 生成大纲
-        outline_data = await ai_service.outline_generator.generate(
-            generation_request, 
-            generation_request.ai_model_name
+        # 使用统一的GenerationService
+        result = await generation_service.generate_outline(
+            user_id=current_user.id,
+            generation_request=generation_request
         )
         
         logger.info(
             message="大纲生成成功",
             extra_data={
                 "title": generation_request.title,
-                "outline_count": len(outline_data),
+                "outline_count": result.slide_count,
                 "slide_count": generation_request.slide_count,
                 "ai_model": generation_request.ai_model_name
             },
@@ -227,11 +194,7 @@ async def generate_outline(
             operation="outline_generation_success"
         )
         
-        return OutlineResponse(
-            outline=outline_data,
-            slide_count=len(outline_data),
-            status="success"
-        )
+        return result
     
     except Exception as e:
         logger.error(
@@ -256,6 +219,7 @@ async def generate_title(
     db: AsyncSession = Depends(get_db),
 ) -> TitleGenerationResponse:
     """生成标题和子标题"""
+    generation_service = GenerationService(db)
     
     logger.info(
         message="标题生成请求",
@@ -269,28 +233,18 @@ async def generate_title(
     )
     
     try:
-        # 检查演示文稿权限
-        presentation_service = PresentationService(db)
-        presentation = await presentation_service.get_by_id(title_request.presentation_id)
-        if not presentation or str(presentation.user_id) != str(current_user.id):
-            raise HTTPException(status_code=404, detail="演示文稿不存在或无权访问")
-        
-        # 初始化AI服务
-        ai_service = PresentationAIService()
-        
-        # 生成标题和子标题
-        title_result = await ai_service.generate_titles(
-            presentation_service,
-            title_request.presentation_id,
-            title_request.ai_model_name
+        # 使用统一的GenerationService
+        result = await generation_service.generate_title(
+            user_id=current_user.id,
+            title_request=title_request
         )
         
         logger.info(
             message="标题生成成功",
             extra_data={
                 "presentation_id": title_request.presentation_id,
-                "title": title_result["title"][:50],
-                "slide_count": len(title_result["slide_titles"]),
+                "title": result.title[:50],
+                "slide_count": len(result.slide_titles),
                 "ai_model": title_request.ai_model_name
             },
             user_id=str(current_user.id),
@@ -298,11 +252,7 @@ async def generate_title(
             operation="title_generation_success"
         )
         
-        return TitleGenerationResponse(
-            title=title_result["title"],
-            slide_titles=title_result["slide_titles"],
-            status="completed"
-        )
+        return result
     
     except Exception as e:
         logger.error(
@@ -327,6 +277,7 @@ async def generate_image(
     db: AsyncSession = Depends(get_db),
 ):
     """生成图片"""
+    generation_service = GenerationService(db)
     
     logger.info(
         message="图片生成请求",
@@ -340,21 +291,16 @@ async def generate_image(
     )
     
     try:
-        # 初始化AI服务
-        ai_service = PresentationAIService()
-        
-        # 生成图片
-        image_url = await ai_service.generate_image_from_text(
-            image_request.prompt,
-            image_request.ai_model_name
+        # 使用统一的GenerationService
+        result = await generation_service.generate_image(
+            user_id=current_user.id,
+            image_request=image_request
         )
         
         # 构建响应格式，包含测试期望的字段
         image_result = {
-            "image_url": image_url,
-            "prompt": image_request.prompt,
-            "model": image_request.ai_model_name,
-            "status": "success" if image_url else "no_result"
+            **result,
+            "status": "success" if result.get("image_url") else "no_result"
         }
         
         logger.info(

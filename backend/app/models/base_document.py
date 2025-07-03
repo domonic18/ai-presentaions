@@ -14,7 +14,7 @@ from app.db.database import Base
 class DocumentType(str, Enum):
     """文档类型枚举"""
     NOTE = "NOTE"
-    DOCUMENT = "DOCUMENT" 
+    DOCUMENT = "DOCUMENT"
     DRAWING = "DRAWING"
     DESIGN = "DESIGN"
     STICKY_NOTES = "STICKY_NOTES"
