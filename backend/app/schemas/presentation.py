@@ -1,80 +1,15 @@
 """
-幻灯片相关的Pydantic模型
-用于API请求和响应的数据验证
-完全向前端Prisma模型看齐
+演示文稿Schema定义
+包含演示文稿CRUD和AI生成相关的Schema
 """
 
 from datetime import datetime
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from uuid import UUID
-from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 
-
-class DocumentType(str, Enum):
-    """文档类型枚举"""
-    NOTE = "NOTE"
-    DOCUMENT = "DOCUMENT"
-    DRAWING = "DRAWING"
-    DESIGN = "DESIGN"
-    STICKY_NOTES = "STICKY_NOTES"
-    MIND_MAP = "MIND_MAP"
-    RAG = "RAG"
-    RESEARCH_PAPER = "RESEARCH_PAPER"
-    FLIPBOOK = "FLIPBOOK"
-    PRESENTATION = "PRESENTATION"
-
-
-# ===== 基础文档相关模型 =====
-
-class BaseDocumentBase(BaseModel):
-    """基础文档基础模型"""
-    title: str = Field(..., description="文档标题")
-    type: DocumentType = Field(..., description="文档类型")
-    thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
-    is_public: bool = Field(False, description="是否公开")
-    document_type: str = Field(..., description="文档类型字符串")
-
-
-class BaseDocumentCreate(BaseDocumentBase):
-    """创建基础文档请求"""
-    pass
-
-
-class BaseDocumentResponse(BaseDocumentBase):
-    """基础文档响应模型"""
-    id: str = Field(..., description="文档ID")
-    user_id: UUID = Field(..., description="用户ID")
-    created_at: datetime = Field(..., description="创建时间")
-    updated_at: datetime = Field(..., description="更新时间")
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-# ===== 自定义主题相关模型 =====
-
-class CustomThemeBase(BaseModel):
-    """自定义主题基础模型"""
-    name: str = Field(..., description="主题名称")
-    description: Optional[str] = Field(None, description="主题描述")
-    logo_url: Optional[str] = Field(None, description="主题Logo URL")
-    is_public: bool = Field(False, description="是否公开")
-    theme_data: Dict[str, Any] = Field(..., description="完整的主题配置")
-
-
-class CustomThemeCreate(CustomThemeBase):
-    """创建自定义主题请求"""
-    pass
-
-
-class CustomThemeResponse(CustomThemeBase):
-    """自定义主题响应模型"""
-    id: str = Field(..., description="主题ID")
-    user_id: UUID = Field(..., description="用户ID")
-    created_at: datetime = Field(..., description="创建时间")
-    updated_at: datetime = Field(..., description="更新时间")
-
-    model_config = ConfigDict(from_attributes=True)
+from .base_document import BaseDocumentResponse
+from .custom_theme import CustomThemeResponse
 
 
 # ===== 演示文稿相关模型 =====
@@ -132,7 +67,6 @@ class PresentationResponse(BaseModel):
     # 基础文档信息
     id: str = Field(..., description="演示文稿ID")
     title: str = Field(..., description="演示文稿标题")
-    type: DocumentType = Field(..., description="文档类型")
     user_id: UUID = Field(..., description="用户ID")
     thumbnail_url: Optional[str] = Field(None, description="缩略图URL")
     is_public: bool = Field(..., description="是否公开")
@@ -148,43 +82,9 @@ class PresentationResponse(BaseModel):
     outline: Optional[List[str]] = Field(None, description="演示文稿大纲")
     template_id: Optional[str] = Field(None, description="模板ID")
     custom_theme_id: Optional[str] = Field(None, description="自定义主题ID")
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-# ===== 收藏文档相关模型 =====
-
-class FavoriteDocumentCreate(BaseModel):
-    """创建收藏文档请求"""
-    document_id: str = Field(..., description="文档ID")
-
-
-class FavoriteDocumentResponse(BaseModel):
-    """收藏文档响应模型"""
-    id: UUID = Field(..., description="收藏记录ID")
-    document_id: str = Field(..., description="文档ID")
-    user_id: UUID = Field(..., description="用户ID")
-    created_at: datetime = Field(..., description="创建时间")
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-# ===== 生成图片相关模型 =====
-
-class GeneratedImageCreate(BaseModel):
-    """创建生成图片请求"""
-    url: str = Field(..., description="图片URL")
-    prompt: str = Field(..., description="生成提示词")
-
-
-class GeneratedImageResponse(BaseModel):
-    """生成图片响应模型"""
-    id: str = Field(..., description="图片ID")
-    url: str = Field(..., description="图片URL")
-    user_id: UUID = Field(..., description="用户ID")
-    prompt: str = Field(..., description="生成提示词")
-    created_at: datetime = Field(..., description="创建时间")
-    updated_at: datetime = Field(..., description="更新时间")
+    
+    # 关联数据
+    custom_theme: Optional[CustomThemeResponse] = Field(None, description="自定义主题信息")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -201,8 +101,10 @@ class PaginationInfo(BaseModel):
 
 class PresentationListResponse(BaseModel):
     """演示文稿列表响应"""
-    data: List[PresentationResponse]
-    pagination: PaginationInfo
+    data: List[PresentationResponse] = Field(..., description="演示文稿列表")
+    pagination: PaginationInfo = Field(..., description="分页信息")
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ===== AI生成相关模型 =====
@@ -228,10 +130,10 @@ class OutlineGenerationRequest(BaseModel):
 
 class OutlineGenerationResponse(BaseModel):
     """大纲生成响应"""
-    presentation_id: str
-    outline: List[OutlineItem]
-    title: str
-    estimated_duration: int = Field(description="预估演示时长(分钟)")
+    presentation_id: str = Field(..., description="演示文稿ID")
+    outline: List[OutlineItem] = Field(..., description="大纲列表")
+    title: str = Field(..., description="演示文稿标题")
+    estimated_duration: int = Field(..., description="预估演示时长(分钟)")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -244,9 +146,9 @@ class GenerationRequest(BaseModel):
 
 class GenerationResponse(BaseModel):
     """生成响应"""
-    presentation_id: str
-    session_token: str
-    status: str = "created"
+    presentation_id: str = Field(..., description="演示文稿ID")
+    session_token: str = Field(..., description="会话令牌")
+    status: str = Field("created", description="生成状态")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -259,9 +161,9 @@ class TitleGenerationRequest(BaseModel):
 
 class TitleGenerationResponse(BaseModel):
     """标题生成响应"""
-    presentation_id: str
-    title: str
-    slide_titles: List[str]
+    presentation_id: str = Field(..., description="演示文稿ID")
+    title: str = Field(..., description="演示文稿标题")
+    slide_titles: List[str] = Field(..., description="幻灯片标题列表")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -270,10 +172,12 @@ class TitleGenerationResponse(BaseModel):
 
 class FileUploadResponse(BaseModel):
     """文件上传响应"""
-    file_id: str
-    file_url: str
-    file_name: str
-    file_size: int
-    mime_type: str
-    scan_status: str = "clean"
-    upload_timestamp: datetime 
+    file_id: str = Field(..., description="文件ID")
+    file_url: str = Field(..., description="文件URL")
+    file_name: str = Field(..., description="文件名")
+    file_size: int = Field(..., description="文件大小")
+    mime_type: str = Field(..., description="MIME类型")
+    scan_status: str = Field("clean", description="扫描状态")
+    upload_timestamp: datetime = Field(..., description="上传时间")
+
+    model_config = ConfigDict(from_attributes=True) 

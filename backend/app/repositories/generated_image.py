@@ -1,0 +1,112 @@
+"""
+生成图片数据访问层
+"""
+
+from typing import List, Optional
+from uuid import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete, func
+
+from app.models import GeneratedImage
+from app.schemas.generated_image import GeneratedImageCreate
+from .base import BaseRepository
+
+
+class GeneratedImageRepository(BaseRepository[GeneratedImage]):
+    """生成图片Repository"""
+    
+    def __init__(self, db: AsyncSession):
+        super().__init__(GeneratedImage, db)
+    
+    async def create_generated_image(
+        self, 
+        create_data: GeneratedImageCreate, 
+        user_id: UUID
+    ) -> GeneratedImage:
+        """创建生成图片记录"""
+        db_image = GeneratedImage(
+            user_id=user_id,
+            prompt=create_data.prompt,
+            image_url=create_data.image_url,
+            model_name=create_data.model_name,
+            width=create_data.width,
+            height=create_data.height
+        )
+        
+        self.db.add(db_image)
+        await self.db.commit()
+        await self.db.refresh(db_image)
+        return db_image
+    
+    async def get_generated_image_by_id(self, image_id: str) -> Optional[GeneratedImage]:
+        """根据ID获取生成图片"""
+        stmt = select(GeneratedImage).where(GeneratedImage.id == image_id)
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+    
+    async def delete_generated_image(self, image_id: str) -> bool:
+        """删除生成图片记录"""
+        stmt = delete(GeneratedImage).where(GeneratedImage.id == image_id)
+        result = await self.db.execute(stmt)
+        await self.db.commit()
+        return result.rowcount > 0
+    
+    async def get_user_generated_images(
+        self, 
+        user_id: UUID,
+        skip: int = 0, 
+        limit: int = 10
+    ) -> tuple[List[GeneratedImage], int]:
+        """获取用户的生成图片列表"""
+        # 构建查询条件
+        stmt = (
+            select(GeneratedImage)
+            .where(GeneratedImage.user_id == user_id)
+            .order_by(GeneratedImage.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        
+        count_stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
+        
+        # 执行查询
+        result = await self.db.execute(stmt)
+        images = result.scalars().all()
+        
+        count_result = await self.db.execute(count_stmt)
+        total = count_result.scalar()
+        
+        return list(images), total
+    
+    async def get_user_generated_image_count(self, user_id: UUID) -> int:
+        """获取用户生成图片总数"""
+        stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
+    async def get_images_by_model(
+        self, 
+        model_name: str,
+        skip: int = 0, 
+        limit: int = 10
+    ) -> tuple[List[GeneratedImage], int]:
+        """根据模型名称获取生成图片列表"""
+        # 构建查询条件
+        stmt = (
+            select(GeneratedImage)
+            .where(GeneratedImage.model_name == model_name)
+            .order_by(GeneratedImage.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        
+        count_stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.model_name == model_name)
+        
+        # 执行查询
+        result = await self.db.execute(stmt)
+        images = result.scalars().all()
+        
+        count_result = await self.db.execute(count_stmt)
+        total = count_result.scalar()
+        
+        return list(images), total 

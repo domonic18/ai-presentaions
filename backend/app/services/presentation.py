@@ -1,230 +1,228 @@
 """
-幻灯片服务模块
-包含幻灯片相关的业务逻辑
+演示文稿业务逻辑层
 """
 
-from typing import List, Optional, Tuple, Union
-from uuid import UUID, uuid4
-
+from typing import List, Optional
+from uuid import UUID
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.presentation import Presentation, Slide
-from app.repositories.presentation import PresentationRepository, SlideRepository
+from app.models import Presentation
+from app.repositories.presentation import PresentationRepository
+from app.schemas.presentation import (
+    PresentationCreate, 
+    PresentationUpdate, 
+    PresentationResponse,
+    PresentationListResponse,
+    PaginationInfo
+)
 
 
 class PresentationService:
-    """幻灯片演示文稿服务类"""
+    """演示文稿服务"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.presentation_repo = PresentationRepository(db)
-        self.slide_repo = SlideRepository(db)
-    
-    async def get_by_id(self, presentation_id: str) -> Optional[Presentation]:
-        """根据ID获取演示文稿"""
-        return await self.presentation_repo.get_by_id(presentation_id)
-    
-    async def get_presentation_with_slides(
-        self, 
-        presentation_id: str, 
-        user_id: Union[UUID, str]
-    ) -> Optional[Tuple[Presentation, List[Slide]]]:
-        """获取演示文稿详情及其所有幻灯片（带权限检查）"""
-        # 检查演示文稿是否存在且属于该用户
-        presentation = await self.presentation_repo.get_by_user_and_id(
-            presentation_id, user_id
-        )
-        
-        if not presentation:
-            return None
-        
-        # 获取幻灯片列表
-        slides = await self.slide_repo.get_by_presentation_id(presentation_id)
-        
-        return presentation, slides
-    
-    async def get_user_presentations(
-        self, 
-        user_id: Union[UUID, str], 
-        page: int = 1, 
-        size: int = 10,
-        search: Optional[str] = None
-    ) -> Tuple[List[Presentation], int]:
-        """获取用户的演示文稿列表"""
-        return await self.presentation_repo.get_by_user_id(
-            user_id=user_id,
-            page=page,
-            size=size,
-            search=search
-        )
+        self.repository = PresentationRepository(db)
     
     async def create_presentation(
         self, 
-        user_id: Union[UUID, str],
-        title: str,
-        description: str = "",
-        theme_id: Optional[str] = None
-    ) -> Presentation:
-        """创建新的演示文稿"""
-        user_id_str = str(user_id) if isinstance(user_id, UUID) else user_id
-        presentation_id = str(uuid4())
+        create_data: PresentationCreate, 
+        user_id: UUID
+    ) -> PresentationResponse:
+        """创建演示文稿"""
+        try:
+            presentation = await self.repository.create_presentation(create_data, user_id)
+            return PresentationResponse.model_validate(presentation)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"创建演示文稿失败: {str(e)}"
+            )
+    
+    async def get_presentation_by_id(
+        self, 
+        presentation_id: str, 
+        user_id: Optional[UUID] = None
+    ) -> PresentationResponse:
+        """根据ID获取演示文稿"""
+        presentation = await self.repository.get_presentation_by_id(presentation_id)
         
-        return await self.presentation_repo.create(
-            id=presentation_id,
-            title=title,
-            description=description,
-            theme_id=theme_id,
-            user_id=user_id_str
-        )
+        if not presentation:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="演示文稿不存在"
+            )
+        
+        # 检查访问权限
+        if not presentation.base.is_public and user_id != presentation.base.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权访问该演示文稿"
+            )
+        
+        return PresentationResponse.model_validate(presentation)
     
     async def update_presentation(
         self, 
         presentation_id: str, 
-        user_id: Union[UUID, str],
-        title: Optional[str] = None,
-        description: Optional[str] = None,
-        theme_id: Optional[str] = None
-    ) -> Optional[Presentation]:
+        update_data: PresentationUpdate, 
+        user_id: UUID
+    ) -> PresentationResponse:
         """更新演示文稿"""
-        # 先检查权限：演示文稿是否属于该用户
-        presentation = await self.presentation_repo.get_by_user_and_id(
-            presentation_id, user_id
-        )
-        
+        # 检查演示文稿是否存在及权限
+        presentation = await self.repository.get_presentation_by_id(presentation_id)
         if not presentation:
-            return None
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="演示文稿不存在"
+            )
         
-        # 构建更新数据
-        update_data = {}
-        if title is not None:
-            update_data['title'] = title
-        if description is not None:
-            update_data['description'] = description
-        if theme_id is not None:
-            update_data['theme_id'] = theme_id
+        if presentation.base.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权修改该演示文稿"
+            )
         
-        if not update_data:
-            return presentation
-        
-        return await self.presentation_repo.update(presentation_id, **update_data)
+        # 更新演示文稿
+        try:
+            updated_presentation = await self.repository.update_presentation(
+                presentation_id, update_data
+            )
+            if not updated_presentation:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="更新演示文稿失败"
+                )
+            
+            return PresentationResponse.model_validate(updated_presentation)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"更新演示文稿失败: {str(e)}"
+            )
     
     async def delete_presentation(
         self, 
         presentation_id: str, 
-        user_id: Union[UUID, str]
+        user_id: UUID
     ) -> bool:
         """删除演示文稿"""
-        return await self.presentation_repo.delete_by_user_and_id(
-            presentation_id, user_id
-        )
-    
-    async def get_slides(self, presentation_id: str) -> List[Slide]:
-        """获取演示文稿的所有幻灯片"""
-        return await self.slide_repo.get_by_presentation_id(presentation_id)
-
-    # =============================================================================
-    # 幻灯片编辑相关方法
-    # =============================================================================
-    
-    async def get_presentation(self, presentation_id: str, user_id: Union[UUID, str]) -> Optional[Presentation]:
-        """获取演示文稿（带权限检查）"""
-        return await self.presentation_repo.get_by_user_and_id(presentation_id, user_id)
-    
-    async def get_slide_with_permission(self, slide_id: str, user_id: Union[UUID, str]) -> Optional[Slide]:
-        """获取幻灯片并验证用户权限"""
-        slide = await self.slide_repo.get_by_id(slide_id)
-        if not slide:
-            return None
-        
-        # 验证用户是否拥有该幻灯片所属的演示文稿
-        presentation = await self.presentation_repo.get_by_user_and_id(
-            str(slide.presentation_id), user_id
-        )
-        
+        # 检查演示文稿是否存在及权限
+        presentation = await self.repository.get_presentation_by_id(presentation_id)
         if not presentation:
-            return None
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="演示文稿不存在"
+            )
         
-        return slide
+        if presentation.base.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权删除该演示文稿"
+            )
+        
+        # 删除演示文稿
+        try:
+            success = await self.repository.delete_presentation(presentation_id)
+            if not success:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="删除演示文稿失败"
+                )
+            return True
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"删除演示文稿失败: {str(e)}"
+            )
     
-    async def create_slide(
-        self,
-        presentation_id: str,
-        slide_index: int,
-        layout_type: int = 1,
-        content: Optional[dict] = None,
-        styles: Optional[dict] = None
-    ) -> Slide:
-        """创建新的幻灯片"""
-        slide_id = str(uuid4())
-        
-        return await self.slide_repo.create(
-            id=slide_id,
-            presentation_id=presentation_id,
-            slide_index=slide_index,
-            layout_type=layout_type,
-            content=content or {},
-            styles=styles or {}
-        )
-    
-    async def update_slide(
-        self,
-        slide_id: str,
-        content: Optional[dict] = None,
-        styles: Optional[dict] = None,
-        layout_type: Optional[int] = None
-    ) -> Optional[Slide]:
-        """更新幻灯片内容"""
-        # 构建更新数据
-        update_data = {}
-        if content is not None:
-            update_data['content'] = content
-        if styles is not None:
-            update_data['styles'] = styles
-        if layout_type is not None:
-            update_data['layout_type'] = layout_type
-        
-        if not update_data:
-            # 如果没有要更新的数据，返回原始幻灯片
-            return await self.slide_repo.get_by_id(slide_id)
-        
-        return await self.slide_repo.update(slide_id, **update_data)
-    
-    async def delete_slide(self, slide_id: str) -> bool:
-        """删除幻灯片"""
-        return await self.slide_repo.delete(slide_id)
-    
-    async def update_slides_batch(
-        self,
-        presentation_id: str,
-        slides_data: List[dict]
-    ) -> List[Slide]:
-        """批量更新幻灯片（主要用于重新排序）"""
-        updated_slides = []
-        
-        for slide_data in slides_data:
-            slide_id = slide_data.get('id')
-            if not slide_id:
-                continue
+    async def get_user_presentations(
+        self, 
+        user_id: UUID,
+        skip: int = 0, 
+        limit: int = 10,
+        search: Optional[str] = None
+    ) -> PresentationListResponse:
+        """获取用户的演示文稿列表"""
+        try:
+            presentations, total = await self.repository.get_user_presentations(
+                user_id, skip, limit, search
+            )
             
-            # 构建更新数据
-            update_data = {
-                'slide_index': slide_data.get('slide_index')
-            }
+            presentation_responses = [
+                PresentationResponse.model_validate(pres) for pres in presentations
+            ]
             
-            if slide_data.get('layout_type') is not None:
-                update_data['layout_type'] = slide_data['layout_type']
-            if slide_data.get('content') is not None:
-                update_data['content'] = slide_data['content']
-            if slide_data.get('styles') is not None:
-                update_data['styles'] = slide_data['styles']
+            # 计算分页信息
+            page_size = limit
+            current_page = (skip // page_size) + 1
+            total_pages = (total + page_size - 1) // page_size
             
-            # 只有当slide_index存在时才更新
-            if update_data['slide_index'] is not None:
-                updated_slide = await self.slide_repo.update(slide_id, **update_data)
-                if updated_slide:
-                    updated_slides.append(updated_slide)
-        
-        return updated_slides
+            pagination = PaginationInfo(
+                current_page=current_page,
+                page_size=page_size,
+                total=total,
+                total_pages=total_pages
+            )
+            
+            return PresentationListResponse(
+                data=presentation_responses,
+                pagination=pagination
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"获取演示文稿列表失败: {str(e)}"
+            )
+    
+    async def get_public_presentations(
+        self,
+        skip: int = 0, 
+        limit: int = 10,
+        search: Optional[str] = None
+    ) -> PresentationListResponse:
+        """获取公开的演示文稿列表"""
+        try:
+            presentations, total = await self.repository.get_public_presentations(
+                skip, limit, search
+            )
+            
+            presentation_responses = [
+                PresentationResponse.model_validate(pres) for pres in presentations
+            ]
+            
+            # 计算分页信息
+            page_size = limit
+            current_page = (skip // page_size) + 1
+            total_pages = (total + page_size - 1) // page_size
+            
+            pagination = PaginationInfo(
+                current_page=current_page,
+                page_size=page_size,
+                total=total,
+                total_pages=total_pages
+            )
+            
+            return PresentationListResponse(
+                data=presentation_responses,
+                pagination=pagination
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"获取公开演示文稿列表失败: {str(e)}"
+            )
+    
+    async def get_user_presentation_count(self, user_id: UUID) -> int:
+        """获取用户演示文稿总数"""
+        try:
+            return await self.repository.get_user_presentation_count(user_id)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"获取演示文稿统计失败: {str(e)}"
+            )
 
 
  
