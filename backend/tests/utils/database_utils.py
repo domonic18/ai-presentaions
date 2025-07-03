@@ -1,13 +1,13 @@
 """
 测试数据库管理工具
-用于创建、清理和管理测试数据库
+用于创建、清理和管理测试数据库的辅助函数
 """
 
 import sys
 import os
 
 # 添加项目根目录到Python路径
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
@@ -170,7 +170,7 @@ def check_test_database():
 def main():
     """主函数"""
     if len(sys.argv) != 2:
-        print("Usage: python test_database.py [create|drop|setup|truncate|check]")
+        print("Usage: python database_utils.py [create|drop|setup|truncate|check]")
         sys.exit(1)
     
     command = sys.argv[1].lower()

@@ -9,13 +9,11 @@ import requests
 import time
 import uuid
 from typing import Dict, Any, Optional
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.core.security import get_password_hash
-from app.models.user import User
-from tests.unit.test_database import create_test_database, setup_test_database, truncate_test_tables
+from tests.utils.database_utils import create_test_database, setup_test_database, truncate_test_tables
 
 
 # 测试服务器配置
