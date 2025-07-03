@@ -8,8 +8,8 @@ from typing import Dict, Any, List, Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
-from .base_document import BaseDocumentResponse
-from .custom_theme import CustomThemeResponse
+from .document import BaseDocumentResponse
+from .theme import CustomThemeResponse
 
 
 # ===== 演示文稿相关模型 =====

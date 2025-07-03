@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field
 
-from .base_document import BaseDocumentResponse
+from .document import BaseDocumentResponse
 
 
 class FavoriteDocumentBase(BaseModel):
@@ -37,6 +37,14 @@ class FavoriteDocumentListResponse(BaseModel):
     """收藏文档列表响应"""
     favorites: list[FavoriteDocumentResponse] = Field(..., description="收藏列表")
     total: int = Field(..., description="收藏总数")
+    
+    class Config:
+        from_attributes = True
+
+
+class FavoriteStatusResponse(BaseModel):
+    """收藏状态响应"""
+    is_favorited: bool = Field(..., description="是否已收藏")
     
     class Config:
         from_attributes = True 
