@@ -7,8 +7,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import FavoriteDocument
-from app.repositories.favorite import FavoriteRepository
-from app.repositories.base_document import BaseDocumentRepository
+from app.repositories.favorite import FavoriteDocumentRepository
+from app.repositories.document import BaseDocumentRepository
 from app.schemas.favorite import (
     FavoriteDocumentCreate, 
     FavoriteDocumentResponse,
@@ -16,12 +16,12 @@ from app.schemas.favorite import (
 )
 
 
-class FavoriteService:
+class FavoriteDocumentService:
     """收藏文档服务"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.repository = FavoriteRepository(db)
+        self.repository = FavoriteDocumentRepository(db)
         self.document_repository = BaseDocumentRepository(db)
     
     async def add_favorite(

@@ -8,13 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.base_document import (
+from app.schemas.document import (
     BaseDocumentCreate,
     BaseDocumentUpdate,
     BaseDocumentResponse,
     BaseDocumentListResponse
 )
-from app.services.base_document import BaseDocumentService
+from app.services.document import BaseDocumentService
 from app.utils.logging_utils import get_logger
 
 logger = get_logger(__name__)
@@ -39,7 +39,7 @@ async def get_documents(
     # 将字符串类型转换为枚举类型
     doc_type_enum = None
     if document_type:
-        from app.models.base_document import DocumentType
+        from app.models.document import DocumentType
         doc_type_enum = DocumentType(document_type)
     
     # 调用service方法（暂时不支持search和is_public过滤）
@@ -139,7 +139,7 @@ async def get_public_documents(
     # 将字符串类型转换为枚举类型
     doc_type_enum = None
     if document_type:
-        from app.models.base_document import DocumentType
+        from app.models.document import DocumentType
         doc_type_enum = DocumentType(document_type)
     
     # 调用service方法（暂时不支持search过滤）
@@ -168,10 +168,10 @@ async def add_favorite(
     """添加文档收藏"""
     logger.info(f"添加收藏: document_id={document_id}, user_id={current_user.id}")
     
-    from app.services.favorite import FavoriteService
+    from app.services.favorite import FavoriteDocumentService
     from app.schemas.favorite import FavoriteDocumentCreate
     
-    service = FavoriteService(db)
+    service = FavoriteDocumentService(db)
     create_data = FavoriteDocumentCreate(document_id=document_id)
     favorite = await service.add_favorite(create_data, current_user.id)
     
@@ -188,9 +188,9 @@ async def remove_favorite(
     """移除文档收藏"""
     logger.info(f"移除收藏: document_id={document_id}, user_id={current_user.id}")
     
-    from app.services.favorite import FavoriteService
+    from app.services.favorite import FavoriteDocumentService
     
-    service = FavoriteService(db)
+    service = FavoriteDocumentService(db)
     await service.remove_favorite(document_id, current_user.id)
     
     logger.info(f"成功移除收藏: document_id={document_id}")
@@ -203,9 +203,9 @@ async def check_favorite_status(
     db: AsyncSession = Depends(get_db)
 ):
     """检查文档收藏状态"""
-    from app.services.favorite import FavoriteService
+    from app.services.favorite import FavoriteDocumentService
     
-    service = FavoriteService(db)
+    service = FavoriteDocumentService(db)
     is_favorited = await service.check_favorite_status(document_id, current_user.id)
     
     return {"is_favorited": is_favorited}
@@ -221,9 +221,9 @@ async def get_favorite_documents(
     """获取用户收藏的文档列表"""
     logger.info(f"获取收藏文档列表: user_id={current_user.id}, skip={skip}, limit={limit}")
     
-    from app.services.favorite import FavoriteService
+    from app.services.favorite import FavoriteDocumentService
     
-    service = FavoriteService(db)
+    service = FavoriteDocumentService(db)
     result = await service.get_user_favorites(current_user.id, skip, limit)
     
     # 转换为文档响应格式

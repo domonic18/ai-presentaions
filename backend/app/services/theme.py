@@ -8,8 +8,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CustomTheme
-from app.repositories.custom_theme import CustomThemeRepository
-from app.schemas.custom_theme import (
+from app.repositories.theme import CustomThemeRepository
+from app.schemas.theme import (
     CustomThemeCreate, 
     CustomThemeUpdate, 
     CustomThemeResponse,

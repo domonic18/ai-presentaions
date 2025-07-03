@@ -3,81 +3,115 @@ Schema模块
 统一导入所有Schema定义
 """
 
-# 用户Schema
-from .user import UserCreate, UserUpdate
+# Schema包
+# 统一命名规范：与前端Prisma模型保持一致
 
-# 基础文档Schema
-from .base_document import (
-    BaseDocumentCreate, 
-    BaseDocumentUpdate, 
-    BaseDocumentResponse,
-    BaseDocumentListResponse
+# 用户相关Schema
+from .user import (
+    User,
+    UserBase,
+    UserCreate,
+    UserUpdate,
+    UserLogin,
+    Token,
+    TokenData,
 )
 
-# 演示文稿Schema（包含AI生成相关）
+# 文档相关Schema（统一命名为document）
+from .document import (
+    BaseDocumentBase,
+    BaseDocumentCreate,
+    BaseDocumentUpdate,
+    BaseDocumentResponse,
+    BaseDocumentListResponse,
+)
+
+# 演示文稿相关Schema
 from .presentation import (
+    PresentationBase,
     PresentationCreate,
-    PresentationUpdate, 
+    PresentationUpdate,
     PresentationResponse,
     PresentationListResponse,
-    PaginationInfo,
-    OutlineItem,
+    ContentGenerationRequest,
     OutlineGenerationRequest,
-    OutlineGenerationResponse,
-    GenerationRequest,
-    GenerationResponse,
     TitleGenerationRequest,
-    TitleGenerationResponse,
-    FileUploadResponse
+    FileUploadResponse,
 )
 
-# 自定义主题Schema
-from .custom_theme import (
+# 主题相关Schema（统一命名为theme）
+from .theme import (
+    CustomThemeBase,
     CustomThemeCreate,
     CustomThemeUpdate,
     CustomThemeResponse,
-    CustomThemeListResponse
+    CustomThemeListResponse,
 )
 
-# 收藏功能Schema
+# 收藏相关Schema
 from .favorite import (
+    FavoriteDocumentBase,
     FavoriteDocumentCreate,
     FavoriteDocumentResponse,
-    FavoriteDocumentListResponse
+    FavoriteDocumentListResponse,
+    FavoriteStatusResponse,
 )
 
-# 生成图片Schema
-from .generated_image import (
+# 图片相关Schema（统一命名为image）
+from .image import (
+    GeneratedImageBase,
     GeneratedImageCreate,
     GeneratedImageResponse,
     GeneratedImageListResponse,
-    ImageGenerationRequest
+    ImageGenerationRequest,
 )
 
-
 __all__ = [
-    # 用户相关
-    "UserCreate", "UserResponse", "UserUpdate",
+    # 用户Schema
+    "User",
+    "UserBase", 
+    "UserCreate",
+    "UserUpdate",
+    "UserLogin",
+    "Token",
+    "TokenData",
     
-    # 基础文档相关
-    "BaseDocumentCreate", "BaseDocumentUpdate", "BaseDocumentResponse", "BaseDocumentListResponse",
+    # 文档Schema
+    "BaseDocumentBase",
+    "BaseDocumentCreate",
+    "BaseDocumentUpdate", 
+    "BaseDocumentResponse",
+    "BaseDocumentListResponse",
     
-    # 演示文稿相关
-    "PresentationCreate", "PresentationUpdate", "PresentationResponse", "PresentationListResponse",
-    "PaginationInfo",
-    
-    # AI生成相关
-    "OutlineItem", "OutlineGenerationRequest", "OutlineGenerationResponse",
-    "GenerationRequest", "GenerationResponse",
-    "TitleGenerationRequest", "TitleGenerationResponse",
+    # 演示文稿Schema
+    "PresentationBase",
+    "PresentationCreate",
+    "PresentationUpdate",
+    "PresentationResponse",
+    "PresentationListResponse",
+    "ContentGenerationRequest",
+    "OutlineGenerationRequest",
+    "TitleGenerationRequest",
     "FileUploadResponse",
     
-    # 自定义主题相关
-    "CustomThemeCreate", "CustomThemeUpdate", "CustomThemeResponse", "CustomThemeListResponse",
+    # 主题Schema
+    "CustomThemeBase",
+    "CustomThemeCreate",
+    "CustomThemeUpdate",
+    "CustomThemeResponse",
+    "CustomThemeListResponse",
     
-    # 收藏功能相关
-    "FavoriteDocumentCreate", "FavoriteDocumentResponse", "FavoriteDocumentListResponse",
+    # 收藏Schema
+    "FavoriteDocumentBase",
+    "FavoriteDocumentCreate",
+    "FavoriteDocumentResponse",
+    "FavoriteDocumentListResponse",
+    "FavoriteStatusResponse",
     
-    # 生成图片相关
-    "GeneratedImageCreate", "GeneratedImageResponse", "GeneratedImageListResponse", "ImageGenerationRequest"
+    # 图片Schema
+    "GeneratedImageBase",
+    "GeneratedImageCreate",
+    "GeneratedImageResponse",
+    "GeneratedImageListResponse",
+    "ImageGenerationRequest",
 ] 

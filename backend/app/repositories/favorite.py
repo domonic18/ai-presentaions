@@ -14,7 +14,7 @@ from app.schemas.favorite import FavoriteDocumentCreate
 from .base import BaseRepository
 
 
-class FavoriteRepository(BaseRepository):
+class FavoriteDocumentRepository(BaseRepository):
     """收藏文档Repository"""
     
     @property

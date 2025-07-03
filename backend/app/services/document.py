@@ -8,8 +8,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import BaseDocument, DocumentType
-from app.repositories.base_document import BaseDocumentRepository
-from app.schemas.base_document import (
+from app.repositories.document import BaseDocumentRepository
+from app.schemas.document import (
     BaseDocumentCreate, 
     BaseDocumentUpdate, 
     BaseDocumentResponse,

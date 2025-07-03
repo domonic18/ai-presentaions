@@ -3,31 +3,33 @@
 统一导入所有数据模型
 """
 
-# 用户模型
+# 数据模型包
+# 统一命名规范：与前端Prisma模型保持一致
+
 from .user import User
-
-# 基础文档模型
-from .base_document import BaseDocument, DocumentType
-
-# 演示文稿模型
+from .document import BaseDocument, DocumentType
 from .presentation import Presentation
-
-# 自定义主题模型
-from .custom_theme import CustomTheme
-
-# 收藏功能模型
+from .theme import CustomTheme
 from .favorite import FavoriteDocument
-
-# 生成图片模型
-from .generated_image import GeneratedImage
-
+from .image import GeneratedImage
 
 __all__ = [
+    # 用户模型
     "User",
-    "BaseDocument", 
+    
+    # 文档相关模型（统一命名为document）
+    "BaseDocument",
     "DocumentType",
+    
+    # 演示文稿模型
     "Presentation",
+    
+    # 主题模型（统一命名为theme）
     "CustomTheme",
-    "FavoriteDocument", 
-    "GeneratedImage"
+    
+    # 收藏模型
+    "FavoriteDocument",
+    
+    # 图片模型（统一命名为image）
+    "GeneratedImage",
 ] 

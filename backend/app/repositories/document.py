@@ -9,7 +9,7 @@ from sqlalchemy.sql.functions import count
 from sqlalchemy.orm import selectinload
 
 from app.models import BaseDocument, DocumentType
-from app.schemas.base_document import BaseDocumentCreate, BaseDocumentUpdate
+from app.schemas.document import BaseDocumentCreate, BaseDocumentUpdate
 from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 

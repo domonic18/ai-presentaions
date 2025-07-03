@@ -8,13 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.generated_image import (
+from app.schemas.image import (
     GeneratedImageCreate,
     GeneratedImageResponse,
     GeneratedImageListResponse,
     ImageGenerationRequest
 )
-from app.services.generated_image import GeneratedImageService
+from app.services.image import GeneratedImageService
 from app.utils.logging_utils import get_logger
 
 logger = get_logger(__name__)

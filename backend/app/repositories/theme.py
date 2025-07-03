@@ -8,7 +8,7 @@ from sqlalchemy import select, update, delete
 from sqlalchemy.sql.functions import count
 
 from app.models import CustomTheme
-from app.schemas.custom_theme import CustomThemeCreate, CustomThemeUpdate
+from app.schemas.theme import CustomThemeCreate, CustomThemeUpdate
 from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 

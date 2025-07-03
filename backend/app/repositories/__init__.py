@@ -3,34 +3,36 @@ Repository模块
 统一导入所有Repository类
 """
 
-# 基础Repository
+# Repository包
+# 统一命名规范：与前端Prisma模型保持一致
+
 from .base import BaseRepository
-
-# 用户Repository
 from .user import UserRepository
-
-# 基础文档Repository
-from .base_document import BaseDocumentRepository
-
-# 演示文稿Repository
+from .document import BaseDocumentRepository
 from .presentation import PresentationRepository
-
-# 自定义主题Repository
-from .custom_theme import CustomThemeRepository
-
-# 收藏功能Repository
-from .favorite import FavoriteRepository
-
-# 生成图片Repository
-from .generated_image import GeneratedImageRepository
-
+from .theme import CustomThemeRepository
+from .favorite import FavoriteDocumentRepository
+from .image import GeneratedImageRepository
 
 __all__ = [
+    # 基础Repository
     "BaseRepository",
-    "UserRepository", 
+    
+    # 用户Repository
+    "UserRepository",
+    
+    # 文档Repository（统一命名为document）
     "BaseDocumentRepository",
+    
+    # 演示文稿Repository
     "PresentationRepository",
+    
+    # 主题Repository（统一命名为theme）
     "CustomThemeRepository",
-    "FavoriteRepository",
-    "GeneratedImageRepository"
+    
+    # 收藏Repository
+    "FavoriteDocumentRepository",
+    
+    # 图片Repository（统一命名为image）
+    "GeneratedImageRepository",
 ] 

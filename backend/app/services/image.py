@@ -7,8 +7,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import GeneratedImage
-from app.repositories.generated_image import GeneratedImageRepository
-from app.schemas.generated_image import (
+from app.repositories.image import GeneratedImageRepository
+from app.schemas.image import (
     GeneratedImageCreate, 
     GeneratedImageResponse,
     GeneratedImageListResponse,

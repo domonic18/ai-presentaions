@@ -4,11 +4,12 @@
 
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, desc
 from sqlalchemy.sql.functions import count
 
 from app.models import GeneratedImage
-from app.schemas.generated_image import GeneratedImageCreate
+from app.schemas.image import GeneratedImageCreate
+from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 
 
@@ -28,7 +29,6 @@ class GeneratedImageRepository(BaseRepository):
         user_id: str
     ) -> GeneratedImage:
         """创建生成图片记录"""
-        from app.utils.cuid import generate_cuid
         
         db_image = GeneratedImage(
             id=generate_cuid(),
@@ -69,7 +69,7 @@ class GeneratedImageRepository(BaseRepository):
         stmt = (
             select(GeneratedImage)
             .where(GeneratedImage.user_id == user_id)
-            .order_by(GeneratedImage.created_at.desc())
+            .order_by(desc(GeneratedImage.created_at))
             .offset(skip)
             .limit(limit)
         )
@@ -102,7 +102,7 @@ class GeneratedImageRepository(BaseRepository):
         stmt = (
             select(GeneratedImage)
             .where(GeneratedImage.model_name == model_name)
-            .order_by(GeneratedImage.created_at.desc())
+            .order_by(desc(GeneratedImage.created_at))
             .offset(skip)
             .limit(limit)
         )

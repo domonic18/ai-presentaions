@@ -8,13 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.schemas.custom_theme import (
+from app.schemas.theme import (
     CustomThemeCreate,
     CustomThemeUpdate,
     CustomThemeResponse,
     CustomThemeListResponse
 )
-from app.services.custom_theme import CustomThemeService
+from app.services.theme import CustomThemeService
 from app.utils.logging_utils import get_logger
 
 router = APIRouter()

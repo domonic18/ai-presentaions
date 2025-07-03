@@ -2,11 +2,11 @@
 基础文档Schema定义
 """
 
+from typing import Optional, List
 from datetime import datetime
-from typing import Optional
 from pydantic import BaseModel, Field
 
-from app.models.base_document import DocumentType
+from app.models.document import DocumentType
 
 
 class BaseDocumentBase(BaseModel):
