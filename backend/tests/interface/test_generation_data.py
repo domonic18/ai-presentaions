@@ -40,8 +40,9 @@ class TestGenerationDataMainPath:
         assert data["status"] == "created"
         assert data["session_token"] == ""  # 新架构下为空字符串
         
-        # 验证UUID格式（简单验证）
-        assert len(data["presentation_id"]) == 36  # UUID长度
+        # 验证CUID格式（简单验证）
+        assert len(data["presentation_id"]) >= 20  # CUID长度通常20-30个字符
+        assert data["presentation_id"].startswith('c')  # CUID以'c'开头
     
     def test_create_generation_data_with_ai_model_name(self, authenticated_user):
         """测试创建AI生成数据任务并指定模型"""

@@ -240,7 +240,7 @@ class GenerationService:
             
             return {
                 "presentation_id": presentation.id,
-                "session_token": session.session_token,
+                "session_token": "",  # 新架构下为空字符串
                 "status": "created"
             }
             
@@ -317,7 +317,8 @@ class GenerationService:
             
             return OutlineResponse(
                 outline=outline,
-                slide_count=len(outline)
+                slide_count=len(outline),
+                status="success"
             )
             
         except Exception as e:
@@ -340,6 +341,12 @@ class GenerationService:
         """生成标题"""
         try:
             if title_request.presentation_id:
+                # 为现有演示文稿生成标题，验证权限
+                presentation = await self.presentation_service.get_presentation_by_id(
+                    title_request.presentation_id, 
+                    user_id
+                )
+                
                 # 为现有演示文稿生成标题
                 result = await self.ai_service.generate_titles(
                     self.presentation_service,
@@ -351,8 +358,11 @@ class GenerationService:
                     title=result["title"],
                     slide_titles=result.get("slide_titles", [])
                 )
-            else:
+            elif title_request.content:
                 # 根据内容生成标题
+                if not title_request.content.strip():
+                    raise ValueError("content 不能为空")
+                    
                 title = await self.ai_service.generate_title_from_content(
                     title_request.content,
                     title_request.ai_model_name
@@ -362,7 +372,12 @@ class GenerationService:
                     title=title,
                     slide_titles=[]
                 )
+            else:
+                raise ValueError("presentation_id 和 content 至少需要提供一个")
                 
+        except ValueError:
+            # 重新抛出参数错误
+            raise
         except Exception as e:
             logger.error(
                 message="生成标题失败",

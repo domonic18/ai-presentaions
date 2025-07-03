@@ -140,8 +140,8 @@ class OutlineGenerationResponse(BaseModel):
 
 class GenerationRequest(BaseModel):
     """AI生成请求"""
-    title: str = Field(..., description="演示文稿标题")
-    input_content: str = Field(..., description="输入内容")
+    title: str = Field(..., min_length=1, description="演示文稿标题")
+    input_content: str = Field(..., min_length=1, description="输入内容")
     slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量")
     theme: Optional[str] = Field("default", description="主题")
     language: str = Field("zh-CN", description="语言")
@@ -177,6 +177,7 @@ class OutlineResponse(BaseModel):
     """大纲生成响应"""
     outline: List[Dict[str, Any]] = Field(..., description="大纲数据")
     slide_count: int = Field(..., description="幻灯片数量")
+    status: str = Field(default="success", description="生成状态")
 
     model_config = ConfigDict(from_attributes=True)
 

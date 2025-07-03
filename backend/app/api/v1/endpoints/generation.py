@@ -221,6 +221,13 @@ async def generate_title(
     """生成标题和子标题"""
     generation_service = GenerationService(db)
     
+    # 验证请求参数
+    if not title_request.presentation_id and not title_request.content:
+        raise HTTPException(
+            status_code=422, 
+            detail="presentation_id 和 content 至少需要提供一个"
+        )
+    
     logger.info(
         message="标题生成请求",
         extra_data={
@@ -253,6 +260,24 @@ async def generate_title(
         )
         
         return result
+        
+    except ValueError as e:
+        # 参数验证错误
+        logger.warning(
+            message="标题生成参数错误",
+            extra_data={
+                "error": str(e),
+                "presentation_id": title_request.presentation_id
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="title_generation_validation_error"
+        )
+        raise HTTPException(status_code=422, detail=str(e)) from e
+        
+    except HTTPException:
+        # 直接传播HTTPException（包含404、403等）
+        raise
         
     except Exception as e:
         logger.error(
