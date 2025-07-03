@@ -2,7 +2,6 @@
 演示文稿数据模型
 """
 
-from typing import List, Optional
 from sqlalchemy import Column, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.orm import relationship

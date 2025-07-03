@@ -5,7 +5,8 @@
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete, func
+from sqlalchemy import select, update, delete
+from sqlalchemy.sql import func
 
 from app.models import CustomTheme
 from app.schemas.custom_theme import CustomThemeCreate, CustomThemeUpdate
@@ -13,7 +14,7 @@ from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 
 
-class CustomThemeRepository(BaseRepository[CustomTheme]):
+class CustomThemeRepository(BaseRepository):
     """自定义主题Repository"""
     
     def __init__(self, db: AsyncSession):

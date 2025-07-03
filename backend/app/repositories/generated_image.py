@@ -5,14 +5,15 @@
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func
+from sqlalchemy import select, delete
+from sqlalchemy.sql import func
 
 from app.models import GeneratedImage
 from app.schemas.generated_image import GeneratedImageCreate
 from .base import BaseRepository
 
 
-class GeneratedImageRepository(BaseRepository[GeneratedImage]):
+class GeneratedImageRepository(BaseRepository):
     """生成图片Repository"""
     
     def __init__(self, db: AsyncSession):

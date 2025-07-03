@@ -5,7 +5,8 @@
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete, func
+from sqlalchemy import select, update, delete
+from sqlalchemy.sql.functions import count
 from sqlalchemy.orm import selectinload
 
 from app.models import BaseDocument, DocumentType
@@ -14,11 +15,15 @@ from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 
 
-class BaseDocumentRepository(BaseRepository[BaseDocument]):
+class BaseDocumentRepository(BaseRepository):
     """基础文档Repository"""
     
     def __init__(self, db: AsyncSession):
-        super().__init__(BaseDocument, db)
+        super().__init__(db)
+    
+    @property
+    def model(self):
+        return BaseDocument
     
     async def create_base_document(
         self, 
@@ -90,7 +95,7 @@ class BaseDocumentRepository(BaseRepository[BaseDocument]):
         """获取用户的文档列表"""
         # 构建查询条件
         stmt = select(BaseDocument).where(BaseDocument.user_id == user_id)
-        count_stmt = select(func.count(BaseDocument.id)).where(BaseDocument.user_id == user_id)
+        count_stmt = select(count(BaseDocument.id)).where(BaseDocument.user_id == user_id)
         
         if document_type:
             stmt = stmt.where(BaseDocument.type == document_type)
@@ -117,7 +122,7 @@ class BaseDocumentRepository(BaseRepository[BaseDocument]):
         """获取公开文档列表"""
         # 构建查询条件
         stmt = select(BaseDocument).where(BaseDocument.is_public == True)
-        count_stmt = select(func.count(BaseDocument.id)).where(BaseDocument.is_public == True)
+        count_stmt = select(count(BaseDocument.id)).where(BaseDocument.is_public == True)
         
         if document_type:
             stmt = stmt.where(BaseDocument.type == document_type)
@@ -137,6 +142,6 @@ class BaseDocumentRepository(BaseRepository[BaseDocument]):
     
     async def get_user_document_count(self, user_id: UUID) -> int:
         """获取用户文档总数"""
-        stmt = select(func.count(BaseDocument.id)).where(BaseDocument.user_id == user_id)
+        stmt = select(count(BaseDocument.id)).where(BaseDocument.user_id == user_id)
         result = await self.db.execute(stmt)
         return result.scalar() or 0 

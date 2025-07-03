@@ -5,7 +5,8 @@
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, and_
+from sqlalchemy import select, delete
+from sqlalchemy.sql import func, and_
 from sqlalchemy.orm import selectinload
 
 from app.models import FavoriteDocument, BaseDocument
@@ -13,7 +14,7 @@ from app.schemas.favorite import FavoriteDocumentCreate
 from .base import BaseRepository
 
 
-class FavoriteRepository(BaseRepository[FavoriteDocument]):
+class FavoriteRepository(BaseRepository):
     """收藏文档Repository"""
     
     def __init__(self, db: AsyncSession):

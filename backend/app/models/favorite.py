@@ -2,7 +2,6 @@
 收藏文档数据模型
 """
 
-import uuid
 from datetime import datetime, timezone
 from sqlalchemy import Column, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID, TIMESTAMP
@@ -16,7 +15,7 @@ class FavoriteDocument(Base):
     
     __tablename__ = "favorite_documents"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(String(30), primary_key=True, index=True)
     document_id = Column(String(30), ForeignKey("base_documents.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)

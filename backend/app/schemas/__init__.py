@@ -4,7 +4,7 @@ Schema模块
 """
 
 # 用户Schema
-from .user import UserCreate, UserResponse, UserUpdate
+from .user import UserCreate, UserUpdate
 
 # 基础文档Schema
 from .base_document import (
@@ -57,7 +57,7 @@ from .generated_image import (
 
 __all__ = [
     # 用户相关
-    "UserCreate", "UserResponse", "UserUpdate",
+    "UserCreate", "UserUpdate",
     
     # 基础文档相关
     "BaseDocumentCreate", "BaseDocumentUpdate", "BaseDocumentResponse", "BaseDocumentListResponse",

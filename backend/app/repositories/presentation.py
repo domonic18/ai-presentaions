@@ -5,7 +5,9 @@
 from typing import List, Optional, Dict, Any
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete, func, and_
+from sqlalchemy import select, update, delete
+from sqlalchemy.sql import and_
+from sqlalchemy.sql.functions import count
 from sqlalchemy.orm import selectinload
 
 from app.models import Presentation, BaseDocument, CustomTheme, DocumentType
@@ -14,11 +16,15 @@ from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 
 
-class PresentationRepository(BaseRepository[Presentation]):
+class PresentationRepository(BaseRepository):
     """演示文稿Repository"""
     
     def __init__(self, db: AsyncSession):
-        super().__init__(Presentation, db)
+        super().__init__(db)
+    
+    @property
+    def model(self):
+        return Presentation
     
     async def create_presentation(
         self, 
@@ -153,7 +159,7 @@ class PresentationRepository(BaseRepository[Presentation]):
         )
         
         count_stmt = (
-            select(func.count(Presentation.id))
+            select(count(Presentation.id))
             .join(BaseDocument)
             .where(
                 and_(
@@ -202,7 +208,7 @@ class PresentationRepository(BaseRepository[Presentation]):
         )
         
         count_stmt = (
-            select(func.count(Presentation.id))
+            select(count(Presentation.id))
             .join(BaseDocument)
             .where(
                 and_(
@@ -233,7 +239,7 @@ class PresentationRepository(BaseRepository[Presentation]):
     async def get_user_presentation_count(self, user_id: UUID) -> int:
         """获取用户演示文稿总数"""
         stmt = (
-            select(func.count(Presentation.id))
+            select(count(Presentation.id))
             .join(BaseDocument)
             .where(
                 and_(
