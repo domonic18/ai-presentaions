@@ -23,63 +23,63 @@ logger = get_logger(__name__)
 
 # 系统预设主题数据
 SYSTEM_THEMES = [
-    {
-        "id": "default",
-        "name": "默认主题",
-        "description": "简洁大方的默认主题",
-        "preview_url": "/themes/default/preview.jpg",
-        "color_scheme": {
-            "primary": "#3B82F6",
-            "secondary": "#64748B"
-        },
-        "is_system": True
-    },
-    {
-        "id": "business",
-        "name": "商务主题",
-        "description": "专业商务风格主题",
-        "preview_url": "/themes/business/preview.jpg",
-        "color_scheme": {
-            "primary": "#1E40AF",
-            "secondary": "#475569"
-        },
-        "is_system": True
-    },
-    {
-        "id": "creative",
-        "name": "创意主题",
-        "description": "富有创意的设计主题",
-        "preview_url": "/themes/creative/preview.jpg",
-        "color_scheme": {
-            "primary": "#7C3AED",
-            "secondary": "#A855F7"
-        },
-        "is_system": True
-    },
-    {
-        "id": "minimal",
-        "name": "简约主题",
-        "description": "极简风格主题",
-        "preview_url": "/themes/minimal/preview.jpg",
-        "color_scheme": {
-            "primary": "#374151",
-            "secondary": "#6B7280"
-        },
-        "is_system": True
-    },
-    {
-        "id": "tech",
-        "name": "科技主题",
-        "description": "现代科技风格主题",
-        "preview_url": "/themes/tech/preview.jpg",
-        "color_scheme": {
-            "primary": "#059669",
-            "secondary": "#10B981"
-        },
-        "is_system": True
-    }
-]
-
+            {
+                "id": "default",
+                "name": "默认主题",
+                "description": "简洁大方的默认主题",
+                "preview_url": "/themes/default/preview.jpg",
+                "color_scheme": {
+                    "primary": "#3B82F6",
+                    "secondary": "#64748B"
+                },
+                "is_system": True
+            },
+            {
+                "id": "business",
+                "name": "商务主题",
+                "description": "专业商务风格主题",
+                "preview_url": "/themes/business/preview.jpg",
+                "color_scheme": {
+                    "primary": "#1E40AF",
+                    "secondary": "#475569"
+                },
+                "is_system": True
+            },
+            {
+                "id": "creative",
+                "name": "创意主题",
+                "description": "富有创意的设计主题",
+                "preview_url": "/themes/creative/preview.jpg",
+                "color_scheme": {
+                    "primary": "#7C3AED",
+                    "secondary": "#A855F7"
+                },
+                "is_system": True
+            },
+            {
+                "id": "minimal",
+                "name": "简约主题",
+                "description": "极简风格主题",
+                "preview_url": "/themes/minimal/preview.jpg",
+                "color_scheme": {
+                    "primary": "#374151",
+                    "secondary": "#6B7280"
+                },
+                "is_system": True
+            },
+            {
+                "id": "tech",
+                "name": "科技主题",
+                "description": "现代科技风格主题",
+                "preview_url": "/themes/tech/preview.jpg",
+                "color_scheme": {
+                    "primary": "#059669",
+                    "secondary": "#10B981"
+                },
+                "is_system": True
+            }
+        ]
+        
 
 @router.get("/", response_model=Dict[str, Any])
 async def get_themes(
@@ -156,19 +156,19 @@ async def get_theme_detail(
                 logger.info(f"找到系统主题: theme_id={theme_id}")
                 return {
                     **theme,
-                    "settings": {
-                        "font_family": "Inter",
-                        "font_sizes": {
-                            "title": "2rem",
-                            "subtitle": "1.5rem",
-                            "body": "1rem"
-                        },
-                        "spacing": {
-                            "margin": "2rem",
-                            "padding": "1rem"
-                        }
-                    }
+            "settings": {
+                "font_family": "Inter",
+                "font_sizes": {
+                    "title": "2rem",
+                    "subtitle": "1.5rem",
+                    "body": "1rem"
+                },
+                "spacing": {
+                    "margin": "2rem",
+                    "padding": "1rem"
                 }
+            }
+        }
         
         # 查找自定义主题
         service = CustomThemeService(db)
