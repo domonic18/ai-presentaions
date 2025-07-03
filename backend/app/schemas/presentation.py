@@ -139,9 +139,14 @@ class OutlineGenerationResponse(BaseModel):
 
 
 class GenerationRequest(BaseModel):
-    """生成请求"""
-    presentation_id: str = Field(..., description="演示文稿ID")
+    """AI生成请求"""
+    title: str = Field(..., description="演示文稿标题")
+    input_content: str = Field(..., description="输入内容")
+    slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量")
+    theme: Optional[str] = Field("default", description="主题")
+    language: str = Field("zh-CN", description="语言")
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
+    outline: Optional[List[OutlineItem]] = Field(None, description="预设大纲")
 
 
 class GenerationResponse(BaseModel):
@@ -155,15 +160,34 @@ class GenerationResponse(BaseModel):
 
 class TitleGenerationRequest(BaseModel):
     """标题生成请求"""
-    presentation_id: str = Field(..., description="演示文稿ID")
+    presentation_id: Optional[str] = Field(None, description="演示文稿ID")
+    content: Optional[str] = Field(None, description="内容（用于生成标题）")
     ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
 
 
 class TitleGenerationResponse(BaseModel):
     """标题生成响应"""
-    presentation_id: str = Field(..., description="演示文稿ID")
     title: str = Field(..., description="演示文稿标题")
-    slide_titles: List[str] = Field(..., description="幻灯片标题列表")
+    slide_titles: List[str] = Field(default_factory=list, description="幻灯片标题列表")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OutlineResponse(BaseModel):
+    """大纲生成响应"""
+    outline: List[Dict[str, Any]] = Field(..., description="大纲数据")
+    slide_count: int = Field(..., description="幻灯片数量")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ImageGenerationRequest(BaseModel):
+    """图片生成请求"""
+    prompt: str = Field(..., description="图片生成提示词")
+    ai_model_name: Optional[str] = Field(None, description="AI模型名称")
+    quality: Optional[str] = Field("standard", description="图片质量")
+    size: Optional[str] = Field("1024x1024", description="图片尺寸")
+    theme_prompt: Optional[str] = Field(None, description="主题提示词")
 
     model_config = ConfigDict(from_attributes=True)
 

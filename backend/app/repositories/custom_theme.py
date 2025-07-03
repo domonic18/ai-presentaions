@@ -6,7 +6,7 @@ from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
-from sqlalchemy.sql import func
+from sqlalchemy.sql.functions import count
 
 from app.models import CustomTheme
 from app.schemas.custom_theme import CustomThemeCreate, CustomThemeUpdate
@@ -18,7 +18,7 @@ class CustomThemeRepository(BaseRepository):
     """自定义主题Repository"""
     
     def __init__(self, db: AsyncSession):
-        super().__init__(CustomTheme, db)
+        super().__init__(db)
     
     async def create_custom_theme(
         self, 
@@ -96,7 +96,7 @@ class CustomThemeRepository(BaseRepository):
             .limit(limit)
         )
         
-        count_stmt = select(func.count(CustomTheme.id)).where(CustomTheme.user_id == user_id)
+        count_stmt = select(count(CustomTheme.id)).where(CustomTheme.user_id == user_id)
         
         # 执行查询
         result = await self.db.execute(stmt)
@@ -122,7 +122,7 @@ class CustomThemeRepository(BaseRepository):
             .limit(limit)
         )
         
-        count_stmt = select(func.count(CustomTheme.id)).where(CustomTheme.is_public == True)
+        count_stmt = select(count(CustomTheme.id)).where(CustomTheme.is_public == True)
         
         # 执行查询
         result = await self.db.execute(stmt)
@@ -135,6 +135,6 @@ class CustomThemeRepository(BaseRepository):
     
     async def get_user_custom_theme_count(self, user_id: UUID) -> int:
         """获取用户自定义主题总数"""
-        stmt = select(func.count(CustomTheme.id)).where(CustomTheme.user_id == user_id)
+        stmt = select(count(CustomTheme.id)).where(CustomTheme.user_id == user_id)
         result = await self.db.execute(stmt)
         return result.scalar() or 0 

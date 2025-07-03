@@ -6,7 +6,7 @@ from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from sqlalchemy.sql import func
+from sqlalchemy.sql.functions import count
 
 from app.models import GeneratedImage
 from app.schemas.generated_image import GeneratedImageCreate
@@ -17,7 +17,7 @@ class GeneratedImageRepository(BaseRepository):
     """生成图片Repository"""
     
     def __init__(self, db: AsyncSession):
-        super().__init__(GeneratedImage, db)
+        super().__init__(db)
     
     async def create_generated_image(
         self, 
@@ -68,7 +68,7 @@ class GeneratedImageRepository(BaseRepository):
             .limit(limit)
         )
         
-        count_stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
+        count_stmt = select(count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
         
         # 执行查询
         result = await self.db.execute(stmt)
@@ -81,7 +81,7 @@ class GeneratedImageRepository(BaseRepository):
     
     async def get_user_generated_image_count(self, user_id: UUID) -> int:
         """获取用户生成图片总数"""
-        stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
+        stmt = select(count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
         result = await self.db.execute(stmt)
         return result.scalar() or 0
     
@@ -101,7 +101,7 @@ class GeneratedImageRepository(BaseRepository):
             .limit(limit)
         )
         
-        count_stmt = select(func.count(GeneratedImage.id)).where(GeneratedImage.model_name == model_name)
+        count_stmt = select(count(GeneratedImage.id)).where(GeneratedImage.model_name == model_name)
         
         # 执行查询
         result = await self.db.execute(stmt)

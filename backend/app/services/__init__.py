@@ -28,7 +28,7 @@ from .user import UserService
 __all__ = [
     "BaseDocumentService",
     "PresentationService", 
-    "CustomThemeService",
+    "CustomThemeService", 
     "FavoriteService",
     "GeneratedImageService",
     "GenerationService",

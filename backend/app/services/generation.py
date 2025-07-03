@@ -1,15 +1,25 @@
 """
-生成会话管理服务
-负责管理流式生成的会话状态和进度
+AI生成服务
+整合所有AI生成功能的统一服务层
 """
 
 import asyncio
 import json
 import time
-from typing import Dict, Any, Optional
-from uuid import uuid4
+from typing import Dict, Any, Optional, List, AsyncGenerator
+from uuid import uuid4, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
+from app.schemas.presentation import (
+    GenerationRequest, 
+    OutlineResponse,
+    TitleGenerationRequest,
+    TitleGenerationResponse,
+    ImageGenerationRequest
+)
+from app.services.ai.presentation_ai_service import PresentationAIService
+from app.services.presentation import PresentationService
 
 logger = get_logger(__name__)
 
@@ -140,7 +150,7 @@ class GenerationSessionManager:
             return True
         return False
     
-    async def get_user_sessions(self, user_id: str) -> list[GenerationSession]:
+    async def get_user_sessions(self, user_id: str) -> List[GenerationSession]:
         """获取用户的所有会话"""
         return [
             session for session in self._sessions.values() 
@@ -181,5 +191,243 @@ class GenerationSessionManager:
                 await asyncio.sleep(60)
 
 
-# 全局会话管理器实例
+class GenerationService:
+    """AI生成服务 - 统一的生成服务接口"""
+    
+    def __init__(self, db: AsyncSession):
+        self.db = db
+        self.ai_service = PresentationAIService()
+        self.session_manager = GenerationSessionManager()
+        self.presentation_service = PresentationService(db)
+    
+    async def create_presentation_and_generate(
+        self,
+        user_id: UUID,
+        generation_request: GenerationRequest
+    ) -> Dict[str, Any]:
+        """创建演示文稿并启动生成"""
+        try:
+            # 创建演示文稿
+            from app.schemas.presentation import PresentationCreate
+            create_data = PresentationCreate(
+                title=generation_request.title,
+                content={"description": generation_request.input_content or ""},
+                theme=generation_request.theme or "default",
+                language=generation_request.language,
+                is_public=False
+            )
+            presentation = await self.presentation_service.create_presentation(
+                create_data=create_data,
+                user_id=user_id
+            )
+            
+            # 创建生成会话
+            session = await self.session_manager.create_session(
+                presentation_id=str(presentation.id),
+                user_id=str(user_id),
+                generation_params=generation_request.model_dump()
+            )
+            
+            logger.user_action(
+                action="创建演示文稿并启动AI生成",
+                user_id=str(user_id),
+                details={
+                    "presentation_id": str(presentation.id),
+                    "session_token": session.session_token,
+                    "slide_count": generation_request.slide_count
+                }
+            )
+            
+            return {
+                "presentation_id": presentation.id,
+                "session_token": session.session_token,
+                "status": "created"
+            }
+            
+        except Exception as e:
+            logger.error(
+                message="创建演示文稿和生成会话失败",
+                operation="create_presentation_generation_failed",
+                exception=e,
+                extra_data={
+                    "user_id": str(user_id),
+                    "title": generation_request.title
+                }
+            )
+            raise
+    
+    async def stream_generate_content(
+        self,
+        presentation_id: str,
+        user_id: UUID,
+        generation_request: GenerationRequest,
+        ai_model_name: Optional[str] = None
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """流式生成内容"""
+        try:
+            # 验证演示文稿访问权限
+            presentation = await self.presentation_service.get_presentation_by_id(presentation_id, user_id)
+            
+            # 流式生成内容
+            async for event in self.ai_service.generate_content_stream(
+                generation_request,
+                presentation_id,
+                "",  # 不再使用session_token
+                ai_model_name,
+                self.presentation_service
+            ):
+                yield event
+                
+        except Exception as e:
+            logger.error(
+                message="流式生成内容失败",
+                operation="stream_generate_content_failed",
+                exception=e,
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "user_id": str(user_id)
+                }
+            )
+            yield {
+                "type": "error",
+                "error": f"生成失败: {str(e)}"
+            }
+    
+    async def generate_outline(
+        self,
+        user_id: UUID,
+        generation_request: GenerationRequest
+    ) -> OutlineResponse:
+        """生成演示文稿大纲"""
+        try:
+            outline = await self.ai_service.generate_outline_standalone(
+                generation_request,
+                generation_request.ai_model_name
+            )
+            
+            logger.user_action(
+                action="生成演示文稿大纲",
+                user_id=str(user_id),
+                details={
+                    "title": generation_request.title,
+                    "slide_count": generation_request.slide_count,
+                    "outline_items": len(outline)
+                }
+            )
+            
+            return OutlineResponse(
+                outline=outline,
+                slide_count=len(outline)
+            )
+            
+        except Exception as e:
+            logger.error(
+                message="生成大纲失败",
+                operation="generate_outline_failed",
+                exception=e,
+                extra_data={
+                    "user_id": str(user_id),
+                    "title": generation_request.title
+                }
+            )
+            raise
+    
+    async def generate_title(
+        self,
+        user_id: UUID,
+        title_request: TitleGenerationRequest
+    ) -> TitleGenerationResponse:
+        """生成标题"""
+        try:
+            if title_request.presentation_id:
+                # 为现有演示文稿生成标题
+                result = await self.ai_service.generate_titles(
+                    self.presentation_service,
+                    title_request.presentation_id,
+                    title_request.ai_model_name
+                )
+                
+                return TitleGenerationResponse(
+                    title=result["title"],
+                    slide_titles=result.get("slide_titles", [])
+                )
+            else:
+                # 根据内容生成标题
+                title = await self.ai_service.generate_title_from_content(
+                    title_request.content,
+                    title_request.ai_model_name
+                )
+                
+                return TitleGenerationResponse(
+                    title=title,
+                    slide_titles=[]
+                )
+                
+        except Exception as e:
+            logger.error(
+                message="生成标题失败",
+                operation="generate_title_failed",
+                exception=e,
+                extra_data={
+                    "user_id": str(user_id),
+                    "presentation_id": title_request.presentation_id
+                }
+            )
+            raise
+    
+    async def generate_image(
+        self,
+        user_id: UUID,
+        image_request: ImageGenerationRequest
+    ) -> Dict[str, Any]:
+        """生成图片"""
+        try:
+            image_url = await self.ai_service.generate_image_from_text(
+                image_request.prompt,
+                image_request.ai_model_name,
+                quality=image_request.quality,
+                size=image_request.size,
+                theme_prompt=image_request.theme_prompt
+            )
+            
+            logger.user_action(
+                action="生成图片",
+                user_id=str(user_id),
+                details={
+                    "prompt": image_request.prompt[:50],
+                    "model": image_request.ai_model_name,
+                    "size": image_request.size
+                }
+            )
+            
+            return {
+                "image_url": image_url,
+                "prompt": image_request.prompt,
+                "model": image_request.ai_model_name
+            }
+            
+        except Exception as e:
+            logger.error(
+                message="生成图片失败",
+                operation="generate_image_failed",
+                exception=e,
+                extra_data={
+                    "user_id": str(user_id),
+                    "prompt": image_request.prompt[:50]
+                }
+            )
+            raise
+    
+    async def get_session_status(self, session_token: str) -> Optional[Dict[str, Any]]:
+        """获取生成会话状态"""
+        session = await self.session_manager.get_session(session_token)
+        return session.to_dict() if session else None
+    
+    async def get_user_sessions(self, user_id: UUID) -> List[Dict[str, Any]]:
+        """获取用户的所有生成会话"""
+        sessions = await self.session_manager.get_user_sessions(str(user_id))
+        return [session.to_dict() for session in sessions]
+
+
+# 全局会话管理器实例（向后兼容）
 session_manager = GenerationSessionManager() 
