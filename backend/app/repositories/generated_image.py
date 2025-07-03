@@ -28,7 +28,10 @@ class GeneratedImageRepository(BaseRepository):
         user_id: str
     ) -> GeneratedImage:
         """创建生成图片记录"""
+        from app.utils.cuid import generate_cuid
+        
         db_image = GeneratedImage(
+            id=generate_cuid(),
             user_id=user_id,
             prompt=create_data.prompt,
             image_url=create_data.image_url,

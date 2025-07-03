@@ -17,6 +17,10 @@ from .base import BaseRepository
 class BaseDocumentRepository(BaseRepository):
     """基础文档Repository"""
     
+    @property
+    def model(self):
+        return BaseDocument
+    
     def __init__(self, db: AsyncSession):
         super().__init__(db)
     

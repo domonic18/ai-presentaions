@@ -16,6 +16,10 @@ from .base import BaseRepository
 class CustomThemeRepository(BaseRepository):
     """自定义主题Repository"""
     
+    @property
+    def model(self):
+        return CustomTheme
+    
     def __init__(self, db: AsyncSession):
         super().__init__(db)
     

@@ -35,7 +35,10 @@ class FavoriteRepository(BaseRepository):
         if existing:
             return existing
         
+        from app.utils.cuid import generate_cuid
+        
         db_favorite = FavoriteDocument(
+            id=generate_cuid(),
             document_id=create_data.document_id,
             user_id=user_id
         )

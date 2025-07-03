@@ -2,10 +2,9 @@
 生成图片数据模型
 """
 
-import uuid
 from datetime import datetime, timezone
 from sqlalchemy import Column, ForeignKey, String, Text, Integer
-from sqlalchemy.dialects.postgresql import UUID, TIMESTAMP
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -16,7 +15,7 @@ class GeneratedImage(Base):
     
     __tablename__ = "generated_images"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(String(30), primary_key=True, index=True)
     user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     prompt = Column(Text, nullable=False)
     image_url = Column(Text, nullable=False)

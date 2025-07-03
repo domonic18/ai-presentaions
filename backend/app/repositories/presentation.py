@@ -18,6 +18,10 @@ from .base import BaseRepository
 class PresentationRepository(BaseRepository):
     """演示文稿Repository"""
     
+    @property
+    def model(self):
+        return Presentation
+    
     def __init__(self, db: AsyncSession):
         super().__init__(db)
     

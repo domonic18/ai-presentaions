@@ -77,11 +77,13 @@ CREATE TABLE IF NOT EXISTS favorite_documents (
 -- 7. 生成图片表
 CREATE TABLE IF NOT EXISTS generated_images (
     id VARCHAR(30) PRIMARY KEY,
-    url TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    prompt TEXT NOT NULL
+    prompt TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    model_name VARCHAR(100) NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 8. 创建索引

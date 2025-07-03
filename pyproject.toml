@@ -50,6 +50,10 @@ markers = [
     "data: 数据生成相关测试",
     "title: 标题生成相关测试",
     "image: 图片生成相关测试",
+    "documents: 基础文档管理相关测试",
+    "favorites: 收藏功能相关测试",
+    "images: 生成图片管理相关测试",
+    "themes: 主题管理相关测试",
     
     # 测试分类标记
     "edge_cases: 异常边界测试用例",
