@@ -1,32 +1,46 @@
 "use client";
 
-import { useEffect } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useInView } from "react-intersection-observer";
-import { FileX, Plus } from "lucide-react";
+import { fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
+import { deletePresentations } from "@/app/_actions/presentation/presentationActions";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/use-toast";
 import { usePresentationState } from "@/states/presentation-state";
-import { useMutation } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { FileX, Plus } from "lucide-react";
+import { useEffect } from "react";
+import { useInView } from "react-intersection-observer";
 import { PresentationItem } from "../PresentationItem";
-import { type Prisma } from "@prisma/client";
 import { SelectionControls } from "./SelectionControls";
-import { deletePresentations } from "@/app/_actions/presentation/presentationActions";
-import { fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
 
-type PresentationDocument = Prisma.BaseDocumentGetPayload<{
-  include: {
-    presentation: true;
+// 定义演示文稿类型，替换Prisma类型
+interface PresentationDocument {
+  id: string;
+  title: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+  presentation?: {
+    id: string;
+    title: string;
+    description: string;
+    content: Record<string, unknown>;
+    theme_id?: string;
+    created_at: string;
+    updated_at: string;
   };
-}>;
+}
 
 interface PresentationResponse {
   items: PresentationDocument[];
@@ -55,8 +69,8 @@ export function PresentationsSidebar() {
   const { mutate: deleteSelectedPresentations } = useMutation({
     mutationFn: async () => {
       const result = await deletePresentations(selectedPresentations);
-      if (!result.success && !result.partialSuccess) {
-        throw new Error(result.message ?? "Failed to delete presentations");
+      if (!result?.success && !result?.partialSuccess) {
+        throw new Error(result?.message ?? "Failed to delete presentations");
       }
       return result;
     },
@@ -67,7 +81,7 @@ export function PresentationsSidebar() {
       toggleSelecting();
       toast({
         title: "Success",
-        description: result.message || "Selected presentations deleted",
+        description: result?.message || "Selected presentations deleted",
       });
     },
     onError: (error) => {
@@ -179,8 +193,8 @@ export function PresentationsSidebar() {
         className="absolute flex h-full w-[400px] flex-col p-0"
         container={
           typeof document !== "undefined"
-            ? document.querySelector<HTMLElement>(".notebook-section") ??
-              undefined
+            ? (document.querySelector<HTMLElement>(".notebook-section") ??
+              undefined)
             : undefined
         }
       >

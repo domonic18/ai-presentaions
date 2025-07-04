@@ -1,26 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Check,
-  EllipsisVertical,
-  Star,
-  Trash2,
-  Pencil,
-  Presentation,
-  Copy,
-  Loader2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/use-toast";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,11 +10,31 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useToast } from "@/components/ui/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Check,
+  Copy,
+  EllipsisVertical,
+  Loader2,
+  Pencil,
+  Presentation,
+  Star,
+  Trash2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
-import { type BaseDocument } from "@prisma/client";
+// 移除Prisma依赖，使用本地类型定义
 import { cn } from "@/lib/utils";
 
-import { usePresentationState } from "@/states/presentation-state";
 import {
   deletePresentations,
   duplicatePresentation,
@@ -46,14 +45,24 @@ import {
   addToFavorites,
   removeFromFavorites,
 } from "@/app/_actions/presentation/toggleFavorite";
+import { usePresentationState } from "@/states/presentation-state";
 
 interface PresentationItemProps {
-  presentation: BaseDocument & {
-    presentation: {
+  presentation: {
+    id: string;
+    title: string;
+    description: string;
+    created_at: string;
+    updated_at: string;
+    presentation?: {
       id: string;
-      content: unknown;
-      theme: string;
-    } | null;
+      title: string;
+      description: string;
+      content: Record<string, unknown>;
+      theme_id?: string;
+      created_at: string;
+      updated_at: string;
+    };
   };
   isFavorited?: boolean;
   isSelecting?: boolean;
@@ -282,7 +291,7 @@ export function PresentationItem({
             <p className="text-sm text-muted-foreground">
               {isLoading
                 ? "Loading..."
-                : new Date(presentation.updatedAt).toLocaleDateString()}
+                : new Date(presentation.updated_at).toLocaleDateString()}
             </p>
           </div>
         </div>

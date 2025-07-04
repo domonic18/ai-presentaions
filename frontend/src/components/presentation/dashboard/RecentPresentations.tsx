@@ -1,31 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Clock,
-  ChevronRight,
-  Star,
-  Pencil,
-  Trash2,
-  MoreHorizontal,
-  Calendar,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useRouter } from "next/navigation";
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { usePresentationState } from "@/states/presentation-state";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,10 +10,36 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
+import { usePresentationState } from "@/states/presentation-state";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  Calendar,
+  ChevronRight,
+  Clock,
+  MoreHorizontal,
+  Pencil,
+  Star,
+  Trash2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { type BaseDocument } from "@prisma/client";
+// 移除Prisma依赖，使用本地类型定义
 import { fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
 import {
   deletePresentations,
@@ -51,13 +51,18 @@ import {
   removeFromFavorites,
 } from "@/app/_actions/presentation/toggleFavorite";
 
-type PresentationDocument = BaseDocument & {
+interface PresentationDocument {
+  id: string;
+  title: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
   presentation: {
     id: string;
     content: unknown;
     theme: string;
   } | null;
-};
+}
 
 export function RecentPresentations() {
   const router = useRouter();
