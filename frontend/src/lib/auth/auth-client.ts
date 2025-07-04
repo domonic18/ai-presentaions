@@ -68,6 +68,15 @@ export class AuthClient {
     // 存储Token到localStorage
     this.setToken(data.access_token);
 
+    // 登录成功后立即获取用户信息
+    try {
+      const user = await this.getCurrentUser();
+      this.setUserData(user);
+    } catch (error) {
+      console.error("获取用户信息失败:", error);
+      // 即使获取用户信息失败，也不影响登录成功
+    }
+
     return data;
   }
 

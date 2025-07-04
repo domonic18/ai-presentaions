@@ -2,13 +2,14 @@
  * API配置文件 - 统一管理后端服务地址
  */
 
-import { env } from "@/env";
-
 // 默认API基础URL
 const DEFAULT_API_URL = "http://localhost:8080";
 
 // 从环境变量或默认值获取API基础URL
-export const API_BASE_URL = env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
+export const API_BASE_URL =
+  typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+    ? process.env.NEXT_PUBLIC_API_URL
+    : DEFAULT_API_URL;
 
 // API端点路径
 export const API_ENDPOINTS = {
@@ -16,7 +17,7 @@ export const API_ENDPOINTS = {
   AUTH: {
     LOGIN: `${API_BASE_URL}/api/v1/auth/login`,
     REGISTER: `${API_BASE_URL}/api/v1/auth/register`,
-    CURRENT_USER: `${API_BASE_URL}/api/v1/auth/me`,
+    CURRENT_USER: `${API_BASE_URL}/api/v1/users/me`,
   },
 
   // 演示文稿相关
