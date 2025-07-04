@@ -1,5 +1,6 @@
 "use server";
 
+import { API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 
 export type ImageModelList =
@@ -20,8 +21,7 @@ export async function generateImageAction(
     }
 
     // 调用后端图像生成API
-    const apiUrl = "http://localhost:8000"; // 临时硬编码
-    const response = await fetch(`${apiUrl}/api/v1/images/generate`, {
+    const response = await fetch(API_ENDPOINTS.IMAGES.GENERATE, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

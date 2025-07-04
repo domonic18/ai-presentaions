@@ -1,0 +1,54 @@
+/**
+ * API配置文件 - 统一管理后端服务地址
+ */
+
+import { env } from "@/env";
+
+// 默认API基础URL
+const DEFAULT_API_URL = "http://localhost:8080";
+
+// 从环境变量或默认值获取API基础URL
+export const API_BASE_URL = env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
+
+// API端点路径
+export const API_ENDPOINTS = {
+  // 认证相关
+  AUTH: {
+    LOGIN: `${API_BASE_URL}/api/v1/auth/login`,
+    REGISTER: `${API_BASE_URL}/api/v1/auth/register`,
+    CURRENT_USER: `${API_BASE_URL}/api/v1/auth/me`,
+  },
+
+  // 演示文稿相关
+  PRESENTATIONS: {
+    BASE: `${API_BASE_URL}/api/v1/presentations`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}`,
+    CONTENT: (id: string) =>
+      `${API_BASE_URL}/api/v1/presentations/${id}/content`,
+    DUPLICATE: (id: string) =>
+      `${API_BASE_URL}/api/v1/presentations/${id}/duplicate`,
+    RENAME: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/rename`,
+  },
+
+  // 主题相关
+  THEMES: {
+    BASE: `${API_BASE_URL}/api/v1/themes`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/v1/themes/${id}`,
+  },
+
+  // 图像生成相关
+  IMAGES: {
+    GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
+  },
+
+  // 收藏相关
+  FAVORITES: {
+    ADD: `${API_BASE_URL}/api/v1/favorites/add`,
+    REMOVE: `${API_BASE_URL}/api/v1/favorites/remove`,
+  },
+
+  // 文件上传相关
+  FILES: {
+    UPLOAD: `${API_BASE_URL}/api/v1/files/upload`,
+  },
+};

@@ -2,6 +2,8 @@
  * JWT认证客户端 - 替换NextAuth
  */
 
+import { API_BASE_URL, API_ENDPOINTS } from "../api-config";
+
 interface LoginCredentials {
   email: string;
   password: string;
@@ -32,14 +34,8 @@ export class AuthClient {
   private apiUrl: string;
 
   constructor() {
-    // 在浏览器环境中从window获取配置，在服务端使用默认值
-    if (typeof window !== "undefined") {
-      // 从全局配置或localStorage获取API URL
-      this.apiUrl =
-        window.localStorage.getItem("API_URL") || "http://localhost:8000";
-    } else {
-      this.apiUrl = "http://localhost:8000";
-    }
+    // 使用统一配置的API地址
+    this.apiUrl = API_BASE_URL;
   }
 
   public static getInstance(): AuthClient {
@@ -57,7 +53,7 @@ export class AuthClient {
     formData.append("username", credentials.email);
     formData.append("password", credentials.password);
 
-    const response = await fetch(`${this.apiUrl}/api/v1/auth/login`, {
+    const response = await fetch(API_ENDPOINTS.AUTH.LOGIN, {
       method: "POST",
       body: formData,
     });
@@ -79,7 +75,7 @@ export class AuthClient {
    * 用户注册
    */
   async register(userData: RegisterData): Promise<User> {
-    const response = await fetch(`${this.apiUrl}/api/v1/auth/register`, {
+    const response = await fetch(API_ENDPOINTS.AUTH.REGISTER, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -104,7 +100,7 @@ export class AuthClient {
       throw new Error("未登录");
     }
 
-    const response = await fetch(`${this.apiUrl}/api/v1/users/me`, {
+    const response = await fetch(API_ENDPOINTS.AUTH.CURRENT_USER, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
