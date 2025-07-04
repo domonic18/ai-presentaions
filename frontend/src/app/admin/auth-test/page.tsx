@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminInput } from "@/components/ui/admin-input";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -9,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth/auth-client";
@@ -25,7 +25,12 @@ import { useEffect, useState } from "react";
 
 interface AuthStatus {
   isAuthenticated: boolean;
-  user: any | null;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    is_active: boolean;
+  } | null;
   token: string | null;
   error: string | null;
 }
@@ -192,7 +197,7 @@ export default function AuthTestPage() {
             {authStatus.token && (
               <div className="space-y-2">
                 <div className="font-medium">访问令牌:</div>
-                <div className="bg-gray-100 p-2 rounded-md text-xs overflow-auto max-h-20">
+                <div className="bg-background border border-input p-2 rounded-md text-xs overflow-auto max-h-20 text-foreground">
                   {authStatus.token}
                 </div>
               </div>
@@ -201,21 +206,21 @@ export default function AuthTestPage() {
             {authStatus.user && (
               <div className="space-y-4">
                 <div className="font-medium">用户信息:</div>
-                <div className="bg-gray-100 p-4 rounded-md">
+                <div className="bg-background border border-input p-4 rounded-md">
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="text-sm text-gray-600">ID:</div>
+                    <div className="text-sm text-muted-foreground">ID:</div>
                     <div className="text-sm font-medium">
                       {authStatus.user.id}
                     </div>
-                    <div className="text-sm text-gray-600">名称:</div>
+                    <div className="text-sm text-muted-foreground">名称:</div>
                     <div className="text-sm font-medium">
                       {authStatus.user.name}
                     </div>
-                    <div className="text-sm text-gray-600">邮箱:</div>
+                    <div className="text-sm text-muted-foreground">邮箱:</div>
                     <div className="text-sm font-medium">
                       {authStatus.user.email}
                     </div>
-                    <div className="text-sm text-gray-600">状态:</div>
+                    <div className="text-sm text-muted-foreground">状态:</div>
                     <div className="text-sm font-medium">
                       {authStatus.user.is_active ? "激活" : "未激活"}
                     </div>
@@ -239,7 +244,9 @@ export default function AuthTestPage() {
                 退出登录
               </Button>
             ) : (
-              <div className="text-sm text-gray-500">请使用下方表单登录</div>
+              <div className="text-sm text-muted-foreground">
+                请使用下方表单登录
+              </div>
             )}
           </CardFooter>
         </Card>
@@ -262,37 +269,40 @@ export default function AuthTestPage() {
             <Card>
               <CardHeader>
                 <CardTitle>登录</CardTitle>
-                <CardDescription>使用您的账号和密码登录系统</CardDescription>
+                <CardDescription>使用您的账户凭据登录系统。</CardDescription>
               </CardHeader>
-              <form onSubmit={handleLogin}>
-                <CardContent className="space-y-4">
+              <CardContent className="space-y-4">
+                <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="login-email">邮箱</Label>
-                    <Input
+                    <Label htmlFor="login-email">邮箱地址</Label>
+                    <AdminInput
                       id="login-email"
                       type="email"
-                      placeholder="your@email.com"
+                      placeholder="输入您的邮箱地址"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       required
                     />
                   </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="login-password">密码</Label>
-                    <Input
+                    <AdminInput
                       id="login-password"
                       type="password"
-                      placeholder="••••••••"
+                      placeholder="输入您的密码"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       required
                     />
                   </div>
+
                   {loginError && (
-                    <div className="text-red-500 text-sm">{loginError}</div>
+                    <div className="text-red-500 text-sm bg-red-900/20 border border-red-800 rounded-md p-2">
+                      {loginError}
+                    </div>
                   )}
-                </CardContent>
-                <CardFooter>
+
                   <Button
                     type="submit"
                     className="w-full"
@@ -300,8 +310,8 @@ export default function AuthTestPage() {
                   >
                     {loginLoading ? "登录中..." : "登录"}
                   </Button>
-                </CardFooter>
-              </form>
+                </form>
+              </CardContent>
             </Card>
           </TabsContent>
 
@@ -310,62 +320,67 @@ export default function AuthTestPage() {
             <Card>
               <CardHeader>
                 <CardTitle>注册</CardTitle>
-                <CardDescription>创建一个新账号</CardDescription>
+                <CardDescription>创建一个新账户。</CardDescription>
               </CardHeader>
-              <form onSubmit={handleRegister}>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="register-name">姓名</Label>
-                    <Input
-                      id="register-name"
-                      placeholder="张三"
-                      value={registerName}
-                      onChange={(e) => setRegisterName(e.target.value)}
-                      required
-                    />
+              <CardContent className="space-y-4">
+                {registerSuccess ? (
+                  <div className="bg-green-900/20 border border-green-800 text-green-500 p-4 rounded-md">
+                    <div className="font-bold mb-2">注册成功!</div>
+                    <p>您的账户已成功创建，现在可以使用这些凭据登录。</p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="register-email">邮箱</Label>
-                    <Input
-                      id="register-email"
-                      type="email"
-                      placeholder="your@email.com"
-                      value={registerEmail}
-                      onChange={(e) => setRegisterEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="register-password">密码</Label>
-                    <Input
-                      id="register-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={registerPassword}
-                      onChange={(e) => setRegisterPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-                  {registerError && (
-                    <div className="text-red-500 text-sm">{registerError}</div>
-                  )}
-                  {registerSuccess && (
-                    <div className="text-green-500 text-sm flex items-center gap-1">
-                      <CheckCircle className="h-4 w-4" />
-                      注册成功，现在可以登录了
+                ) : (
+                  <form onSubmit={handleRegister} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="register-name">姓名</Label>
+                      <AdminInput
+                        id="register-name"
+                        placeholder="输入您的姓名"
+                        value={registerName}
+                        onChange={(e) => setRegisterName(e.target.value)}
+                        required
+                      />
                     </div>
-                  )}
-                </CardContent>
-                <CardFooter>
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={registerLoading}
-                  >
-                    {registerLoading ? "注册中..." : "注册"}
-                  </Button>
-                </CardFooter>
-              </form>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="register-email">邮箱地址</Label>
+                      <AdminInput
+                        id="register-email"
+                        type="email"
+                        placeholder="输入您的邮箱地址"
+                        value={registerEmail}
+                        onChange={(e) => setRegisterEmail(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="register-password">密码</Label>
+                      <AdminInput
+                        id="register-password"
+                        type="password"
+                        placeholder="输入您的密码"
+                        value={registerPassword}
+                        onChange={(e) => setRegisterPassword(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    {registerError && (
+                      <div className="text-red-500 text-sm bg-red-900/20 border border-red-800 rounded-md p-2">
+                        {registerError}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={registerLoading}
+                    >
+                      {registerLoading ? "注册中..." : "注册"}
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
@@ -382,19 +397,19 @@ export default function AuthTestPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <div className="font-medium">登录</div>
-                <div className="bg-gray-100 p-2 rounded-md text-xs">
+                <div className="bg-background border border-input p-2 rounded-md text-xs text-foreground">
                   POST /api/v1/auth/login
                 </div>
               </div>
               <div className="space-y-2">
                 <div className="font-medium">注册</div>
-                <div className="bg-gray-100 p-2 rounded-md text-xs">
+                <div className="bg-background border border-input p-2 rounded-md text-xs text-foreground">
                   POST /api/v1/auth/register
                 </div>
               </div>
               <div className="space-y-2">
                 <div className="font-medium">获取当前用户</div>
-                <div className="bg-gray-100 p-2 rounded-md text-xs">
+                <div className="bg-background border border-input p-2 rounded-md text-xs text-foreground">
                   GET /api/v1/users/me
                 </div>
               </div>

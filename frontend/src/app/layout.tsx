@@ -16,9 +16,13 @@ export default function RootLayout({
 }>) {
   return (
     <TanStackQueryProvider>
-      <html lang="zh-CN">
-        <body className="font-sans antialiased">
-          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <html lang="zh-CN" className="dark">
+        <body className="font-sans antialiased bg-background text-foreground">
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem={false}
+          >
             <ClientAuthInitializer>{children}</ClientAuthInitializer>
           </ThemeProvider>
         </body>

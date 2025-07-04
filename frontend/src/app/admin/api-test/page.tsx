@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminInput } from "@/components/ui/admin-input";
+import { AdminTextarea } from "@/components/ui/admin-textarea";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -17,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { API_BASE_URL, API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 import { CheckCircle, Clipboard, Play, RefreshCw, XCircle } from "lucide-react";
@@ -173,17 +173,25 @@ const ApiTestPage = () => {
       endpoint = `${API_BASE_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
     }
 
-    const test: ApiTest = {
-      id: "custom",
-      name: "自定义API",
-      method: customMethod,
-      endpoint,
-      description: "自定义API测试",
-      requiresAuth: true,
-      sampleBody: customBody ? JSON.parse(customBody) : undefined,
-    };
+    try {
+      const parsedBody = customBody ? JSON.parse(customBody) : undefined;
 
-    await runTest(test);
+      const test: ApiTest = {
+        id: "custom",
+        name: "自定义API",
+        method: customMethod,
+        endpoint,
+        description: "自定义API测试",
+        requiresAuth: true,
+        sampleBody: parsedBody,
+      };
+
+      await runTest(test);
+    } catch (error) {
+      alert(
+        "JSON解析错误: " + (error instanceof Error ? error.message : "未知错误")
+      );
+    }
   };
 
   // 清除结果
@@ -232,23 +240,23 @@ const ApiTestPage = () => {
                 {apiTests.map((test) => (
                   <div
                     key={test.id}
-                    className={`p-3 border rounded-md hover:bg-gray-50 cursor-pointer ${
+                    className={`p-3 border rounded-md hover:bg-accent cursor-pointer ${
                       selectedTest === test.id
-                        ? "border-blue-500 bg-blue-50"
-                        : ""
+                        ? "border-primary bg-primary/10"
+                        : "border-input"
                     }`}
                     onClick={() => setSelectedTest(test.id)}
                   >
                     <div className="flex items-center justify-between">
                       <div className="font-medium">{test.name}</div>
-                      <div className="text-xs px-2 py-1 bg-gray-100 rounded">
+                      <div className="text-xs px-2 py-1 bg-background rounded border border-input">
                         {test.method}
                       </div>
                     </div>
-                    <div className="text-sm text-gray-600 mt-1">
+                    <div className="text-sm text-muted-foreground mt-1">
                       {test.description}
                     </div>
-                    <div className="text-xs text-gray-500 mt-2 font-mono">
+                    <div className="text-xs text-muted-foreground mt-2 font-mono">
                       {test.endpoint}
                     </div>
                     <div className="mt-2">
@@ -279,7 +287,9 @@ const ApiTestPage = () => {
                     <Label htmlFor="custom-method">方法</Label>
                     <Select
                       value={customMethod}
-                      onValueChange={(value) => setCustomMethod(value as any)}
+                      onValueChange={(
+                        value: "GET" | "POST" | "PUT" | "DELETE"
+                      ) => setCustomMethod(value)}
                     >
                       <SelectTrigger id="custom-method">
                         <SelectValue placeholder="GET" />
@@ -294,7 +304,7 @@ const ApiTestPage = () => {
                   </div>
                   <div className="w-3/4">
                     <Label htmlFor="custom-endpoint">端点</Label>
-                    <Input
+                    <AdminInput
                       id="custom-endpoint"
                       placeholder="/api/v1/users/me"
                       value={customEndpoint}
@@ -306,7 +316,7 @@ const ApiTestPage = () => {
                 {(customMethod === "POST" || customMethod === "PUT") && (
                   <div>
                     <Label htmlFor="custom-body">请求体 (JSON)</Label>
-                    <Textarea
+                    <AdminTextarea
                       id="custom-body"
                       placeholder='{"key": "value"}'
                       value={customBody}
@@ -340,25 +350,25 @@ const ApiTestPage = () => {
           </CardHeader>
           <CardContent className="space-y-4 max-h-[500px] overflow-auto">
             {results.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-muted-foreground">
                 暂无测试结果，请运行测试
               </div>
             ) : (
               results.map((result) => (
                 <div
                   key={result.id}
-                  className="border rounded-md p-4 space-y-3"
+                  className="border border-input rounded-md p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="font-medium">
-                      {apiTests.find((t) => t.id === result.testId)?.name ||
+                      {apiTests.find((t) => t.id === result.testId)?.name ??
                         "自定义API"}
                     </div>
                     <div
                       className={`flex items-center px-2 py-1 rounded text-xs ${
                         result.status === "success"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
+                          ? "bg-green-900/20 text-green-500"
+                          : "bg-red-900/20 text-red-500"
                       }`}
                     >
                       {result.status === "success" ? (
@@ -370,7 +380,7 @@ const ApiTestPage = () => {
                     </div>
                   </div>
 
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-muted-foreground">
                     {result.timestamp.toLocaleString()} ({result.duration}ms)
                   </div>
 
@@ -382,7 +392,7 @@ const ApiTestPage = () => {
                         size="sm"
                         className="h-6 text-xs"
                         onClick={() => {
-                          navigator.clipboard.writeText(
+                          void navigator.clipboard.writeText(
                             formatJson(result.response)
                           );
                         }}
@@ -391,7 +401,7 @@ const ApiTestPage = () => {
                         复制
                       </Button>
                     </div>
-                    <pre className="bg-gray-100 p-3 rounded-md text-xs overflow-auto max-h-60">
+                    <pre className="bg-background border border-input p-3 rounded-md text-xs overflow-auto max-h-60">
                       {formatJson(result.response)}
                     </pre>
                   </div>
