@@ -307,6 +307,94 @@ async def update_presentation(
         )
 
 
+@router.delete("/batch", status_code=status.HTTP_200_OK)
+async def delete_presentations_batch(
+    request: Request,
+    presentation_ids: List[str],
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """批量删除演示文稿"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="批量删除演示文稿",
+        extra_data={
+            "presentation_ids": presentation_ids,
+            "count": len(presentation_ids)
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="presentation_batch_delete"
+    )
+    
+    try:
+        deleted_count = 0
+        failed_count = 0
+        
+        for presentation_id in presentation_ids:
+            try:
+                await presentation_service.delete_presentation(
+                    presentation_id=presentation_id,
+                    user_id=current_user.id
+                )
+                deleted_count += 1
+            except HTTPException as e:
+                # 记录单个删除失败，但继续处理其他演示文稿
+                logger.warning(
+                    message=f"删除演示文稿失败: {presentation_id}",
+                    extra_data={
+                        "presentation_id": presentation_id,
+                        "error": str(e)
+                    },
+                    user_id=str(current_user.id),
+                    operation="presentation_single_delete_failed"
+                )
+                failed_count += 1
+        
+        logger.user_action(
+            action="批量删除演示文稿",
+            user_id=str(current_user.id),
+            details={
+                "total_count": len(presentation_ids),
+                "deleted_count": deleted_count,
+                "failed_count": failed_count
+            },
+            request_id=getattr(request.state, "request_id", None)
+        )
+        
+        if failed_count > 0:
+            return {
+                "success": deleted_count > 0,
+                "message": f"删除了 {deleted_count} 个演示文稿，{failed_count} 个删除失败",
+                "deleted_count": deleted_count,
+                "failed_count": failed_count,
+                "partial_success": deleted_count > 0
+            }
+        
+        return {
+            "success": True,
+            "message": f"成功删除 {deleted_count} 个演示文稿",
+            "deleted_count": deleted_count,
+            "failed_count": 0
+        }
+        
+    except Exception as e:
+        logger.error(
+            message="批量删除演示文稿失败",
+            operation="presentation_batch_delete_failed",
+            exception=e,
+            extra_data={
+                "presentation_ids": presentation_ids,
+                "user_id": str(current_user.id)
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="批量删除演示文稿失败"
+        )
+
+
 @router.delete("/{presentation_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_presentation(
     presentation_id: str = Path(..., description="演示文稿ID"),
@@ -431,94 +519,6 @@ async def duplicate_presentation(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="复制演示文稿失败"
-        )
-
-
-@router.delete("/batch", status_code=status.HTTP_200_OK)
-async def delete_presentations_batch(
-    request: Request,
-    presentation_ids: List[str],
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """批量删除演示文稿"""
-    presentation_service = PresentationService(db)
-    
-    logger.info(
-        message="批量删除演示文稿",
-        extra_data={
-            "presentation_ids": presentation_ids,
-            "count": len(presentation_ids)
-        },
-        user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="presentation_batch_delete"
-    )
-    
-    try:
-        deleted_count = 0
-        failed_count = 0
-        
-        for presentation_id in presentation_ids:
-            try:
-                await presentation_service.delete_presentation(
-                    presentation_id=presentation_id,
-                    user_id=current_user.id
-                )
-                deleted_count += 1
-            except HTTPException as e:
-                # 记录单个删除失败，但继续处理其他演示文稿
-                logger.warning(
-                    message=f"删除演示文稿失败: {presentation_id}",
-                    extra_data={
-                        "presentation_id": presentation_id,
-                        "error": str(e)
-                    },
-                    user_id=str(current_user.id),
-                    operation="presentation_single_delete_failed"
-                )
-                failed_count += 1
-        
-        logger.user_action(
-            action="批量删除演示文稿",
-            user_id=str(current_user.id),
-            details={
-                "total_count": len(presentation_ids),
-                "deleted_count": deleted_count,
-                "failed_count": failed_count
-            },
-            request_id=getattr(request.state, "request_id", None)
-        )
-        
-        if failed_count > 0:
-            return {
-                "success": deleted_count > 0,
-                "message": f"删除了 {deleted_count} 个演示文稿，{failed_count} 个删除失败",
-                "deleted_count": deleted_count,
-                "failed_count": failed_count,
-                "partial_success": deleted_count > 0
-            }
-        
-        return {
-            "success": True,
-            "message": f"成功删除 {deleted_count} 个演示文稿",
-            "deleted_count": deleted_count,
-            "failed_count": 0
-        }
-        
-    except Exception as e:
-        logger.error(
-            message="批量删除演示文稿失败",
-            operation="presentation_batch_delete_failed",
-            exception=e,
-            extra_data={
-                "presentation_ids": presentation_ids,
-                "user_id": str(current_user.id)
-            }
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="批量删除演示文稿失败"
         )
 
 
