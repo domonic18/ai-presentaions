@@ -1,6 +1,10 @@
+import { AuthGuard } from "@/components/auth/AuthGuard";
 import { PresentationDashboard } from "@/components/presentation/dashboard/PresentationDashboard";
-import React from "react";
 
 export default function page() {
-  return <PresentationDashboard />;
+  return (
+    <AuthGuard>
+      <PresentationDashboard />
+    </AuthGuard>
+  );
 }

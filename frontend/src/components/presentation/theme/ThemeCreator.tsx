@@ -1,26 +1,25 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { createCustomTheme } from "@/app/_actions/presentation/theme-actions";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import { useForm, Controller } from "react-hook-form";
-import { useUploadThing } from "@/hooks/globals/useUploadthing";
-import { Loader2, Plus } from "lucide-react";
 import { themes } from "@/lib/presentation/themes";
-import { createCustomTheme } from "@/app/_actions/presentation/theme-actions";
+import { Loader2, Plus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Controller, useForm } from "react-hook-form";
 
+import { usePresentationState } from "@/states/presentation-state";
+import { ColorPicker } from "./ColorPicker";
+import { FontSelector } from "./FontSelector";
+import { LogoUploader } from "./LogoUploader";
 import { ThemePreview } from "./ThemePreview";
 import { type ColorKey, type ThemeFormValues } from "./types";
-import { LogoUploader } from "./LogoUploader";
-import { FontSelector } from "./FontSelector";
-import { ColorPicker } from "./ColorPicker";
-import { usePresentationState } from "@/states/presentation-state";
 
 // Define steps for the stepper
 const STEPS = [
@@ -36,13 +35,11 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
   const [activeColorTab, setActiveColorTab] = useState<"light" | "dark">(
-    "light",
+    "light"
   );
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const { startUpload } = useUploadThing("imageUploader");
 
   const form = useForm<ThemeFormValues>({
     defaultValues: {
@@ -136,13 +133,12 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const onSubmit = async (data: ThemeFormValues) => {
     try {
       setIsSubmitting(true);
-      let logoUrl;
 
-      if (logoFile) {
-        const uploadResult = await startUpload([logoFile]);
-        if (uploadResult?.[0]?.url) {
-          logoUrl = uploadResult[0].url ?? "";
-        }
+      // 暂时不上传logo文件，等待后端API实现
+      let logoUrl: string | undefined;
+      if (logoPreview) {
+        // 临时使用base64数据，实际应用中会上传到服务器
+        logoUrl = logoPreview;
       }
 
       // Separate the basic metadata from the theme styling data
@@ -156,23 +152,26 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
         themeData: themeStyleData, // Add the theme styling data as nested themeData field
       };
 
-      const result = await createCustomTheme(themeData);
+      const result = (await createCustomTheme(themeData)) as {
+        success: boolean;
+        message?: string;
+      };
       if (result.success) {
         toast({
-          title: "Success",
-          description: "Theme created successfully!",
+          title: "成功",
+          description: "主题创建成功！",
         });
       } else {
         toast({
-          title: "Error",
-          description: result.message || "Failed to create theme",
+          title: "错误",
+          description: result.message ?? "主题创建失败",
           variant: "destructive",
         });
       }
     } catch (error) {
       toast({
-        title: "Error",
-        description: "An unexpected error occurred",
+        title: "错误",
+        description: "发生了意外错误",
         variant: "destructive",
       });
     } finally {
@@ -329,7 +328,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                       variant="outline"
                       onClick={() =>
                         setActiveColorTab(
-                          activeColorTab === "light" ? "dark" : "light",
+                          activeColorTab === "light" ? "dark" : "light"
                         )
                       }
                     >
@@ -340,7 +339,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                     {Object.entries(
                       activeColorTab === "light"
                         ? watch("colors.light")
-                        : watch("colors.dark"),
+                        : watch("colors.dark")
                     ).map(([key]) => (
                       <Controller
                         key={key}

@@ -1,141 +1,136 @@
 "use client";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuItem,
-  DropdownMenuGroup,
-} from "@/components/ui/dropdown-menu";
-import { signOut, useSession } from "next-auth/react";
-import { LogOut, User } from "lucide-react";
+
+import { useAuthStore } from "@/lib/auth/auth-store";
+import { LogOut, Settings, User } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
-import { useState } from "react";
-import { ThemeToggle } from "@/provider/theme-provider";
-import { Skeleton } from "../ui/skeleton";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-export function getInitials(name: string): string {
-  // Split the name by spaces to get individual words
-  const words = name.split(" ");
-  // Map over the words array, extracting the first letter of each word and converting it to uppercase
-  const initials = words.map((word) => word.charAt(0).toUpperCase());
-  // Join the initials into a single string
-  return initials.join("");
-}
+const UserDropdown = () => {
+  const router = useRouter();
+  const { user, logout } = useAuthStore();
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-export function UserAvatar() {
-  const session = useSession();
+  // 点击外部关闭下拉菜单
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    logout();
+    setIsOpen(false);
+    router.push("/login");
+  };
+
+  const handleSettings = () => {
+    setIsOpen(false);
+    router.push("/settings");
+  };
+
+  if (!user) {
+    return (
+      <div className="flex items-center space-x-2">
+        <Link href="/login">
+          <Button variant="ghost" size="sm">
+            登录
+          </Button>
+        </Link>
+        <Link href="/register">
+          <Button size="sm">注册</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  // 获取用户头像，如果没有则使用默认头像
+  const avatarUrl =
+    user.image ||
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=3b82f6&color=ffffff`;
+
   return (
-    <Avatar className="h-10 w-10">
-      <AvatarImage src={session.data?.user.image ?? ""} />
-      <AvatarFallback>
-        {getInitials(session.data?.user.name ?? "")}
-      </AvatarFallback>
-    </Avatar>
-  );
-}
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100 transition-colors"
+      >
+        <img
+          src={avatarUrl}
+          alt={user.name}
+          className="w-8 h-8 rounded-full object-cover"
+        />
+        <span className="text-sm font-medium text-gray-700 hidden sm:block">
+          {user.name}
+        </span>
+      </button>
 
-export function UserDetail() {
-  const session = useSession();
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
+          {/* 用户信息 */}
+          <div className="px-4 py-3 border-b border-gray-100">
+            <div className="flex items-center space-x-3">
+              <img
+                src={avatarUrl}
+                alt={user.name}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">{user.name}</p>
+                <p className="text-xs text-gray-500">{user.email}</p>
+              </div>
+            </div>
+          </div>
 
-  return (
-    <div className="max-w-max overflow-hidden">
-      {session.status !== "loading" && (
-        <div className="max-w-full text-ellipsis px-2 py-1.5">
-          <p className="text-ellipsis text-start text-sm font-medium leading-none">
-            {session?.data?.user?.name}
-          </p>
-          <p className="mt-1 text-ellipsis text-xs leading-none text-muted-foreground">
-            {session?.data?.user?.email}
-          </p>
-        </div>
-      )}
-      {(session.status === "loading" ||
-        session.status === "unauthenticated") && (
-        <div className="grid gap-0.5 px-2 py-1.5">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-2 w-full" />
+          {/* 菜单项 */}
+          <div className="py-1">
+            <button
+              onClick={handleSettings}
+              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <Settings className="w-4 h-4 mr-3" />
+              设置
+            </button>
+
+            <Link
+              href="/profile"
+              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+              onClick={() => setIsOpen(false)}
+            >
+              <User className="w-4 h-4 mr-3" />
+              个人资料
+            </Link>
+          </div>
+
+          {/* 分割线 */}
+          <div className="border-t border-gray-100"></div>
+
+          {/* 退出登录 */}
+          <div className="py-1">
+            <button
+              onClick={handleLogout}
+              className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+            >
+              <LogOut className="w-4 h-4 mr-3" />
+              退出登录
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
-}
+};
 
-export default function SideBarDropdown({
-  shouldViewFullName = false,
-  side,
-  align,
-}: {
-  shouldViewFullName?: boolean;
-  side?: "top";
-  align?: "start";
-}) {
-  const session = useSession();
-  const userId = session.data?.user.id;
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <div className="flex max-w-full cursor-pointer items-center overflow-hidden rounded-md hover:bg-input">
-          <UserAvatar />
-          {shouldViewFullName && <UserDetail />}
-        </div>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align={align ?? "end"}
-        side={side ?? "right"}
-        sideOffset={5}
-        alignOffset={5}
-        className="w-60"
-      >
-        <UserDetail />
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup className="flex flex-col gap-2 p-1">
-          <DropdownMenuItem asChild>
-            <ThemeToggle />
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-
-        <DropdownMenuGroup className="flex flex-col gap-2">
-          <DropdownMenuItem asChild>
-            <Button variant="outline" className="w-full">
-              <Link
-                href={userId ? `/user/${userId}` : ""}
-                className="flex h-full w-full items-center justify-center p-2"
-              >
-                <User className="mr-2 h-4 w-4" />
-                <span>Profile</span>
-              </Link>
-            </Button>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem asChild>
-            <Button
-              variant={isLoggingOut ? "outlineLoading" : "outline"}
-              className="w-full"
-              disabled={isLoggingOut}
-              onClick={async () => {
-                setIsLoggingOut(true);
-                document.cookie.split(";").forEach((cookie) => {
-                  const [name] = cookie.split("=");
-                  if (name) {
-                    document.cookie = `${name.trim()}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
-                  }
-                });
-                await signOut();
-              }}
-            >
-              <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
-            </Button>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+export default UserDropdown;

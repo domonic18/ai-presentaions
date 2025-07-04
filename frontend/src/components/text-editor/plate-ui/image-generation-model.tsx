@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { usePresentationState } from "@/states/presentation-state";
+import {
+  generateImageAction,
+  type ImageModelList,
+} from "@/app/_actions/image/generate";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,15 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useEditorRef } from "@udecode/plate-core/react";
-import {
-  generateImageAction,
-  type ImageModelList,
-} from "@/app/_actions/image/generate";
-import { toast } from "sonner";
-import { insertNodes } from "@udecode/plate-common";
-import { ImagePlugin } from "@udecode/plate-media/react";
-import { FloatingInput } from "./input";
 import {
   Select,
   SelectContent,
@@ -26,22 +19,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePresentationState } from "@/states/presentation-state";
+import { insertNodes } from "@udecode/plate-common";
+import { useEditorRef } from "@udecode/plate-core/react";
+import { ImagePlugin } from "@udecode/plate-media/react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { FloatingInput } from "./input";
 const MODEL_OPTIONS = [
   {
-    label: "Flux.1 [schnell] (free)",
-    value: "black-forest-labs/FLUX.1-schnell-Free",
+    label: "DALL-E 3",
+    value: "dall-e-3",
   },
   {
-    label: "Flux.1 [schnell] (Turbo)",
-    value: "black-forest-labs/FLUX.1-schnell",
+    label: "DALL-E 2",
+    value: "dall-e-2",
   },
   {
-    label: "Flux1.1 [pro]",
-    value: "black-forest-labs/FLUX.1.1-pro",
+    label: "Midjourney",
+    value: "midjourney",
   },
   {
-    label: "Flux.1 [pro]",
-    value: "black-forest-labs/FLUX.1-pro",
+    label: "Stable Diffusion",
+    value: "stable-diffusion",
   },
 ];
 
@@ -56,9 +56,8 @@ export function GenerateImageDialogContent({
 }) {
   const editor = useEditorRef();
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState<ImageModelList>(
-    "black-forest-labs/FLUX.1-schnell-Free"
-  );
+  const [selectedModel, setSelectedModel] =
+    useState<ImageModelList>("dall-e-3");
 
   const generateImage = async () => {
     if (!prompt.trim()) {
@@ -71,14 +70,15 @@ export function GenerateImageDialogContent({
     try {
       const result = await generateImageAction(prompt, selectedModel);
 
-      if (!result.success || !result.image?.url) {
+      if (!result.success || !result.image) {
         throw new Error(result.error ?? "Failed to generate image");
       }
 
+      // 临时使用占位符图片，等待实际API实现
       insertNodes(editor, {
         children: [{ text: "" }],
         type: ImagePlugin.key,
-        url: result.image.url,
+        url: "https://via.placeholder.com/800x600/f0f0f0/999999?text=Generated+Image",
         query: prompt,
       });
 
