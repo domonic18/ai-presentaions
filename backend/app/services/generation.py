@@ -439,9 +439,137 @@ class GenerationService:
         return session.to_dict() if session else None
     
     async def get_user_sessions(self, user_id: str) -> List[Dict[str, Any]]:
-        """获取用户的所有生成会话"""
-        sessions = await self.session_manager.get_user_sessions(str(user_id))
+        """获取用户的生成会话列表"""
+        sessions = await self.session_manager.get_user_sessions(user_id)
         return [session.to_dict() for session in sessions]
+    
+    async def generate_slides_xml(
+        self,
+        user_id: str,
+        title: str,
+        outline: List[str],
+        language: str,
+        tone: str = "professional"
+    ) -> AsyncGenerator[str, None]:
+        """生成XML格式的幻灯片内容 - 兼容前端格式"""
+        try:
+            logger.info(
+                message="开始XML幻灯片生成",
+                extra_data={
+                    "title": title,
+                    "outline_count": len(outline),
+                    "language": language,
+                    "tone": tone
+                },
+                user_id=user_id,
+                operation="slides_xml_generation_start"
+            )
+            
+            # 格式化大纲
+            outline_formatted = "\n\n".join(outline)
+            slide_count = len(outline)
+            
+            # 构建prompt参数
+            prompt_params = {
+                "title": title,
+                "outline_formatted": outline_formatted,
+                "language": language,
+                "tone": tone,
+                "slide_count": slide_count
+            }
+            
+            # 使用XML生成prompt模板
+            async for chunk in self.ai_service.generate_content_stream(
+                prompt_type="slide_xml_generation",
+                prompt_params=prompt_params,
+                user_id=user_id,
+                ai_model_name="GPT-4o",  # 使用GPT-4o以获得更好的XML格式输出
+                max_tokens=8192
+            ):
+                yield chunk
+                
+            logger.info(
+                message="XML幻灯片生成完成",
+                extra_data={
+                    "title": title,
+                    "slide_count": slide_count
+                },
+                user_id=user_id,
+                operation="slides_xml_generation_complete"
+            )
+            
+        except Exception as e:
+            logger.error(
+                message="XML幻灯片生成失败",
+                extra_data={
+                    "error": str(e),
+                    "title": title
+                },
+                user_id=user_id,
+                operation="slides_xml_generation_error",
+                exception=e
+            )
+            raise e
+    
+    async def generate_outline_markdown(
+        self,
+        user_id: str,
+        prompt: str,
+        number_of_cards: int,
+        language: str
+    ) -> AsyncGenerator[str, None]:
+        """生成markdown格式的演示文稿大纲 - 兼容前端格式"""
+        try:
+            logger.info(
+                message="开始Markdown大纲生成",
+                extra_data={
+                    "prompt": prompt[:100],
+                    "number_of_cards": number_of_cards,
+                    "language": language
+                },
+                user_id=user_id,
+                operation="outline_markdown_generation_start"
+            )
+            
+            # 构建prompt参数
+            prompt_params = {
+                "prompt": prompt,
+                "number_of_cards": number_of_cards,
+                "language": language
+            }
+            
+            # 使用markdown大纲生成prompt模板
+            async for chunk in self.ai_service.generate_content_stream(
+                prompt_type="outline_markdown_generation",
+                prompt_params=prompt_params,
+                user_id=user_id,
+                ai_model_name="GPT-4o-mini",  # 使用GPT-4o-mini，与前端保持一致
+                max_tokens=4096
+            ):
+                yield chunk
+                
+            logger.info(
+                message="Markdown大纲生成完成",
+                extra_data={
+                    "prompt": prompt[:50],
+                    "number_of_cards": number_of_cards
+                },
+                user_id=user_id,
+                operation="outline_markdown_generation_complete"
+            )
+            
+        except Exception as e:
+            logger.error(
+                message="Markdown大纲生成失败",
+                extra_data={
+                    "error": str(e),
+                    "prompt": prompt[:50]
+                },
+                user_id=user_id,
+                operation="outline_markdown_generation_error",
+                exception=e
+            )
+            raise e
 
 
 # 全局会话管理器实例（向后兼容）

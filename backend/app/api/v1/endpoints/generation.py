@@ -152,6 +152,189 @@ async def stream_generation(
     )
 
 
+@router.post("/slides")
+async def generate_slides(
+    request: Request,
+    slides_request: dict,  # 接收前端的SlidesRequest格式
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """生成XML格式的幻灯片内容 - 兼容前端API"""
+    generation_service = GenerationService(db)
+    
+    # 验证请求参数
+    required_fields = ["title", "outline", "language"]
+    for field in required_fields:
+        if field not in slides_request:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Missing required field: {field}"
+            )
+    
+    title = slides_request["title"]
+    outline = slides_request["outline"]
+    language = slides_request["language"]
+    tone = slides_request.get("tone", "professional")
+    
+    if not isinstance(outline, list):
+        raise HTTPException(
+            status_code=422,
+            detail="outline must be an array"
+        )
+    
+    logger.info(
+        message="XML幻灯片生成请求",
+        extra_data={
+            "title": title,
+            "outline_count": len(outline),
+            "language": language,
+            "tone": tone
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="slides_xml_generation_request"
+    )
+    
+    try:
+        # 使用新的XML生成方法
+        result = await generation_service.generate_slides_xml(
+            user_id=current_user.id,
+            title=title,
+            outline=outline,
+            language=language,
+            tone=tone
+        )
+        
+        logger.info(
+            message="XML幻灯片生成成功",
+            extra_data={
+                "title": title,
+                "slide_count": len(outline),
+                "language": language
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="slides_xml_generation_success"
+        )
+        
+        # 返回流式响应，兼容前端LangChainAdapter格式
+        async def generate_stream():
+            async for chunk in result:
+                yield f"data: {json.dumps({'content': chunk}, ensure_ascii=False)}\n\n"
+            yield "data: [DONE]\n\n"
+        
+        return StreamingResponse(
+            generate_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
+            }
+        )
+        
+    except Exception as e:
+        logger.error(
+            message="XML幻灯片生成失败",
+            extra_data={
+                "error": str(e),
+                "title": title
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="slides_xml_generation_failed",
+            exception=e
+        )
+        raise HTTPException(status_code=500, detail=f"幻灯片生成失败: {str(e)}") from e
+
+
+@router.post("/outline/markdown")
+async def generate_outline_markdown(
+    request: Request,
+    outline_request: dict,  # 接收前端的OutlineRequest格式
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """生成markdown格式的演示文稿大纲 - 兼容前端API"""
+    generation_service = GenerationService(db)
+    
+    # 验证请求参数
+    required_fields = ["prompt", "numberOfCards", "language"]
+    for field in required_fields:
+        if field not in outline_request:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Missing required field: {field}"
+            )
+    
+    prompt = outline_request["prompt"]
+    number_of_cards = outline_request["numberOfCards"]
+    language = outline_request["language"]
+    
+    logger.info(
+        message="Markdown大纲生成请求",
+        extra_data={
+            "prompt": prompt[:100],  # 只记录前100个字符
+            "number_of_cards": number_of_cards,
+            "language": language
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="outline_markdown_generation_request"
+    )
+    
+    try:
+        # 使用新的markdown大纲生成方法
+        result = await generation_service.generate_outline_markdown(
+            user_id=current_user.id,
+            prompt=prompt,
+            number_of_cards=number_of_cards,
+            language=language
+        )
+        
+        logger.info(
+            message="Markdown大纲生成成功",
+            extra_data={
+                "prompt": prompt[:50],
+                "number_of_cards": number_of_cards,
+                "language": language
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_markdown_generation_success"
+        )
+        
+        # 返回流式响应，兼容前端LangChainAdapter格式
+        async def generate_stream():
+            async for chunk in result:
+                yield f"data: {json.dumps({'content': chunk}, ensure_ascii=False)}\n\n"
+            yield "data: [DONE]\n\n"
+        
+        return StreamingResponse(
+            generate_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
+            }
+        )
+        
+    except Exception as e:
+        logger.error(
+            message="Markdown大纲生成失败",
+            extra_data={
+                "error": str(e),
+                "prompt": prompt[:50]
+            },
+            user_id=str(current_user.id),
+            request_id=getattr(request.state, "request_id", None),
+            operation="outline_markdown_generation_failed",
+            exception=e
+        )
+        raise HTTPException(status_code=500, detail=f"大纲生成失败: {str(e)}") from e
+
+
 @router.post("/outline", response_model=OutlineResponse)
 async def generate_outline(
     request: Request,
@@ -294,21 +477,33 @@ async def generate_title(
         raise HTTPException(status_code=500, detail=f"标题生成失败: {str(e)}") from e
 
 
-@router.post("/image", response_model=dict)
-async def generate_image(
+@router.post("/image")
+async def generate_image_api(
     request: Request,
-    image_request: ImageGenerationRequest,
+    image_request: dict,  # 接收前端的图像生成请求
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """生成图片"""
+    """生成图像 - 兼容前端API"""
     generation_service = GenerationService(db)
     
+    # 验证请求参数
+    required_fields = ["prompt"]
+    for field in required_fields:
+        if field not in image_request:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Missing required field: {field}"
+            )
+    
+    prompt = image_request["prompt"]
+    model = image_request.get("model", "black-forest-labs/FLUX.1-schnell-Free")
+    
     logger.info(
-        message="图片生成请求",
+        message="图像生成请求",
         extra_data={
-            "prompt": image_request.prompt[:100],
-            "ai_model": image_request.ai_model_name
+            "prompt": prompt[:100],
+            "model": model
         },
         user_id=str(current_user.id),
         request_id=getattr(request.state, "request_id", None),
@@ -316,42 +511,53 @@ async def generate_image(
     )
     
     try:
-        # 使用统一的GenerationService
-        result = await generation_service.generate_image(
-            user_id=current_user.id,
-            image_request=image_request
+        # 构建ImageGenerationRequest
+        from app.schemas.presentation import ImageGenerationRequest
+        image_gen_request = ImageGenerationRequest(
+            prompt=prompt,
+            model_name=model,
+            width=1024,
+            height=768,
+            steps=4 if "schnell" in model else 28,
+            n=1
         )
         
-        # 构建响应格式，包含测试期望的字段
-        image_result = {
-            **result,
-            "status": "success" if result.get("image_url") else "no_result"
-        }
+        # 使用现有的图像生成服务
+        result = await generation_service.generate_image(
+            user_id=current_user.id,
+            image_request=image_gen_request
+        )
         
         logger.info(
-            message="图片生成成功",
+            message="图像生成成功",
             extra_data={
-                "prompt": image_request.prompt[:50],
-                "image_url": image_result.get("image_url", "")[:100],
-                "ai_model": image_request.ai_model_name
+                "prompt": prompt[:50],
+                "model": model,
+                "image_id": result.get("image_id")
             },
             user_id=str(current_user.id),
             request_id=getattr(request.state, "request_id", None),
             operation="image_generation_success"
         )
         
-        return image_result
+        return {
+            "success": True,
+            "image": result
+        }
         
     except Exception as e:
         logger.error(
-            message="图片生成失败",
+            message="图像生成失败",
             extra_data={
                 "error": str(e),
-                "prompt": image_request.prompt[:50]
+                "prompt": prompt[:50]
             },
             user_id=str(current_user.id),
             request_id=getattr(request.state, "request_id", None),
             operation="image_generation_failed",
             exception=e
         )
-        raise HTTPException(status_code=500, detail=f"图片生成失败: {str(e)}") from e
+        return {
+            "success": False,
+            "error": str(e)
+        }

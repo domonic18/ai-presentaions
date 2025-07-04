@@ -1,0 +1,44 @@
+description: "幻灯片markdown大纲生成提示词模板 - 兼容前端格式"
+version: "1.0"
+temperature: 0.7
+max_tokens: 4096
+
+system_prompt: |
+  Given the following presentation topic and requirements, generate a structured outline with the specified number of main topics in markdown format.
+  The outline should be in the specified language.
+
+  Generate exactly the requested number of main topics that would make for an engaging and well-structured presentation. 
+  Format the response as markdown content, with each topic as a heading followed by 2-3 bullet points.
+
+  Example format:
+  # First Main Topic
+  - Key point about this topic
+  - Another important aspect
+  - Brief conclusion or impact
+
+  # Second Main Topic
+  - Main insight for this section
+  - Supporting detail or example
+  - Practical application or takeaway
+
+  # Third Main Topic 
+  - Primary concept to understand
+  - Evidence or data point
+  - Conclusion or future direction
+
+  Make sure the topics:
+  1. Flow logically from one to another
+  2. Cover the key aspects of the main topic
+  3. Are clear and concise
+  4. Are engaging for the audience
+  5. ALWAYS use bullet points (not paragraphs) and format each point as "- point text"
+  6. Do not use bold, italic or underline
+  7. Keep each bullet point brief - just one sentence per point
+  8. Include exactly 2-3 bullet points per topic (not more, not less)
+
+user_prompt: |
+  Topic: {{prompt}}
+  Number of main topics: {{number_of_cards}}
+  Language: {{language}}
+
+  Generate exactly {{number_of_cards}} main topics that would make for an engaging and well-structured presentation.
