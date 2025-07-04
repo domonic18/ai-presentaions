@@ -57,6 +57,9 @@ markers = [
     
     # 测试分类标记
     "edge_cases: 异常边界测试用例",
+    "boundary: 边界值测试用例",
+    "exception: 异常处理测试用例",
+    "markdown: Markdown相关测试",
     
     # 性能和特殊标记
     "slow: 执行时间较长的测试（>10秒）",

@@ -196,8 +196,8 @@ async def generate_slides(
     )
     
     try:
-        # 使用新的XML生成方法
-        result = await generation_service.generate_slides_xml(
+        # 获取异步生成器
+        result_generator = generation_service.generate_slides_xml(
             user_id=current_user.id,
             title=title,
             outline=outline,
@@ -205,23 +205,24 @@ async def generate_slides(
             tone=tone
         )
         
-        logger.info(
-            message="XML幻灯片生成成功",
-            extra_data={
-                "title": title,
-                "slide_count": len(outline),
-                "language": language
-            },
-            user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="slides_xml_generation_success"
-        )
-        
         # 返回流式响应，兼容前端LangChainAdapter格式
         async def generate_stream():
-            async for chunk in result:
+            async for chunk in result_generator:
                 yield f"data: {json.dumps({'content': chunk}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
+            
+            # 在流式响应完成后记录成功日志
+            logger.info(
+                message="XML幻灯片生成成功",
+                extra_data={
+                    "title": title,
+                    "slide_count": len(outline),
+                    "language": language
+                },
+                user_id=str(current_user.id),
+                request_id=getattr(request.state, "request_id", None),
+                operation="slides_xml_generation_success"
+            )
         
         return StreamingResponse(
             generate_stream(),
@@ -284,31 +285,32 @@ async def generate_outline_markdown(
     )
     
     try:
-        # 使用新的markdown大纲生成方法
-        result = await generation_service.generate_outline_markdown(
+        # 获取异步生成器
+        result_generator = generation_service.generate_outline_markdown(
             user_id=current_user.id,
             prompt=prompt,
             number_of_cards=number_of_cards,
             language=language
         )
         
-        logger.info(
-            message="Markdown大纲生成成功",
-            extra_data={
-                "prompt": prompt[:50],
-                "number_of_cards": number_of_cards,
-                "language": language
-            },
-            user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="outline_markdown_generation_success"
-        )
-        
         # 返回流式响应，兼容前端LangChainAdapter格式
         async def generate_stream():
-            async for chunk in result:
+            async for chunk in result_generator:
                 yield f"data: {json.dumps({'content': chunk}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
+            
+            # 在流式响应完成后记录成功日志
+            logger.info(
+                message="Markdown大纲生成成功",
+                extra_data={
+                    "prompt": prompt[:50],
+                    "number_of_cards": number_of_cards,
+                    "language": language
+                },
+                user_id=str(current_user.id),
+                request_id=getattr(request.state, "request_id", None),
+                operation="outline_markdown_generation_success"
+            )
         
         return StreamingResponse(
             generate_stream(),

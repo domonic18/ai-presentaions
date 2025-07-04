@@ -168,7 +168,7 @@ def test_user_data():
     return {
         "email": f"testuser-{uuid.uuid4().hex[:8]}@example.com",
         "password": "testpassword123",
-        "full_name": "测试用户"
+        "name": "测试用户"
     }
 
 
@@ -225,7 +225,7 @@ def multiple_users(client: HTTPTestClient):
         user_data = {
             "email": f"user{i}-{uuid.uuid4().hex[:8]}@example.com",
             "password": f"password{i}123",
-            "full_name": f"测试用户{i}"
+            "name": f"测试用户{i}"
         }
         
         # 注册用户

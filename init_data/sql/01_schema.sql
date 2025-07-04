@@ -14,13 +14,13 @@ CREATE TYPE document_type AS ENUM (
     'MIND_MAP', 'RAG', 'RESEARCH_PAPER', 'FLIPBOOK', 'PRESENTATION'
 );
 
--- 2. 用户表（简化版本，去除NextAuth字段）
+-- 2. 用户表（修改为CUID格式的字符串ID）
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(30) PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
-    name VARCHAR(255) NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    role VARCHAR(10) DEFAULT 'USER' NOT NULL,
+    name VARCHAR(255) NOT NULL, -- 改为name以匹配模型
+    password VARCHAR(255) NOT NULL, -- 改为password以匹配模型
+    role VARCHAR(10) DEFAULT 'USER' NOT NULL, -- 添加role字段
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
     is_superuser BOOLEAN DEFAULT FALSE NOT NULL,
     preferences JSONB DEFAULT '{}' NOT NULL,

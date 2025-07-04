@@ -21,7 +21,7 @@ class TestAuthIntegration:
         user_data = {
             "email": f"newuser-{uuid.uuid4().hex[:8]}@example.com",
             "password": "securepassword123",
-            "full_name": "新注册用户"
+            "name": "新注册用户"  # 改为name字段
         }
         
         # 1. 发送注册请求
@@ -32,7 +32,7 @@ class TestAuthIntegration:
         
         user_info = response.json()
         assert user_info["email"] == user_data["email"]
-        assert user_info["full_name"] == user_data["full_name"]
+        assert user_info["name"] == user_data["name"]  # 改为name字段
         assert user_info["is_active"] is True
         assert "id" in user_info
         assert "created_at" in user_info
@@ -65,7 +65,7 @@ class TestAuthIntegration:
         
         profile_data = profile_response.json()
         assert profile_data["email"] == user_data["email"]
-        assert profile_data["full_name"] == user_data["full_name"]
+        assert profile_data["name"] == user_data["name"]  # 改为name字段
 
     def test_duplicate_email_registration(self, client: HTTPTestClient, registered_user: Dict[str, Any]):
         """测试重复邮箱注册被拒绝"""
@@ -73,7 +73,7 @@ class TestAuthIntegration:
         duplicate_user_data = {
             "email": registered_user["email"],
             "password": "differentpassword123",
-            "full_name": "重复邮箱用户"
+            "name": "重复邮箱用户"  # 改为name字段
         }
         
         response = client.post("/auth/register", json=duplicate_user_data)
@@ -97,7 +97,7 @@ class TestAuthIntegration:
             user_data = {
                 "email": invalid_email,
                 "password": "validpassword123",
-                "full_name": "测试用户"
+                "name": "测试用户"  # 改为name字段
             }
             
             response = client.post("/auth/register", json=user_data)
@@ -115,7 +115,7 @@ class TestAuthIntegration:
             user_data = {
                 "email": f"user-{uuid.uuid4().hex[:8]}@example.com",
                 "password": weak_password,
-                "full_name": "弱密码用户"
+                "name": "弱密码用户"  # 改为name字段
             }
             
             response = client.post("/auth/register", json=user_data)
@@ -151,7 +151,7 @@ class TestAuthIntegration:
         
         profile_data = profile_response.json()
         assert profile_data["email"] == registered_user["email"]
-        assert profile_data["full_name"] == registered_user["full_name"]
+        assert profile_data["name"] == registered_user["name"]  # 改为name字段
 
     def test_login_with_wrong_email(self, client: HTTPTestClient):
         """测试错误邮箱登录"""
@@ -197,8 +197,8 @@ class TestAuthIntegration:
         inactive_user = User(
             id=generate_cuid(),  # 添加ID生成
             email=f"inactive-{uuid.uuid4().hex[:8]}@example.com",
-            full_name="未激活用户",
-            hashed_password=get_password_hash("password123"),
+            name="未激活用户",  # 改为name字段
+            password=get_password_hash("password123"),  # 改为password字段
             is_active=False
         )
         
@@ -273,7 +273,7 @@ class TestAuthIntegration:
         user_data = {
             "email": f"workflow-{uuid.uuid4().hex[:8]}@example.com",
             "password": "workflowpassword123",
-            "full_name": "工作流测试用户"
+            "name": "工作流测试用户"  # 改为name字段
         }
         
         register_response = client.post("/auth/register", json=user_data)

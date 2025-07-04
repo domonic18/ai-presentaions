@@ -469,25 +469,54 @@ class GenerationService:
             outline_formatted = "\n\n".join(outline)
             slide_count = len(outline)
             
-            # 构建prompt参数
-            prompt_params = {
-                "title": title,
-                "outline_formatted": outline_formatted,
-                "language": language,
-                "tone": tone,
-                "slide_count": slide_count
-            }
+            # 使用AI服务的幻灯片生成器
+            from app.services.ai.generators.slide_generator import SlideGenerator
+            slide_generator = SlideGenerator()
             
-            # 使用XML生成prompt模板
-            async for chunk in self.ai_service.generate_content_stream(
-                prompt_type="slide_xml_generation",
-                prompt_params=prompt_params,
-                user_id=user_id,
-                ai_model_name="GPT-4o",  # 使用GPT-4o以获得更好的XML格式输出
-                max_tokens=8192
-            ):
-                yield chunk
-                
+            # 获取模型配置
+            model_config = slide_generator.get_text_model_by_name("GPT-4o") or slide_generator.default_text_model
+            if not model_config:
+                raise ValueError("没有可用的文本生成模型配置")
+            
+            # 渲染prompt模板
+            system_prompt = slide_generator.prompt_manager.render_system_prompt(
+                "presentation", "slide_xml_generation",
+                language=language
+            )
+            
+            user_prompt = slide_generator.prompt_manager.render_user_prompt(
+                "presentation", "slide_xml_generation",
+                title=title,
+                outline_formatted=outline_formatted,
+                language=language,
+                tone=tone,
+                slide_count=slide_count
+            )
+            
+            # 获取模板配置
+            template_config = slide_generator.prompt_manager.get_template_config(
+                "presentation", "slide_xml_generation"
+            )
+            temperature = template_config.get('temperature', 0.7)
+            max_tokens = template_config.get('max_tokens', 8192)
+            
+            # 调用AI模型生成内容
+            response_text = await slide_generator._call_ai_model(
+                model_config=model_config,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            
+            # 流式返回结果（模拟流式输出）
+            if response_text:
+                # 将长文本分块流式返回
+                chunk_size = 100
+                for i in range(0, len(response_text), chunk_size):
+                    chunk = response_text[i:i + chunk_size]
+                    yield chunk
+                    
             logger.info(
                 message="XML幻灯片生成完成",
                 extra_data={
@@ -531,23 +560,52 @@ class GenerationService:
                 operation="outline_markdown_generation_start"
             )
             
-            # 构建prompt参数
-            prompt_params = {
-                "prompt": prompt,
-                "number_of_cards": number_of_cards,
-                "language": language
-            }
+            # 使用AI服务的大纲生成器
+            from app.services.ai.generators.outline_generator import OutlineGenerator
+            outline_generator = OutlineGenerator()
             
-            # 使用markdown大纲生成prompt模板
-            async for chunk in self.ai_service.generate_content_stream(
-                prompt_type="outline_markdown_generation",
-                prompt_params=prompt_params,
-                user_id=user_id,
-                ai_model_name="GPT-4o-mini",  # 使用GPT-4o-mini，与前端保持一致
-                max_tokens=4096
-            ):
-                yield chunk
-                
+            # 获取模型配置
+            model_config = outline_generator.get_text_model_by_name("GPT-4o-mini") or outline_generator.default_text_model
+            if not model_config:
+                raise ValueError("没有可用的文本生成模型配置")
+            
+            # 渲染prompt模板
+            system_prompt = outline_generator.prompt_manager.render_system_prompt(
+                "presentation", "outline_markdown_generation",
+                language=language
+            )
+            
+            user_prompt = outline_generator.prompt_manager.render_user_prompt(
+                "presentation", "outline_markdown_generation",
+                prompt=prompt,
+                number_of_cards=number_of_cards,
+                language=language
+            )
+            
+            # 获取模板配置
+            template_config = outline_generator.prompt_manager.get_template_config(
+                "presentation", "outline_markdown_generation"
+            )
+            temperature = template_config.get('temperature', 0.7)
+            max_tokens = template_config.get('max_tokens', 4096)
+            
+            # 调用AI模型生成内容
+            response_text = await outline_generator._call_ai_model(
+                model_config=model_config,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                temperature=temperature,
+                max_tokens=max_tokens
+            )
+            
+            # 流式返回结果（模拟流式输出）
+            if response_text:
+                # 将长文本分块流式返回
+                chunk_size = 100
+                for i in range(0, len(response_text), chunk_size):
+                    chunk = response_text[i:i + chunk_size]
+                    yield chunk
+                    
             logger.info(
                 message="Markdown大纲生成完成",
                 extra_data={
