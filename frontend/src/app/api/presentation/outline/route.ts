@@ -1,59 +1,77 @@
-import { API_BASE_URL } from "@/lib/api-config";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
     // 获取请求体
     const body = await request.json();
+    const { topic, language } = body;
 
-    // 从请求头获取Authorization
-    const authorization = request.headers.get("Authorization");
-
-    if (!authorization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // 验证必需字段
+    if (!topic) {
+      return NextResponse.json(
+        { error: "Missing required field: topic" },
+        { status: 400 }
+      );
     }
 
-    // 代理到后端API
-    const backendResponse = await fetch(
-      `${API_BASE_URL}/api/v1/generate/outline/markdown`,
+    // 获取Authorization头
+    const authHeader = request.headers.get("authorization");
+    if (!authHeader) {
+      return NextResponse.json(
+        { error: "Missing authorization header" },
+        { status: 401 }
+      );
+    }
+
+    // 构造发送给后端的请求体，匹配后端API期望的格式
+    const backendRequestBody = {
+      prompt: topic,
+      numberOfCards: 8, // 默认8张幻灯片
+      language: language || "中文",
+    };
+
+    // 转发到后端API
+    const response = await fetch(
+      "http://localhost:8080/api/v1/generate/outline/markdown",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: authorization,
+          Authorization: authHeader,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(backendRequestBody),
       }
     );
 
-    if (!backendResponse.ok) {
-      const errorText = await backendResponse.text();
+    if (!response.ok) {
+      const errorText = await response.text();
       console.error("Backend outline generation error:", errorText);
       return NextResponse.json(
-        { error: "Backend request failed" },
-        { status: backendResponse.status }
+        { error: `Backend error: ${errorText}` },
+        { status: response.status }
       );
     }
 
-    // 流式响应代理
-    const reader = backendResponse.body?.getReader();
-    if (!reader) {
-      return NextResponse.json({ error: "No response body" }, { status: 500 });
-    }
-
+    // 返回流式响应
     const stream = new ReadableStream({
-      start(controller) {
-        function pump(): Promise<void> {
-          return reader!.read().then(({ done, value }) => {
-            if (done) {
-              controller.close();
-              return;
-            }
-            controller.enqueue(value);
-            return pump();
-          });
+      async start(controller) {
+        const reader = response.body?.getReader();
+        if (!reader) {
+          controller.close();
+          return;
         }
-        return pump();
+
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            controller.enqueue(value);
+          }
+        } catch (error) {
+          console.error("Stream reading error:", error);
+        } finally {
+          controller.close();
+        }
       },
     });
 
@@ -65,7 +83,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Outline generation proxy error:", error);
+    console.error("API route error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

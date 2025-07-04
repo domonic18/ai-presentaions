@@ -1,56 +1,41 @@
 "use client";
 
-import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
-import { authClient } from "@/lib/auth/auth-client";
-import { usePresentationState } from "@/states/presentation-state";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { SlideParser } from "../utils/parser";
+
+import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
+import { SlideParser } from "@/components/presentation/utils/parser";
+import { authClient } from "@/lib/auth/auth-client";
+import { usePresentationState } from "@/states/presentation-state";
 
 export function PresentationGenerationManager() {
   const {
-    numSlides,
-    language,
-    presentationInput,
     shouldStartOutlineGeneration,
     shouldStartPresentationGeneration,
-    setIsGeneratingOutline,
     setShouldStartOutlineGeneration,
     setShouldStartPresentationGeneration,
-    resetGeneration,
     setOutline,
     setSlides,
+    setIsGeneratingOutline,
     setIsGeneratingPresentation,
+    resetGeneration,
   } = usePresentationState();
 
-  // Create a ref for the streaming parser to persist between renders
-  const streamingParserRef = useRef<SlideParser>(new SlideParser());
-
-  // Add refs to track the animation frame IDs
+  // Parser instance and RAF references
+  const streamingParserRef = useRef(new SlideParser());
+  const slidesBufferRef = useRef<any[]>([]);
+  const outlineBufferRef = useRef<string[]>([]);
   const slidesRafIdRef = useRef<number | null>(null);
   const outlineRafIdRef = useRef<number | null>(null);
 
-  // Create buffer refs to store the latest content
-  const slidesBufferRef = useRef<ReturnType<
-    SlideParser["getAllSlides"]
-  > | null>(null);
-  const outlineBufferRef = useRef<string[] | null>(null);
-
-  // Function to update slides using requestAnimationFrame
+  // Optimized updates using requestAnimationFrame
   const updateSlidesWithRAF = (): void => {
-    if (slidesBufferRef.current !== null) {
-      setSlides(slidesBufferRef.current);
-      slidesBufferRef.current = null;
-    }
+    setSlides(slidesBufferRef.current);
     slidesRafIdRef.current = null;
   };
 
-  // Function to update outline using requestAnimationFrame
   const updateOutlineWithRAF = (): void => {
-    if (outlineBufferRef.current !== null) {
-      setOutline(outlineBufferRef.current);
-      outlineBufferRef.current = null;
-    }
+    setOutline(outlineBufferRef.current);
     outlineRafIdRef.current = null;
   };
 
@@ -59,7 +44,7 @@ export function PresentationGenerationManager() {
     const startOutlineGeneration = async (): Promise<void> => {
       if (!shouldStartOutlineGeneration) return;
 
-      const { presentationInput, numSlides, language } =
+      const { presentationInput, language, currentPresentationTitle } =
         usePresentationState.getState();
 
       try {
@@ -72,8 +57,7 @@ export function PresentationGenerationManager() {
             ...authClient.getAuthHeaders(),
           },
           body: JSON.stringify({
-            prompt: presentationInput ?? "",
-            numberOfCards: numSlides,
+            topic: presentationInput ?? currentPresentationTitle ?? "",
             language,
           }),
         });
@@ -123,16 +107,27 @@ export function PresentationGenerationManager() {
 
         setOutline(finalOutlineItems);
 
-        const { currentPresentationId, currentPresentationTitle, theme } =
-          usePresentationState.getState();
-
+        // Save outline to presentation
+        const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
-          void updatePresentation({
-            id: currentPresentationId,
-            outline: finalOutlineItems,
-            title: currentPresentationTitle ?? "",
-            theme,
-          });
+          try {
+            const updateResult = await updatePresentation(
+              currentPresentationId,
+              {
+                outline: finalOutlineItems,
+              }
+            );
+
+            if (!updateResult.success) {
+              console.error("保存大纲失败:", updateResult.message);
+              toast.error("保存大纲失败: " + updateResult.message);
+            } else {
+              console.log("大纲保存成功");
+            }
+          } catch (updateError) {
+            console.error("更新演示文稿时出错:", updateError);
+            toast.error("保存大纲时出错");
+          }
         }
       } catch (error) {
         console.error("Outline generation error:", error);
@@ -225,16 +220,27 @@ export function PresentationGenerationManager() {
         const finalSlides = streamingParserRef.current.getAllSlides();
         setSlides(finalSlides);
 
-        const { currentPresentationId, currentPresentationTitle, theme } =
-          usePresentationState.getState();
-
+        // Save slides to presentation
+        const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
-          void updatePresentation({
-            id: currentPresentationId,
-            content: { slides: finalSlides },
-            title: currentPresentationTitle ?? "",
-            theme,
-          });
+          try {
+            const updateResult = await updatePresentation(
+              currentPresentationId,
+              {
+                content: { slides: finalSlides },
+              }
+            );
+
+            if (!updateResult.success) {
+              console.error("保存幻灯片失败:", updateResult.message);
+              toast.error("保存幻灯片失败: " + updateResult.message);
+            } else {
+              console.log("幻灯片保存成功");
+            }
+          } catch (updateError) {
+            console.error("更新演示文稿时出错:", updateError);
+            toast.error("保存幻灯片时出错");
+          }
         }
       } catch (error) {
         console.error("Presentation generation error:", error);
