@@ -31,6 +31,12 @@ export const API_ENDPOINTS = {
     RENAME: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/rename`,
   },
 
+  // 文档相关
+  DOCUMENTS: {
+    BASE: `${API_BASE_URL}/api/v1/documents`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/v1/documents/${id}`,
+  },
+
   // 主题相关
   THEMES: {
     BASE: `${API_BASE_URL}/api/v1/themes`,
@@ -44,8 +50,13 @@ export const API_ENDPOINTS = {
 
   // 收藏相关
   FAVORITES: {
-    ADD: `${API_BASE_URL}/api/v1/favorites/add`,
-    REMOVE: `${API_BASE_URL}/api/v1/favorites/remove`,
+    ADD: (documentId: string) =>
+      `${API_BASE_URL}/api/v1/documents/${documentId}/favorite`,
+    REMOVE: (documentId: string) =>
+      `${API_BASE_URL}/api/v1/documents/${documentId}/favorite`,
+    STATUS: (documentId: string) =>
+      `${API_BASE_URL}/api/v1/documents/${documentId}/favorite/status`,
+    LIST: `${API_BASE_URL}/api/v1/documents/favorites/list`,
   },
 
   // 文件上传相关
