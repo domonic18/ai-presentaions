@@ -19,8 +19,9 @@ class User(Base):
     
     id = Column(String(30), primary_key=True, index=True)
     email = Column(String(255), unique=True, index=True, nullable=False)
-    full_name = Column(String(255), nullable=False)
-    hashed_password = Column(String(255), nullable=False)
+    name = Column(String(255), nullable=False)  # 改为name以匹配前端
+    password = Column(String(255), nullable=False)  # 改为password以匹配前端
+    role = Column(String(10), default="USER", nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     is_superuser = Column(Boolean, default=False, nullable=False)
     

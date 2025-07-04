@@ -60,8 +60,8 @@ class UserService:
         try:
             db_user = await self.user_repo.create(
                 email=user_create.email,
-                full_name=user_create.full_name,
-                hashed_password=hashed_password,
+                name=user_create.name,  # 改为name字段
+                password=hashed_password,  # 改为password字段
                 is_active=user_create.is_active
             )
             
@@ -70,7 +70,7 @@ class UserService:
                 extra_data={
                     "user_id": str(db_user.id),
                     "email": db_user.email,
-                    "full_name": db_user.full_name
+                    "name": db_user.name  # 改为name字段
                 },
                 operation="user_create_success"
             )
@@ -98,7 +98,7 @@ class UserService:
         user = await self.get_by_email(email)
         if not user:
             return None
-        if not verify_password(password, user.hashed_password):
+        if not verify_password(password, user.password):  # 改为password字段
             return None
         return user
     

@@ -21,7 +21,7 @@ class UserPreferences(BaseModel):
 class UserBase(BaseModel):
     """用户基础信息"""
     email: EmailStr
-    full_name: str
+    name: str  # 改为name以匹配模型
     is_active: bool = True
     is_superuser: bool = False
 
@@ -49,7 +49,7 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     """更新用户请求"""
-    full_name: Optional[str] = None
+    name: Optional[str] = None  # 改为name以匹配模型
     preferences: Optional[Dict[str, Any]] = None
 
 

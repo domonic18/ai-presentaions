@@ -15,7 +15,7 @@ class FavoriteDocument(Base):
     
     __tablename__ = "favorite_documents"
     
-    id = Column(String(30), primary_key=True, index=True)
+    id = Column(String(36), primary_key=True, index=True)  # 使用UUID格式以匹配前端
     document_id = Column(String(30), ForeignKey("base_documents.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)

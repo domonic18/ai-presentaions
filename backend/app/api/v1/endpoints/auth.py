@@ -43,7 +43,7 @@ async def register(
         logger.user_action(
             action="注册",
             user_id=str(user.id),
-            details={"email": user.email, "full_name": user.full_name},
+            details={"email": user.email, "name": user.name},  # 改为name字段
             request_id=request_id
         )
         
