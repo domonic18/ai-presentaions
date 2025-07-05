@@ -4,7 +4,7 @@
 
 from typing import Dict, Any, List, Optional
 from app.core.logging import get_logger
-from app.schemas.presentation import GenerationRequest
+from app.schemas.presentation import PresentationGenerationRequest
 from .base_generator import BaseGenerator
 
 logger = get_logger(__name__)
@@ -15,7 +15,7 @@ class SlideGenerator(BaseGenerator):
     
     async def generate_slide_content(
         self,
-        request: GenerationRequest,
+        request: PresentationGenerationRequest,
         outline: List[Dict[str, Any]],
         slide_index: int,
         model_name: Optional[str] = None

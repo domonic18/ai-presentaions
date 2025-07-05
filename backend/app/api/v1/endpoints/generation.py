@@ -1,6 +1,6 @@
 """
 AI生成API接口
-提供幻灯片内容生成、大纲生成和图像生成的REST API
+提供幻灯片内容生成、大纲生成的REST API
 """
 
 import json
@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
 from app.models.user import User
-from app.schemas.presentation import ImageGenerationRequest
 from app.services.generation import GenerationService
 
 router = APIRouter()
@@ -204,80 +203,3 @@ async def generate_outline_markdown(
         raise HTTPException(status_code=500, detail=f"生成失败: {str(e)}") from e
 
 
-@router.post("/image")
-async def generate_image_api(
-    request: Request,
-    image_request: dict,  # 接收前端的图像生成请求
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """生成图像 - 兼容前端API"""
-    generation_service = GenerationService(db)
-    
-    # 验证请求参数
-    required_fields = ["prompt", "model"]
-    for field in required_fields:
-        if field not in image_request:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Missing required field: {field}"
-            )
-    
-    # 构建ImageGenerationRequest
-    try:
-        image_gen_request = ImageGenerationRequest(
-            prompt=image_request["prompt"],
-            ai_model_name=image_request["model"],  # 将model映射到ai_model_name
-            width=image_request.get("width", 1024),
-            height=image_request.get("height", 768),
-            quality=image_request.get("quality", "standard"),
-            size=image_request.get("size", "1024x768"),
-            theme_prompt=image_request.get("theme_prompt")
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Invalid request parameters: {str(e)}"
-        ) from e
-    
-    logger.info(
-        message="图像生成请求",
-        extra_data={
-            "prompt": image_gen_request.prompt[:100],
-            "model": image_gen_request.ai_model_name,
-            "width": image_gen_request.width,
-            "height": image_gen_request.height
-        },
-        user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="image_generation_request"
-    )
-    
-    try:
-        result = await generation_service.generate_image(
-            user_id=str(current_user.id),
-            image_request=image_gen_request
-        )
-        
-        return {
-            "success": True,
-            "image": {
-                "url": result.get("url"),
-                "id": result.get("image_id"),
-                "prompt": image_gen_request.prompt
-            }
-        }
-        
-    except Exception as e:
-        logger.error(
-            message="图像生成失败",
-            extra_data={
-                "error": str(e),
-                "prompt": image_gen_request.prompt[:100]
-            },
-            user_id=str(current_user.id),
-            request_id=getattr(request.state, "request_id", None),
-            operation="image_generation_failed",
-            exception=e
-        )
-        raise HTTPException(status_code=500, detail=f"图像生成失败: {str(e)}") from e

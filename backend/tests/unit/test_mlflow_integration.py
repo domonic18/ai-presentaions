@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch, AsyncMock
 
 from app.core.mlflow_integration import MLflowTracker, ensure_mlflow_initialized
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.schemas.presentation import GenerationRequest
+from app.schemas.presentation import PresentationGenerationRequest
 
 
 @pytest.mark.unit
@@ -87,7 +87,7 @@ class TestMLflowIntegration:
         ai_service = PresentationAIService()
         
         # 创建测试生成请求
-        generation_request = GenerationRequest(
+        generation_request = PresentationGenerationRequest(
             title="MLflow单元测试演示文稿",
             description="测试MLflow跟踪功能的单元测试",
             input_content="关于MLflow的介绍",

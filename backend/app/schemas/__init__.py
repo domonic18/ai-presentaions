@@ -33,9 +33,13 @@ from .presentation import (
     PresentationUpdate,
     PresentationResponse,
     PresentationListResponse,
-    GenerationRequest,
-    OutlineGenerationRequest,
-    TitleGenerationRequest,
+    PresentationGenerationRequest,
+    PresentationOutlineGenerationRequest,
+    PresentationTitleGenerationRequest,
+    PresentationOutlineGenerationResponse,
+    PresentationGenerationResponse,
+    PresentationTitleGenerationResponse,
+    PresentationOutlineResponse,
     FileUploadResponse,
 )
 
@@ -89,9 +93,13 @@ __all__ = [
     "PresentationUpdate",
     "PresentationResponse",
     "PresentationListResponse",
-    "GenerationRequest",
-    "OutlineGenerationRequest",
-    "TitleGenerationRequest",
+    "PresentationGenerationRequest",
+    "PresentationOutlineGenerationRequest",
+    "PresentationTitleGenerationRequest",
+    "PresentationOutlineGenerationResponse",
+    "PresentationGenerationResponse",
+    "PresentationTitleGenerationResponse",
+    "PresentationOutlineResponse",
     "FileUploadResponse",
     
     # 主题Schema

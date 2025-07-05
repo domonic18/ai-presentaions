@@ -7,7 +7,7 @@ import asyncio
 from typing import Dict, Any, List, Optional, AsyncGenerator
 
 from app.core.logging import get_logger
-from app.schemas.presentation import GenerationRequest
+from app.schemas.presentation import PresentationGenerationRequest
 from .base.client import BaseAIClient
 from .base.types import StatusEvent, SlideContentEvent, CompleteEvent, ErrorEvent
 from .generators import OutlineGenerator, SlideGenerator, ImageGenerator, TitleGenerator
@@ -32,7 +32,7 @@ class PresentationAIService(BaseAIClient):
 
     async def generate_content_stream(
         self,
-        request: GenerationRequest,
+        request: PresentationGenerationRequest,
         presentation_id: str,
         session_token: str,
         ai_model_name: Optional[str] = None,
@@ -125,7 +125,7 @@ class PresentationAIService(BaseAIClient):
             )
             yield ErrorEvent(f"生成失败: {str(e)}").to_dict()
 
-    async def _prepare_outline(self, request: GenerationRequest, ai_model_name: str) -> List[Dict]:
+    async def _prepare_outline(self, request: PresentationGenerationRequest, ai_model_name: str) -> List[Dict]:
         """准备演示文稿大纲"""
         try:
             if request.outline:
@@ -152,7 +152,7 @@ class PresentationAIService(BaseAIClient):
 
     async def _generate_slides_content(
         self, 
-        request: GenerationRequest, 
+        request: PresentationGenerationRequest, 
         outline: List[Dict], 
         ai_model_name: str
     ) -> AsyncGenerator[Dict, None]:
@@ -215,7 +215,7 @@ class PresentationAIService(BaseAIClient):
 
     async def _generate_single_slide(
         self, 
-        request: GenerationRequest, 
+        request: PresentationGenerationRequest, 
         outline: List[Dict], 
         slide_index: int, 
         ai_model_name: str
@@ -282,7 +282,7 @@ class PresentationAIService(BaseAIClient):
 
     async def generate_outline_standalone(
         self,
-        request: GenerationRequest,
+        request: PresentationGenerationRequest,
         ai_model_name: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """独立生成幻灯片大纲"""

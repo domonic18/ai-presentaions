@@ -118,18 +118,40 @@ class OutlineItem(BaseModel):
     needs_image: bool = Field(default=False, description="是否需要配图")
 
 
-class OutlineGenerationRequest(BaseModel):
-    """大纲生成请求"""
-    topic: str = Field(..., min_length=1, max_length=200, description="演示文稿主题")
-    style: Optional[str] = Field("professional", description="演示风格")
-    target_audience: Optional[str] = Field("general", description="目标受众")
-    slide_count: int = Field(default=5, ge=3, le=20, description="幻灯片数量")
-    language: str = Field(default="zh-CN", description="语言")
-    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
+class PresentationGenerationRequest(BaseModel):
+    """演示文稿生成请求"""
+    title: str = Field(..., min_length=1, max_length=255, description="演示文稿标题")
+    outline: List[str] = Field(..., description="演示文稿大纲")
+    language: str = Field("zh-CN", description="演示文稿语言")
+    tone: str = Field("professional", description="演示文稿语调")
+    model: Optional[str] = Field(None, description="指定使用的AI模型")
+
+    model_config = ConfigDict(from_attributes=True)
 
 
-class OutlineGenerationResponse(BaseModel):
-    """大纲生成响应"""
+class PresentationOutlineGenerationRequest(BaseModel):
+    """演示文稿大纲生成请求"""
+    topic: str = Field(..., min_length=1, max_length=255, description="演示文稿主题")
+    slide_count: int = Field(5, ge=3, le=20, description="幻灯片数量")
+    language: str = Field("zh-CN", description="演示文稿语言")
+    tone: str = Field("professional", description="演示文稿语调")
+    model: Optional[str] = Field(None, description="指定使用的AI模型")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PresentationTitleGenerationRequest(BaseModel):
+    """演示文稿标题生成请求"""
+    topic: str = Field(..., min_length=1, max_length=255, description="演示文稿主题")
+    language: str = Field("zh-CN", description="演示文稿语言")
+    tone: str = Field("professional", description="演示文稿语调")
+    model: Optional[str] = Field(None, description="指定使用的AI模型")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PresentationOutlineGenerationResponse(BaseModel):
+    """演示文稿大纲生成响应"""
     presentation_id: str = Field(..., description="演示文稿ID")
     outline: List[OutlineItem] = Field(..., description="大纲列表")
     title: str = Field(..., description="演示文稿标题")
@@ -138,59 +160,33 @@ class OutlineGenerationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class GenerationRequest(BaseModel):
-    """AI生成请求"""
-    title: str = Field(..., min_length=1, description="演示文稿标题")
-    input_content: str = Field(..., min_length=1, description="输入内容")
-    slide_count: int = Field(default=8, ge=3, le=20, description="幻灯片数量")
-    theme: Optional[str] = Field("default", description="主题")
-    language: str = Field("zh-CN", description="语言")
-    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
-    outline: Optional[List[OutlineItem]] = Field(None, description="预设大纲")
-
-
-class GenerationResponse(BaseModel):
-    """生成响应"""
+class PresentationGenerationResponse(BaseModel):
+    """演示文稿生成响应"""
     presentation_id: str = Field(..., description="演示文稿ID")
-    session_token: str = Field(..., description="会话令牌")
-    status: str = Field("created", description="生成状态")
+    title: str = Field(..., description="演示文稿标题")
+    content: Dict[str, Any] = Field(..., description="演示文稿内容")
+    slide_count: int = Field(..., description="幻灯片数量")
+    language: str = Field(..., description="演示文稿语言")
+    tone: str = Field(..., description="演示文稿语调")
+    status: str = Field(default="success", description="生成状态")
+    generation_time: float = Field(..., description="生成耗时(秒)")
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class TitleGenerationRequest(BaseModel):
-    """标题生成请求"""
-    presentation_id: Optional[str] = Field(None, description="演示文稿ID")
-    content: Optional[str] = Field(None, description="内容（用于生成标题）")
-    ai_model_name: Optional[str] = Field(None, description="指定使用的AI模型名称")
-
-
-class TitleGenerationResponse(BaseModel):
-    """标题生成响应"""
+class PresentationTitleGenerationResponse(BaseModel):
+    """演示文稿标题生成响应"""
     title: str = Field(..., description="演示文稿标题")
     slide_titles: List[str] = Field(default_factory=list, description="幻灯片标题列表")
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class OutlineResponse(BaseModel):
-    """大纲生成响应"""
+class PresentationOutlineResponse(BaseModel):
+    """演示文稿大纲响应"""
     outline: List[Dict[str, Any]] = Field(..., description="大纲数据")
     slide_count: int = Field(..., description="幻灯片数量")
     status: str = Field(default="success", description="生成状态")
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class ImageGenerationRequest(BaseModel):
-    """图片生成请求"""
-    prompt: str = Field(..., description="图片生成提示词")
-    ai_model_name: Optional[str] = Field(None, description="AI模型名称")
-    quality: Optional[str] = Field("standard", description="图片质量")
-    size: Optional[str] = Field("1024x1024", description="图片尺寸")
-    width: Optional[int] = Field(1024, description="图片宽度")
-    height: Optional[int] = Field(1024, description="图片高度")
-    theme_prompt: Optional[str] = Field(None, description="主题提示词")
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -8,7 +8,7 @@ from typing import Dict, Any, Optional, List, AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
-from app.schemas.presentation import ImageGenerationRequest
+
 from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.ai.generators.outline_generator import OutlineGenerator
 from app.services.ai.generators.slide_generator import SlideGenerator
@@ -304,72 +304,4 @@ class GenerationService:
             )
             raise
 
-    async def generate_image(
-        self,
-        user_id: str,
-        image_request: ImageGenerationRequest
-    ) -> Dict[str, Any]:
-        """
-        生成图像 - 兼容前端API
-        
-        Args:
-            user_id: 用户ID
-            image_request: 图像生成请求
-            
-        Returns:
-            Dict[str, Any]: 生成结果
-        """
-        logger.info(
-            message="开始生成图像",
-            extra_data={
-                "prompt": image_request.prompt[:100],  # 只记录前100个字符
-                "model": image_request.ai_model_name,
-                "width": image_request.width,
-                "height": image_request.height
-            },
-            user_id=user_id,
-            operation="generate_image"
-        )
-        
-        try:
-            # 使用图像生成器
-            size = f"{image_request.width}x{image_request.height}" if image_request.width and image_request.height else None
-            image_url = await self.image_generator.generate_image(
-                image_prompt=image_request.prompt,
-                model_name=image_request.ai_model_name,
-                quality=image_request.quality,
-                size=size,
-                theme_prompt=image_request.theme_prompt
-            )
-            
-            # 构造返回结果
-            result = {
-                "image_id": None,  # 暂时没有image_id
-                "url": image_url,
-                "status": "success" if image_url else "failed"
-            }
-            
-            logger.info(
-                message="图像生成成功",
-                extra_data={
-                    "image_id": result.get("image_id"),
-                    "url": image_url[:100] if image_url else ""  # 只记录URL前100个字符
-                },
-                user_id=user_id,
-                operation="generate_image_success"
-            )
-            
-            return result
-            
-        except Exception as e:
-            logger.error(
-                message="图像生成失败",
-                operation="generate_image_error",
-                exception=e,
-                extra_data={
-                    "prompt": image_request.prompt[:100],
-                    "model": image_request.ai_model_name
-                },
-                user_id=user_id
-            )
-            raise e 
+ 

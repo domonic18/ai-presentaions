@@ -16,7 +16,7 @@ from typing import Dict, Any, List, Optional
 from app.prompts import PromptManager, get_prompt_manager
 from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.ai.base.models import ModelConfig
-from app.schemas.presentation import GenerationRequest
+from app.schemas.presentation import PresentationGenerationRequest
 from app.core.config import settings, Settings
 
 
@@ -119,12 +119,11 @@ class TestPresentationPrompts:
         self.ai_service = PresentationAIService()
         
         # 测试用的生成请求
-        self.test_request = GenerationRequest(
-            title="人工智能在教育领域的应用",
-            input_content="人工智能技术正在revolutionize教育行业，从个性化学习到智能评估，AI为教育带来了新的可能性。探讨AI技术如何改变传统教育模式，提升学习效果。",
-            slide_count=8,
-            theme="educational",
-            language="zh-CN"
+        self.test_request = PresentationGenerationRequest(
+            title="测试演示文稿",
+            outline=["介绍", "主要内容", "总结"],
+            language="zh-CN",
+            tone="professional"
         )
     
     def test_outline_generation_template(self):
@@ -405,12 +404,11 @@ class TestPromptQualityAndDebugging:
         """测试生成的提示词质量和一致性"""
         # 准备测试数据
         slide_count = 5
-        generation_request = GenerationRequest(
-            title="AI教育应用",
-            input_content="人工智能在教育领域的应用案例和未来发展趋势",
-            slide_count=slide_count,
-            theme="technology",
-            language="zh-CN"
+        generation_request = PresentationGenerationRequest(
+            title="AI技术演示",
+            outline=["AI概述", "技术应用", "未来发展"],
+            language="zh-CN",
+            tone="professional"
         )
         
         # 获取文本模型

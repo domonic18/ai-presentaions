@@ -89,7 +89,7 @@ async def delete_image(
     logger.info(f"成功删除图片: image_id={image_id}")
 
 
-@router.post("/generate", response_model=GeneratedImageResponse)
+@router.post("/generate")
 async def generate_image(
     request: ImageGenerationRequest,
     current_user: User = Depends(get_current_user),
@@ -99,10 +99,10 @@ async def generate_image(
     logger.info(f"生成图片: user_id={current_user.id}, prompt={request.prompt[:50]}...")
     
     service = GeneratedImageService(db)
-    image = await service.generate_image(request, current_user.id)
+    result = await service.generate_image(request, current_user.id)
     
-    logger.info(f"成功生成图片: image_id={image.id}")
-    return image
+    logger.info(f"成功生成图片: image_id={result['image']['id']}")
+    return result
 
 
 @router.get("/models/{model_name}/images", response_model=GeneratedImageListResponse)
