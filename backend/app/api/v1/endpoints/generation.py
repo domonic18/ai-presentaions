@@ -42,6 +42,7 @@ async def generate_slides(
     outline = slides_request["outline"]
     language = slides_request["language"]
     tone = slides_request.get("tone", "professional")
+    model = slides_request.get("model")
     
     if not isinstance(outline, list):
         raise HTTPException(
@@ -55,7 +56,8 @@ async def generate_slides(
             "title": title,
             "outline_count": len(outline),
             "language": language,
-            "tone": tone
+            "tone": tone,
+            "model": model
         },
         user_id=str(current_user.id),
         request_id=getattr(request.state, "request_id", None),
@@ -71,7 +73,8 @@ async def generate_slides(
                     title=title,
                     outline=outline,
                     language=language,
-                    tone=tone
+                    tone=tone,
+                    model=model
                 ):
                     yield chunk
                     
@@ -80,7 +83,7 @@ async def generate_slides(
                     message="流式生成XML幻灯片出错",
                     operation="stream_slides_xml_error",
                     exception=e,
-                    extra_data={"title": title},
+                    extra_data={"title": title, "model": model},
                     user_id=str(current_user.id)
                 )
                 yield f"Error: {str(e)}"
@@ -99,7 +102,8 @@ async def generate_slides(
             message="XML幻灯片生成失败",
             extra_data={
                 "error": str(e),
-                "title": title
+                "title": title,
+                "model": model
             },
             user_id=str(current_user.id),
             request_id=getattr(request.state, "request_id", None),
@@ -131,6 +135,7 @@ async def generate_outline_markdown(
     prompt = outline_request["prompt"]
     number_of_cards = outline_request["numberOfCards"]
     language = outline_request["language"]
+    model = outline_request.get("model")
     
     if not isinstance(number_of_cards, int) or number_of_cards <= 0:
         raise HTTPException(
@@ -143,7 +148,8 @@ async def generate_outline_markdown(
         extra_data={
             "prompt": prompt[:100],
             "number_of_cards": number_of_cards,
-            "language": language
+            "language": language,
+            "model": model
         },
         user_id=str(current_user.id),
         request_id=getattr(request.state, "request_id", None),
@@ -158,7 +164,8 @@ async def generate_outline_markdown(
                     user_id=str(current_user.id),
                     prompt=prompt,
                     number_of_cards=number_of_cards,
-                    language=language
+                    language=language,
+                    model=model
                 ):
                     yield chunk
                     
@@ -167,7 +174,7 @@ async def generate_outline_markdown(
                     message="流式生成Markdown大纲出错",
                     operation="stream_outline_markdown_error",
                     exception=e,
-                    extra_data={"prompt": prompt[:100]},
+                    extra_data={"prompt": prompt[:100], "model": model},
                     user_id=str(current_user.id)
                 )
                 yield f"Error: {str(e)}"
@@ -186,7 +193,8 @@ async def generate_outline_markdown(
             message="Markdown大纲生成失败",
             extra_data={
                 "error": str(e),
-                "prompt": prompt[:100]
+                "prompt": prompt[:100],
+                "model": model
             },
             user_id=str(current_user.id),
             request_id=getattr(request.state, "request_id", None),

@@ -43,13 +43,33 @@ export function ModelSelector({ shouldShowLabel = true }: ModelSelectorProps) {
 
   // 处理选择变化
   const handleModelChange = (modelName: string) => {
+    // 🔍 添加调试信息 - 模型选择变化
+    console.log("🔍 [DEBUG] ModelSelector - 模型选择变化");
+    console.log("🔍 [DEBUG] 新选择的模型:", modelName);
+    console.log("🔍 [DEBUG] 之前选择的模型:", selectedTextModel);
+
     setSelectedTextModel(modelName);
+
     const selectedModel = enabledModels.find(
       (model) => model.name === modelName
     );
     if (selectedModel) {
+      console.log("🔍 [DEBUG] 选择的模型详情:", {
+        name: selectedModel.name,
+        description: selectedModel.description,
+        provider: selectedModel.provider,
+      });
       toast.success(`已切换到模型: ${selectedModel.description}`);
     }
+
+    // 🔍 验证状态是否正确更新
+    setTimeout(() => {
+      const currentState = usePresentationState.getState();
+      console.log(
+        "🔍 [DEBUG] 状态更新后的selectedTextModel:",
+        currentState.selectedTextModel
+      );
+    }, 100);
   };
 
   // 如果当前选择的模型不在可用列表中，选择第一个可用模型

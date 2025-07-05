@@ -51,8 +51,29 @@ export function PresentationGenerationManager() {
         selectedTextModel,
       } = usePresentationState.getState();
 
+      // 🔍 添加调试信息 - 检查大纲生成的模型参数
+      console.log("🔍 [DEBUG] Outline Generation - 开始生成大纲");
+      console.log("🔍 [DEBUG] 当前选择的模型:", selectedTextModel);
+      console.log(
+        "🔍 [DEBUG] 演示文稿主题:",
+        presentationInput ?? currentPresentationTitle
+      );
+      console.log("🔍 [DEBUG] 语言设置:", language);
+
       try {
         setIsGeneratingOutline(true);
+
+        const requestBody = {
+          topic: presentationInput ?? currentPresentationTitle ?? "",
+          language,
+          selectedTextModel,
+        };
+
+        // 🔍 添加调试信息 - 检查发送到大纲API的请求体
+        console.log(
+          "🔍 [DEBUG] 发送到大纲API的请求体:",
+          JSON.stringify(requestBody, null, 2)
+        );
 
         const response = await fetch("/api/presentation/outline", {
           method: "POST",
@@ -60,12 +81,11 @@ export function PresentationGenerationManager() {
             "Content-Type": "application/json",
             ...authClient.getAuthHeaders(),
           },
-          body: JSON.stringify({
-            topic: presentationInput ?? currentPresentationTitle ?? "",
-            language,
-            selectedTextModel,
-          }),
+          body: JSON.stringify(requestBody),
         });
+
+        // 🔍 添加调试信息 - 检查大纲API响应
+        console.log("🔍 [DEBUG] 大纲API响应状态:", response.status);
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -112,6 +132,13 @@ export function PresentationGenerationManager() {
 
         setOutline(finalOutlineItems);
 
+        // 🔍 添加调试信息 - 大纲生成完成
+        console.log(
+          "🔍 [DEBUG] 大纲生成完成，生成的大纲项数量:",
+          finalOutlineItems.length
+        );
+        console.log("🔍 [DEBUG] 生成的大纲内容:", finalOutlineItems);
+
         // Save outline to presentation
         const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
@@ -127,7 +154,7 @@ export function PresentationGenerationManager() {
               console.error("保存大纲失败:", updateResult.message);
               toast.error("保存大纲失败: " + updateResult.message);
             } else {
-              console.log("大纲保存成功");
+              console.log("🔍 [DEBUG] 大纲保存成功");
             }
           } catch (updateError) {
             console.error("更新演示文稿时出错:", updateError);
@@ -135,7 +162,7 @@ export function PresentationGenerationManager() {
           }
         }
       } catch (error) {
-        console.error("Outline generation error:", error);
+        console.error("❌ [ERROR] Outline generation error:", error);
         toast.error("Failed to generate outline: " + (error as Error).message);
         resetGeneration();
       } finally {
@@ -167,10 +194,35 @@ export function PresentationGenerationManager() {
         selectedTextModel,
       } = usePresentationState.getState();
 
+      // 🔍 添加调试信息 - 检查获取到的模型参数
+      console.log("🔍 [DEBUG] Presentation Generation - 开始生成演示文稿");
+      console.log("🔍 [DEBUG] 当前选择的模型:", selectedTextModel);
+      console.log(
+        "🔍 [DEBUG] 演示文稿标题:",
+        presentationInput ?? currentPresentationTitle
+      );
+      console.log("🔍 [DEBUG] 语言设置:", language);
+      console.log("🔍 [DEBUG] 演示风格:", presentationStyle);
+      console.log("🔍 [DEBUG] 大纲数量:", outline?.length);
+
       try {
         // Reset the parser before starting a new generation
         streamingParserRef.current.reset();
         setIsGeneratingPresentation(true);
+
+        const requestBody = {
+          title: presentationInput ?? currentPresentationTitle ?? "",
+          outline,
+          language,
+          tone: presentationStyle,
+          model: selectedTextModel,
+        };
+
+        // 🔍 添加调试信息 - 检查发送到后端的请求体
+        console.log(
+          "🔍 [DEBUG] 发送到后端的请求体:",
+          JSON.stringify(requestBody, null, 2)
+        );
 
         const response = await fetch("/api/presentation/generate", {
           method: "POST",
@@ -178,14 +230,15 @@ export function PresentationGenerationManager() {
             "Content-Type": "application/json",
             ...authClient.getAuthHeaders(),
           },
-          body: JSON.stringify({
-            title: presentationInput ?? currentPresentationTitle ?? "",
-            outline,
-            language,
-            tone: presentationStyle,
-            model: selectedTextModel,
-          }),
+          body: JSON.stringify(requestBody),
         });
+
+        // 🔍 添加调试信息 - 检查API响应
+        console.log("🔍 [DEBUG] API响应状态:", response.status);
+        console.log(
+          "🔍 [DEBUG] API响应头:",
+          Object.fromEntries(response.headers.entries())
+        );
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -227,6 +280,12 @@ export function PresentationGenerationManager() {
         const finalSlides = streamingParserRef.current.getAllSlides();
         setSlides(finalSlides);
 
+        // 🔍 添加调试信息 - 生成完成
+        console.log(
+          "🔍 [DEBUG] 演示文稿生成完成，生成的幻灯片数量:",
+          finalSlides.length
+        );
+
         // Save slides to presentation
         const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
@@ -242,7 +301,7 @@ export function PresentationGenerationManager() {
               console.error("保存幻灯片失败:", updateResult.message);
               toast.error("保存幻灯片失败: " + updateResult.message);
             } else {
-              console.log("幻灯片保存成功");
+              console.log("🔍 [DEBUG] 幻灯片保存成功");
             }
           } catch (updateError) {
             console.error("更新演示文稿时出错:", updateError);
@@ -250,7 +309,7 @@ export function PresentationGenerationManager() {
           }
         }
       } catch (error) {
-        console.error("Presentation generation error:", error);
+        console.error("❌ [ERROR] Presentation generation error:", error);
         toast.error(
           "Failed to generate presentation: " + (error as Error).message
         );

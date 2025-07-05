@@ -33,7 +33,8 @@ class GenerationService:
         title: str,
         outline: List[str],
         language: str,
-        tone: str = "professional"
+        tone: str = "professional",
+        model: Optional[str] = None
     ) -> AsyncGenerator[str, None]:
         """
         生成XML格式的幻灯片内容 - 兼容前端API
@@ -44,6 +45,7 @@ class GenerationService:
             outline: 大纲列表
             language: 语言
             tone: 语调风格
+            model: 指定使用的AI模型名称
             
         Yields:
             str: 流式返回的XML内容片段
@@ -54,7 +56,9 @@ class GenerationService:
                 "title": title,
                 "outline_count": len(outline),
                 "language": language,
-                "tone": tone
+                "tone": tone,
+                "model": model,
+                "model_source": "用户指定" if model else "系统默认"
             },
             user_id=user_id,
             operation="generate_slides_xml"
@@ -65,10 +69,42 @@ class GenerationService:
             outline_formatted = "\n\n".join(outline)
             slide_count = len(outline)
             
-            # 获取模型配置
-            model_config = self.slide_generator.get_text_model_by_name("GPT-4o") or self.slide_generator.default_text_model
+            # 🔍 修改模型配置获取逻辑 - 优先使用用户指定的模型
+            if model:
+                # 使用用户指定的模型
+                model_config = self.slide_generator.get_text_model_by_name(model)
+                if not model_config:
+                    logger.warning(
+                        message=f"用户指定的模型 '{model}' 不可用，fallback到默认模型",
+                        extra_data={"requested_model": model},
+                        user_id=user_id,
+                        operation="model_fallback"
+                    )
+                    model_config = self.slide_generator.default_text_model
+            else:
+                # 没有指定模型，使用默认模型
+                logger.info(
+                    message="未指定模型，使用默认模型",
+                    user_id=user_id,
+                    operation="use_default_model"
+                )
+                model_config = self.slide_generator.default_text_model
+            
             if not model_config:
                 raise ValueError("没有可用的文本生成模型配置")
+            
+            # 🔍 添加调试信息 - 记录实际使用的模型
+            actual_model_name = model_config.name
+            logger.info(
+                message=f"实际使用的模型: {actual_model_name}",
+                extra_data={
+                    "actual_model": actual_model_name,
+                    "requested_model": model,
+                    "model_provider": model_config.provider
+                },
+                user_id=user_id,
+                operation="model_selection_final"
+            )
             
             # 渲染prompt模板
             system_prompt = self.slide_generator.prompt_manager.render_system_prompt(
@@ -109,55 +145,102 @@ class GenerationService:
                     chunk = response_text[i:i + chunk_size]
                     yield chunk
                     
+            logger.info(
+                message="XML幻灯片内容生成成功",
+                extra_data={
+                    "response_length": len(response_text) if response_text else 0,
+                    "model_used": actual_model_name
+                },
+                user_id=user_id,
+                operation="slides_xml_generation_success"
+            )
+            
         except Exception as e:
             logger.error(
                 message="XML幻灯片生成失败",
-                operation="generate_slides_xml_error",
                 exception=e,
                 extra_data={
                     "title": title,
-                    "outline_count": len(outline)
+                    "requested_model": model,
+                    "exception_type": type(e).__name__,
+                    "exception_message": str(e)
                 },
-                user_id=user_id
+                user_id=user_id,
+                operation="generate_slides_xml_error"
             )
-            # 返回错误信息
-            yield f"Error: {str(e)}"
+            raise
 
     async def generate_outline_markdown(
         self,
         user_id: str,
         prompt: str,
         number_of_cards: int,
-        language: str
+        language: str,
+        model: Optional[str] = None
     ) -> AsyncGenerator[str, None]:
         """
         生成Markdown格式的大纲 - 兼容前端API
         
         Args:
             user_id: 用户ID
-            prompt: 生成提示
+            prompt: 演示文稿主题描述
             number_of_cards: 幻灯片数量
             language: 语言
+            model: 指定使用的AI模型名称
             
         Yields:
-            str: 流式返回的Markdown大纲片段
+            str: 流式返回的Markdown内容片段
         """
         logger.info(
             message="开始生成Markdown大纲",
             extra_data={
-                "prompt": prompt[:100],  # 只记录前100个字符
+                "prompt": prompt[:100],
                 "number_of_cards": number_of_cards,
-                "language": language
+                "language": language,
+                "model": model,
+                "model_source": "用户指定" if model else "系统默认"
             },
             user_id=user_id,
             operation="generate_outline_markdown"
         )
         
         try:
-            # 获取模型配置
-            model_config = self.outline_generator.get_text_model_by_name("GPT-4o-mini") or self.outline_generator.default_text_model
+            # 🔍 修改模型配置获取逻辑 - 优先使用用户指定的模型
+            if model:
+                # 使用用户指定的模型
+                model_config = self.outline_generator.get_text_model_by_name(model)
+                if not model_config:
+                    logger.warning(
+                        message=f"用户指定的模型 '{model}' 不可用，fallback到默认模型",
+                        extra_data={"requested_model": model},
+                        user_id=user_id,
+                        operation="model_fallback"
+                    )
+                    model_config = self.outline_generator.default_text_model
+            else:
+                # 没有指定模型，使用默认模型
+                logger.info(
+                    message="未指定模型，使用默认模型",
+                    user_id=user_id,
+                    operation="use_default_model"
+                )
+                model_config = self.outline_generator.default_text_model
+                
             if not model_config:
                 raise ValueError("没有可用的文本生成模型配置")
+            
+            # 🔍 添加调试信息 - 记录实际使用的模型
+            actual_model_name = model_config.name
+            logger.info(
+                message=f"实际使用的模型: {actual_model_name}",
+                extra_data={
+                    "actual_model": actual_model_name,
+                    "requested_model": model,
+                    "model_provider": model_config.provider
+                },
+                user_id=user_id,
+                operation="model_selection_final"
+            )
             
             # 渲染prompt模板
             system_prompt = self.outline_generator.prompt_manager.render_system_prompt(
@@ -196,19 +279,30 @@ class GenerationService:
                     chunk = response_text[i:i + chunk_size]
                     yield chunk
                     
+            logger.info(
+                message="Markdown大纲生成成功",
+                extra_data={
+                    "response_length": len(response_text) if response_text else 0,
+                    "model_used": actual_model_name
+                },
+                user_id=user_id,
+                operation="outline_markdown_generation_success"
+            )
+            
         except Exception as e:
             logger.error(
                 message="Markdown大纲生成失败",
-                operation="generate_outline_markdown_error",
                 exception=e,
                 extra_data={
                     "prompt": prompt[:100],
-                    "number_of_cards": number_of_cards
+                    "requested_model": model,
+                    "exception_type": type(e).__name__,
+                    "exception_message": str(e)
                 },
-                user_id=user_id
+                user_id=user_id,
+                operation="generate_outline_markdown_error"
             )
-            # 返回错误信息
-            yield f"Error: {str(e)}"
+            raise
 
     async def generate_image(
         self,
@@ -239,19 +333,27 @@ class GenerationService:
         
         try:
             # 使用图像生成器
-            result = await self.image_generator.generate_image(
-                prompt=image_request.prompt,
-                model=image_request.model,
-                width=image_request.width,
-                height=image_request.height,
-                user_id=user_id
+            size = f"{image_request.width}x{image_request.height}" if image_request.width and image_request.height else None
+            image_url = await self.image_generator.generate_image(
+                image_prompt=image_request.prompt,
+                model_name=image_request.model,
+                quality=image_request.quality,
+                size=size,
+                theme_prompt=image_request.theme_prompt
             )
+            
+            # 构造返回结果
+            result = {
+                "image_id": None,  # 暂时没有image_id
+                "url": image_url,
+                "status": "success" if image_url else "failed"
+            }
             
             logger.info(
                 message="图像生成成功",
                 extra_data={
                     "image_id": result.get("image_id"),
-                    "url": result.get("url", "")[:100]  # 只记录URL前100个字符
+                    "url": image_url[:100] if image_url else ""  # 只记录URL前100个字符
                 },
                 user_id=user_id,
                 operation="generate_image_success"

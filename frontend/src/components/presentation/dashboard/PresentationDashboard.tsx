@@ -1,19 +1,20 @@
 "use client";
 
-import { Wand2, Plus } from "lucide-react";
+import { createEmptyPresentation } from "@/app/_actions/presentation/presentationActions";
 import { Button } from "@/components/ui/button";
 import { usePresentationState } from "@/states/presentation-state";
+import { Plus, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { toast } from "sonner";
-import { PresentationInput } from "./PresentationInput";
+import { ModelSelector } from "../outline/ModelSelector";
 import { PresentationControls } from "./PresentationControls";
+import { PresentationExamples } from "./PresentationExamples";
+import { PresentationHeader } from "./PresentationHeader";
+import { PresentationInput } from "./PresentationInput";
+import { PresentationsSidebar } from "./PresentationsSidebar";
 import { PresentationTemplates } from "./PresentationTemplates";
 import { RecentPresentations } from "./RecentPresentations";
-import { PresentationExamples } from "./PresentationExamples";
-import { PresentationsSidebar } from "./PresentationsSidebar";
-import { useEffect } from "react";
-import { PresentationHeader } from "./PresentationHeader";
-import { createEmptyPresentation } from "@/app/_actions/presentation/presentationActions";
 
 export function PresentationDashboard() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export function PresentationDashboard() {
 
     try {
       const result = await createEmptyPresentation(
-        presentationInput.substring(0, 50) || "Untitled Presentation"
+        presentationInput.substring(0, 50) ?? "Untitled Presentation"
       );
 
       if (result.success && result.presentation) {
@@ -56,7 +57,7 @@ export function PresentationDashboard() {
         router.push(`/presentation/generate/${result.presentation.id}`);
       } else {
         setIsGeneratingOutline(false);
-        toast.error(result.message || "Failed to create presentation");
+        toast.error(result.message ?? "Failed to create presentation");
       }
     } catch (error) {
       setIsGeneratingOutline(false);
@@ -77,7 +78,7 @@ export function PresentationDashboard() {
         router.push(`/presentation/generate/${result.presentation.id}`);
       } else {
         setIsGeneratingOutline(false);
-        toast.error(result.message || "Failed to create presentation");
+        toast.error(result.message ?? "Failed to create presentation");
       }
     } catch (error) {
       setIsGeneratingOutline(false);
@@ -94,7 +95,15 @@ export function PresentationDashboard() {
 
         <div className="space-y-8">
           <PresentationInput />
-          <PresentationControls />
+
+          {/* 模型选择器和控件组 */}
+          <div className="flex items-center gap-4">
+            <ModelSelector shouldShowLabel={false} />
+            <div className="flex items-center gap-4">
+              <PresentationControls shouldShowLabel={false} />
+            </div>
+          </div>
+
           <div className="flex items-center justify-end">
             <div className="flex items-center gap-2">
               <Button
