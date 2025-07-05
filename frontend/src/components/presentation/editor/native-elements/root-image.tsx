@@ -1,25 +1,25 @@
 "use client";
 
-import { cn } from "@udecode/cn";
-import { ImagePlugin } from "@udecode/plate-media/react";
-import { usePresentationState } from "@/states/presentation-state";
-import { Spinner } from "@/components/ui/spinner";
-import { useEffect, useId, useRef, useState } from "react";
-import { DndPlugin, type DragItemNode } from "@udecode/plate-dnd";
-import { type DragSourceMonitor } from "react-dnd";
-import { PresentationImageEditor } from "./presentation-image-editor";
-import { Trash2 } from "lucide-react";
+import { generateImageAction } from "@/app/_actions/image/generate";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
+import { usePresentationState } from "@/states/presentation-state";
+import { cn } from "@udecode/cn";
 import { useEditorRef } from "@udecode/plate-core/react";
-import { generateImageAction } from "@/app/_actions/image/generate";
+import { DndPlugin, type DragItemNode } from "@udecode/plate-dnd";
+import { ImagePlugin } from "@udecode/plate-media/react";
+import { Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { type DragSourceMonitor } from "react-dnd";
 import { type PlateSlide } from "../../utils/parser";
 import { useDraggable } from "../dnd/hooks/useDraggable";
+import { PresentationImageEditor } from "./presentation-image-editor";
 
 export default function RootImage({
   image,
@@ -64,7 +64,7 @@ export default function RootImage({
     setError(undefined);
     try {
       const result = await generateImageAction(prompt, imageModel);
-      if (result.image?.url) {
+      if (result.success && result.image?.url) {
         const newImageUrl = result.image.url;
         setImageUrl(newImageUrl);
 

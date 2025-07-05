@@ -188,6 +188,8 @@ class ImageGenerationRequest(BaseModel):
     ai_model_name: Optional[str] = Field(None, description="AI模型名称")
     quality: Optional[str] = Field("standard", description="图片质量")
     size: Optional[str] = Field("1024x1024", description="图片尺寸")
+    width: Optional[int] = Field(1024, description="图片宽度")
+    height: Optional[int] = Field(1024, description="图片高度")
     theme_prompt: Optional[str] = Field(None, description="主题提示词")
 
     model_config = ConfigDict(from_attributes=True)

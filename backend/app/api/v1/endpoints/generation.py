@@ -227,13 +227,12 @@ async def generate_image_api(
     try:
         image_gen_request = ImageGenerationRequest(
             prompt=image_request["prompt"],
-            model=image_request["model"],
+            ai_model_name=image_request["model"],  # 将model映射到ai_model_name
             width=image_request.get("width", 1024),
             height=image_request.get("height", 768),
             quality=image_request.get("quality", "standard"),
             size=image_request.get("size", "1024x768"),
-            theme_prompt=image_request.get("theme_prompt"),
-            ai_model_name=image_request.get("ai_model_name", "FLUX.1-schnell")
+            theme_prompt=image_request.get("theme_prompt")
         )
     except Exception as e:
         raise HTTPException(
@@ -245,7 +244,7 @@ async def generate_image_api(
         message="图像生成请求",
         extra_data={
             "prompt": image_gen_request.prompt[:100],
-            "model": image_gen_request.model,
+            "model": image_gen_request.ai_model_name,
             "width": image_gen_request.width,
             "height": image_gen_request.height
         },

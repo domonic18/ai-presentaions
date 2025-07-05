@@ -323,7 +323,7 @@ class GenerationService:
             message="开始生成图像",
             extra_data={
                 "prompt": image_request.prompt[:100],  # 只记录前100个字符
-                "model": image_request.model,
+                "model": image_request.ai_model_name,
                 "width": image_request.width,
                 "height": image_request.height
             },
@@ -336,7 +336,7 @@ class GenerationService:
             size = f"{image_request.width}x{image_request.height}" if image_request.width and image_request.height else None
             image_url = await self.image_generator.generate_image(
                 image_prompt=image_request.prompt,
-                model_name=image_request.model,
+                model_name=image_request.ai_model_name,
                 quality=image_request.quality,
                 size=size,
                 theme_prompt=image_request.theme_prompt
@@ -368,7 +368,7 @@ class GenerationService:
                 exception=e,
                 extra_data={
                     "prompt": image_request.prompt[:100],
-                    "model": image_request.model
+                    "model": image_request.ai_model_name
                 },
                 user_id=user_id
             )

@@ -1,7 +1,4 @@
-import {
-  generateImageAction,
-  type ImageModelList,
-} from "@/app/_actions/image/generate";
+import { generateImageAction } from "@/app/_actions/image/generate";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,38 +9,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { usePresentationState } from "@/states/presentation-state";
 import { insertNodes } from "@udecode/plate-common";
 import { useEditorRef } from "@udecode/plate-core/react";
 import { ImagePlugin } from "@udecode/plate-media/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ImageModelSelector } from "../../presentation/theme/ImageModelSelector";
 import { FloatingInput } from "./input";
-const MODEL_OPTIONS = [
-  {
-    label: "DALL-E 3",
-    value: "dall-e-3",
-  },
-  {
-    label: "DALL-E 2",
-    value: "dall-e-2",
-  },
-  {
-    label: "Midjourney",
-    value: "midjourney",
-  },
-  {
-    label: "Stable Diffusion",
-    value: "stable-diffusion",
-  },
-];
 
 export function GenerateImageDialogContent({
   setOpen,
@@ -56,8 +29,7 @@ export function GenerateImageDialogContent({
 }) {
   const editor = useEditorRef();
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] =
-    useState<ImageModelList>("dall-e-3");
+  const { imageModel } = usePresentationState();
 
   const generateImage = async () => {
     if (!prompt.trim()) {
@@ -68,17 +40,21 @@ export function GenerateImageDialogContent({
     setIsGenerating(true);
 
     try {
-      const result = await generateImageAction(prompt, selectedModel);
+      const result = await generateImageAction(prompt, imageModel);
 
-      if (!result.success || !result.image) {
+      if (!result.success) {
         throw new Error(result.error ?? "Failed to generate image");
       }
 
-      // 临时使用占位符图片，等待实际API实现
+      if (!result.image) {
+        throw new Error("No image data received");
+      }
+
+      // 使用真正生成的图片URL
       insertNodes(editor, {
         children: [{ text: "" }],
         type: ImagePlugin.key,
-        url: "https://via.placeholder.com/800x600/f0f0f0/999999?text=Generated+Image",
+        url: result.image.url,
         query: prompt,
       });
 
@@ -130,33 +106,22 @@ export function GenerateImageDialogContent({
       </div>
 
       <AlertDialogFooter>
-        <Select
-          value={selectedModel}
-          onValueChange={(value) => setSelectedModel(value as ImageModelList)}
-          disabled={isGenerating}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a model" />
-          </SelectTrigger>
-          <SelectContent>
-            {MODEL_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex gap-2">
-          <AlertDialogCancel disabled={isGenerating}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              void generateImage();
-            }}
-            disabled={isGenerating}
-          >
-            {isGenerating ? "Generating..." : "Generate"}
-          </AlertDialogAction>
+        <div className="w-full space-y-4">
+          <ImageModelSelector shouldShowLabel={false} />
+          <div className="flex gap-2">
+            <AlertDialogCancel disabled={isGenerating}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void generateImage();
+              }}
+              disabled={isGenerating}
+            >
+              {isGenerating ? "Generating..." : "Generate"}
+            </AlertDialogAction>
+          </div>
         </div>
       </AlertDialogFooter>
     </>

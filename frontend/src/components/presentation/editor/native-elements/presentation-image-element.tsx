@@ -1,10 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
-import { cn, withRef } from "@udecode/cn";
-import { setNode, useEditorRef, withHOC } from "@udecode/plate-common/react";
-import { Image, ImagePlugin, useMediaState } from "@udecode/plate-media/react";
-import { ResizableProvider } from "@udecode/plate-resizable";
+import { generateImageAction } from "@/app/_actions/image/generate";
 import { MediaPopover } from "@/components/text-editor/plate-ui/media-popover";
 import { PlateElement } from "@/components/text-editor/plate-ui/plate-element";
 import {
@@ -12,13 +8,17 @@ import {
   ResizeHandle,
   mediaResizeHandleVariants,
 } from "@/components/text-editor/plate-ui/resizable";
-import { type TImageElement } from "@udecode/plate-media";
 import { Spinner } from "@/components/ui/spinner";
-import { usePresentationState } from "@/states/presentation-state";
-import { PresentationImageEditor } from "./presentation-image-editor";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
+import { usePresentationState } from "@/states/presentation-state";
+import { cn, withRef } from "@udecode/cn";
+import { setNode, useEditorRef, withHOC } from "@udecode/plate-common/react";
+import { type TImageElement } from "@udecode/plate-media";
+import { Image, ImagePlugin, useMediaState } from "@udecode/plate-media/react";
+import { ResizableProvider } from "@udecode/plate-resizable";
+import React, { useEffect, useRef, useState } from "react";
 import { useDraggable } from "../dnd/hooks/useDraggable";
-import { generateImageAction } from "@/app/_actions/image/generate";
+import { PresentationImageEditor } from "./presentation-image-editor";
 
 export interface PresentationImageElementProps {
   className?: string;
@@ -62,13 +62,7 @@ export const PresentationImageElement = withHOC(
         try {
           hasHandledGenerationRef.current = true;
           const result = await generateImageAction(prompt, imageModel);
-          if (
-            result &&
-            typeof result === "object" &&
-            "success" in result &&
-            result.success === true &&
-            result.image?.url
-          ) {
+          if (result.success && result.image?.url) {
             const newImageUrl = result.image.url;
             setImageUrl(newImageUrl);
 

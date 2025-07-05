@@ -1,32 +1,24 @@
-import { useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { usePresentationState } from "@/states/presentation-state";
 import {
-  RefreshCw,
+  AlertCircle,
   Download,
+  ImageIcon,
+  RefreshCw,
   Trash2,
   Wand2,
-  ImageIcon,
-  AlertCircle,
 } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { usePresentationState } from "@/states/presentation-state";
-import { IMAGE_MODELS } from "../../theme/ThemeSettings";
-import { type ImageModelList } from "@/app/_actions/image/generate";
+import { useState } from "react";
+import { ImageModelSelector } from "../../theme/ImageModelSelector";
 
 export interface PresentationImageEditorProps {
   open: boolean;
@@ -73,35 +65,28 @@ export const PresentationImageEditor = ({
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
-          {/* Error message */}
-          {error && (
-            <Alert variant="destructive">
+          {/* Error Display */}
+          {(error ?? localError) && (
+            <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{error ?? localError}</AlertDescription>
             </Alert>
           )}
 
-          {/* Validation error */}
-          {localError && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{localError}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* Image preview */}
-          <div className="relative overflow-hidden rounded-md border border-border bg-muted">
-            {isGenerating ? (
-              <div className="flex h-60 items-center justify-center">
-                <div className="flex flex-col items-center gap-2">
-                  <Spinner className="h-6 w-6" />
-                  <span className="text-sm text-muted-foreground">
-                    Generating image...
-                  </span>
-                </div>
+          {/* Loading State */}
+          {isGenerating && (
+            <div className="space-y-4">
+              <div className="h-60 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+              <div className="text-center text-sm text-gray-500">
+                Generating your image...
               </div>
-            ) : imageUrl ? (
+            </div>
+          )}
+
+          {/* Image Display */}
+          <div className="space-y-4">
+            {imageUrl ? (
               <div className="relative">
                 {/* 
                 eslint-disable-next-line @next/next/no-img-element */}
@@ -151,23 +136,7 @@ export const PresentationImageEditor = ({
 
           {/* Image Model Selection */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">Image Model</label>
-            <Select
-              value={imageModel}
-              onValueChange={(value) => setImageModel(value as ImageModelList)}
-              disabled={isGenerating}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select image model" />
-              </SelectTrigger>
-              <SelectContent>
-                {IMAGE_MODELS.map((model) => (
-                  <SelectItem key={model.value} value={model.value}>
-                    {model.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ImageModelSelector shouldShowLabel={true} />
           </div>
 
           {/* Action Buttons */}

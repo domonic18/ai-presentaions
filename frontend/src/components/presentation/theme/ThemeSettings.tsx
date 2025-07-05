@@ -1,25 +1,11 @@
-import { type ImageModelList } from "@/app/_actions/image/generate";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { type Themes, themes } from "@/lib/presentation/themes";
 import { cn } from "@/lib/utils";
 import { usePresentationState } from "@/states/presentation-state";
 import { useTheme } from "next-themes";
+import { ImageModelSelector } from "./ImageModelSelector";
 import { ThemeModal } from "./ThemeModal";
-
-export const IMAGE_MODELS: { value: ImageModelList; label: string }[] = [
-  { value: "dall-e-3", label: "DALL-E 3" },
-  { value: "dall-e-2", label: "DALL-E 2" },
-  { value: "midjourney", label: "Midjourney" },
-  { value: "stable-diffusion", label: "Stable Diffusion" },
-];
 
 const PRESENTATION_STYLES = [
   { value: "professional", label: "Professional" },
@@ -30,68 +16,50 @@ const PRESENTATION_STYLES = [
 ];
 
 export function ThemeSettings() {
-  const { theme, setTheme, imageModel, setImageModel } = usePresentationState();
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const { theme: systemTheme } = useTheme();
+  const {
+    theme,
+    setTheme,
+    customThemeData,
+    isThemeCreatorOpen,
+    setIsThemeCreatorOpen,
+  } = usePresentationState();
 
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label className="text-sm font-medium">Theme & Layout</Label>
-          <ThemeModal>
-            <Button variant={"link"}>More Themes</Button>
-          </ThemeModal>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Label className="text-sm font-medium">演示主题</Label>
+        <div className="grid grid-cols-2 gap-4">
           {Object.entries(themes).map(([key, themeOption]) => {
-            const modeColors = isDark
-              ? themeOption.colors.dark
-              : themeOption.colors.light;
-            const modeShadows = isDark
-              ? themeOption.shadows.dark
-              : themeOption.shadows.light;
+            const isSelected = theme === key;
+            const mode = systemTheme === "dark" ? "dark" : "light";
+            const modeColors = themeOption.colors[mode];
 
             return (
               <button
                 key={key}
                 onClick={() => setTheme(key as Themes)}
                 className={cn(
-                  "group relative space-y-2 rounded-lg border p-4 text-left transition-all",
-                  theme === key
-                    ? "border-primary bg-primary/5"
-                    : "border-muted hover:border-primary/50 hover:bg-muted/50"
+                  "relative overflow-hidden rounded-lg border-2 p-4 text-left transition-all hover:shadow-md",
+                  isSelected
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-border hover:border-primary/50"
                 )}
                 style={{
-                  borderRadius: themeOption.borderRadius,
-                  boxShadow: modeShadows.card,
-                  transition: themeOption.transitions.default,
-                  backgroundColor:
-                    theme === key
-                      ? `${modeColors.primary}${isDark ? "15" : "08"}`
-                      : isDark
-                        ? "rgba(0,0,0,0.3)"
-                        : "rgba(255,255,255,0.9)",
+                  backgroundColor: modeColors.background,
+                  color: modeColors.text,
                 }}
               >
-                <div
-                  className="font-medium"
-                  style={{
-                    color: modeColors.heading,
-                    fontFamily: themeOption.fonts.heading,
-                  }}
-                >
-                  {themeOption.name}
+                <div className="mb-3">
+                  <h3 className="font-semibold text-sm">{themeOption.name}</h3>
+                  <p
+                    className="text-xs mt-1"
+                    style={{ color: modeColors.muted }}
+                  >
+                    {themeOption.description}
+                  </p>
                 </div>
-                <div
-                  className="text-sm"
-                  style={{
-                    color: modeColors.text,
-                    fontFamily: themeOption.fonts.body,
-                  }}
-                >
-                  {themeOption.description}
-                </div>
+
                 <div className="flex gap-2">
                   {[
                     modeColors.primary,
@@ -121,39 +89,24 @@ export function ThemeSettings() {
       </div>
 
       <div className="space-y-4">
-        <Label className="text-sm font-medium">Image Generation Model</Label>
-        <Select
-          value={imageModel || "dall-e-3"}
-          onValueChange={(value) => setImageModel(value as ImageModelList)}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select image model" />
-          </SelectTrigger>
-          <SelectContent>
-            {IMAGE_MODELS.map((model) => (
-              <SelectItem key={model.value} value={model.value}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ImageModelSelector shouldShowLabel={true} />
       </div>
 
-      <div className="space-y-4">
-        <Label className="text-sm font-medium">Presentation Style</Label>
-        <Select defaultValue="professional">
-          <SelectTrigger>
-            <SelectValue placeholder="Select style" />
-          </SelectTrigger>
-          <SelectContent>
-            {PRESENTATION_STYLES.map((style) => (
-              <SelectItem key={style.value} value={style.value}>
-                {style.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex justify-center">
+        <Button
+          variant="outline"
+          onClick={() => setIsThemeCreatorOpen(true)}
+          className="w-full"
+        >
+          创建自定义主题
+        </Button>
       </div>
+
+      {isThemeCreatorOpen && (
+        <ThemeModal>
+          <div />
+        </ThemeModal>
+      )}
     </div>
   );
 }

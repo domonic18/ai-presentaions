@@ -1,7 +1,7 @@
-"use server";
+"use client";
 
 import { API_ENDPOINTS } from "@/lib/api-config";
-import { cookies } from "next/headers";
+import { authClient } from "@/lib/auth/auth-client";
 
 export type ImageModelList =
   | "dall-e-3"
@@ -9,19 +9,37 @@ export type ImageModelList =
   | "midjourney"
   | "stable-diffusion";
 
+// 定义返回值类型
+interface ImageGenerationSuccess {
+  success: true;
+  image: {
+    url: string;
+    id: string;
+    prompt: string;
+  };
+}
+
+interface ImageGenerationError {
+  success: false;
+  error: string;
+}
+
+export type ImageGenerationResult =
+  | ImageGenerationSuccess
+  | ImageGenerationError;
+
 export async function generateImageAction(
   prompt: string,
   model: ImageModelList = "dall-e-3"
-) {
+): Promise<ImageGenerationResult> {
   try {
     // 🔍 添加调试信息 - 图像生成开始
     console.log("🔍 [DEBUG] generateImageAction - 开始生成图像");
     console.log("🔍 [DEBUG] Prompt:", prompt);
     console.log("🔍 [DEBUG] Model:", model);
 
-    // 从cookies获取认证token
-    const cookieStore = cookies();
-    const token = cookieStore.get("auth_token")?.value;
+    // 从authClient获取认证token
+    const token = authClient.getToken();
 
     if (!token) {
       console.error("❌ [ERROR] 未找到认证token");
@@ -56,10 +74,8 @@ export async function generateImageAction(
     const result = await response.json();
     console.log("🔍 [DEBUG] 图像生成成功");
 
-    return {
-      success: true,
-      image: result,
-    };
+    // 直接返回后端的响应，不再包装一层
+    return result as ImageGenerationSuccess;
   } catch (error) {
     console.error("❌ [ERROR] 图像生成错误:", error);
     return {

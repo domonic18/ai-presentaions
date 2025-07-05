@@ -45,7 +45,7 @@ export const API_ENDPOINTS = {
 
   // 图像生成相关
   IMAGES: {
-    GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
+    GENERATE: `${API_BASE_URL}/api/v1/generate/image`,
   },
 
   // 收藏相关
