@@ -1,4 +1,3 @@
-import { Layout } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -7,6 +6,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePresentationState } from "@/states/presentation-state";
+import { Layout } from "lucide-react";
 
 export function PresentationControls({
   shouldShowLabel = true,
@@ -23,7 +23,7 @@ export function PresentationControls({
   } = usePresentationState();
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="flex items-center gap-4">
       {/* Number of Slides */}
       <div>
         {shouldShowLabel && (

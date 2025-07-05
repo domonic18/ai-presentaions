@@ -44,8 +44,12 @@ export function PresentationGenerationManager() {
     const startOutlineGeneration = async (): Promise<void> => {
       if (!shouldStartOutlineGeneration) return;
 
-      const { presentationInput, language, currentPresentationTitle } =
-        usePresentationState.getState();
+      const {
+        presentationInput,
+        language,
+        currentPresentationTitle,
+        selectedTextModel,
+      } = usePresentationState.getState();
 
       try {
         setIsGeneratingOutline(true);
@@ -59,6 +63,7 @@ export function PresentationGenerationManager() {
           body: JSON.stringify({
             topic: presentationInput ?? currentPresentationTitle ?? "",
             language,
+            selectedTextModel,
           }),
         });
 
@@ -159,6 +164,7 @@ export function PresentationGenerationManager() {
         language,
         presentationStyle,
         currentPresentationTitle,
+        selectedTextModel,
       } = usePresentationState.getState();
 
       try {
@@ -177,6 +183,7 @@ export function PresentationGenerationManager() {
             outline,
             language,
             tone: presentationStyle,
+            model: selectedTextModel,
           }),
         });
 

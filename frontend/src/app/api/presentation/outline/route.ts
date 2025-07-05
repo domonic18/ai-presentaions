@@ -4,7 +4,7 @@ export async function POST(request: NextRequest) {
   try {
     // 获取请求体
     const body = await request.json();
-    const { topic, language } = body;
+    const { topic, language, selectedTextModel } = body;
 
     // 验证必需字段
     if (!topic) {
@@ -28,11 +28,12 @@ export async function POST(request: NextRequest) {
       prompt: topic,
       numberOfCards: 8, // 默认8张幻灯片
       language: language || "中文",
+      model: selectedTextModel, // 添加模型参数
     };
 
     // 转发到后端API
-    const response = await fetch(
-      "http://localhost:8080/api/v1/generate/outline/markdown",
+    const backendResponse = await fetch(
+      `http://localhost:8080/api/v1/generate/outline/markdown`,
       {
         method: "POST",
         headers: {
@@ -43,35 +44,34 @@ export async function POST(request: NextRequest) {
       }
     );
 
-    if (!response.ok) {
-      const errorText = await response.text();
+    if (!backendResponse.ok) {
+      const errorText = await backendResponse.text();
       console.error("Backend outline generation error:", errorText);
       return NextResponse.json(
-        { error: `Backend error: ${errorText}` },
-        { status: response.status }
+        { error: "Backend request failed" },
+        { status: backendResponse.status }
       );
     }
 
-    // 返回流式响应
-    const stream = new ReadableStream({
-      async start(controller) {
-        const reader = response.body?.getReader();
-        if (!reader) {
-          controller.close();
-          return;
-        }
+    // 流式响应代理
+    const reader = backendResponse.body?.getReader();
+    if (!reader) {
+      return NextResponse.json({ error: "No response body" }, { status: 500 });
+    }
 
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+    const stream = new ReadableStream({
+      start(controller) {
+        function pump(): Promise<void> {
+          return reader!.read().then(({ done, value }) => {
+            if (done) {
+              controller.close();
+              return;
+            }
             controller.enqueue(value);
-          }
-        } catch (error) {
-          console.error("Stream reading error:", error);
-        } finally {
-          controller.close();
+            return pump();
+          });
         }
+        return pump();
       },
     });
 
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("API route error:", error);
+    console.error("Outline generation proxy error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

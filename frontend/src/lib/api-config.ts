@@ -63,4 +63,7 @@ export const API_ENDPOINTS = {
   FILES: {
     UPLOAD: `${API_BASE_URL}/api/v1/files/upload`,
   },
+
+  // AI模型相关
+  MODELS: `${API_BASE_URL}/api/v1/models`,
 };

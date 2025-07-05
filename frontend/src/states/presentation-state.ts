@@ -18,6 +18,7 @@ interface PresentationState {
   presentationInput: string;
   imageModel: ImageModelList;
   presentationStyle: string;
+  selectedTextModel: string; // 当前选择的文本模型
   savingStatus: "idle" | "saving" | "saved";
   isPresenting: boolean;
   currentSlideIndex: number;
@@ -51,6 +52,7 @@ interface PresentationState {
   setOutline: (topics: string[]) => void;
   setImageModel: (model: ImageModelList) => void;
   setPresentationStyle: (style: string) => void;
+  setSelectedTextModel: (model: string) => void;
   setSavingStatus: (status: "idle" | "saving" | "saved") => void;
   setIsPresenting: (isPresenting: boolean) => void;
   setCurrentSlideIndex: (index: number) => void;
@@ -94,6 +96,7 @@ export const usePresentationState = create<PresentationState>((set) => ({
   customThemeData: null,
   imageModel: "dall-e-3",
   presentationStyle: "professional",
+  selectedTextModel: "qwen/qwen3-32b", // 默认文本模型
   slides: [], // Now holds the new slide object structure
   savingStatus: "idle",
   isPresenting: false,
@@ -127,6 +130,7 @@ export const usePresentationState = create<PresentationState>((set) => ({
   setOutline: (topics) => set({ outline: topics }),
   setImageModel: (model) => set({ imageModel: model }),
   setPresentationStyle: (style) => set({ presentationStyle: style }),
+  setSelectedTextModel: (model) => set({ selectedTextModel: model }),
   setSavingStatus: (status) => set({ savingStatus: status }),
   setIsPresenting: (isPresenting) => set({ isPresenting }),
   setCurrentSlideIndex: (index) => set({ currentSlideIndex: index }),
@@ -189,7 +193,9 @@ export const usePresentationState = create<PresentationState>((set) => ({
   togglePresentationSelection: (id) =>
     set((state) => ({
       selectedPresentations: state.selectedPresentations.includes(id)
-        ? state.selectedPresentations.filter((p) => p !== id)
+        ? state.selectedPresentations.filter(
+            (presentationId) => presentationId !== id
+          )
         : [...state.selectedPresentations, id],
     })),
 }));
