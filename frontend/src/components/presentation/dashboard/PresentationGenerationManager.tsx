@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
-import { SlideParser } from "@/components/presentation/utils/parser";
+import {
+  SlideParser,
+  type PlateSlide,
+} from "@/components/presentation/utils/parser";
 import { authClient } from "@/lib/auth/auth-client";
 import { usePresentationState } from "@/states/presentation-state";
 
@@ -23,7 +26,7 @@ export function PresentationGenerationManager() {
 
   // Parser instance and RAF references
   const streamingParserRef = useRef(new SlideParser());
-  const slidesBufferRef = useRef<any[]>([]);
+  const slidesBufferRef = useRef<PlateSlide[]>([]);
   const outlineBufferRef = useRef<string[]>([]);
   const slidesRafIdRef = useRef<number | null>(null);
   const outlineRafIdRef = useRef<number | null>(null);
@@ -290,6 +293,18 @@ export function PresentationGenerationManager() {
         const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
           try {
+            // 🔍 添加调试信息 - 检查保存参数
+            console.log("🔍 [DEBUG] 准备保存生成的幻灯片");
+            console.log(
+              "🔍 [DEBUG] Current Presentation ID:",
+              currentPresentationId
+            );
+            console.log("🔍 [DEBUG] Final Slides Length:", finalSlides.length);
+            console.log(
+              "🔍 [DEBUG] Presentation ID Type:",
+              typeof currentPresentationId
+            );
+
             const updateResult = await updatePresentation(
               currentPresentationId,
               {
@@ -307,6 +322,8 @@ export function PresentationGenerationManager() {
             console.error("更新演示文稿时出错:", updateError);
             toast.error("保存幻灯片时出错");
           }
+        } else {
+          console.error("❌ [ERROR] 没有找到当前演示文稿ID");
         }
       } catch (error) {
         console.error("❌ [ERROR] Presentation generation error:", error);

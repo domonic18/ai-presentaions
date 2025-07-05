@@ -1,7 +1,7 @@
-import { useCallback, useRef, useEffect } from "react";
-import debounce from "lodash.debounce";
-import { usePresentationState } from "@/states/presentation-state";
 import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
+import { usePresentationState } from "@/states/presentation-state";
+import debounce from "lodash.debounce";
+import { useCallback, useEffect, useRef } from "react";
 
 interface UseDebouncedSaveOptions {
   /**
@@ -41,19 +41,22 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
         try {
           setSavingStatus("saving");
 
-          await updatePresentation({
-            id: currentPresentationId,
+          // 🔍 添加调试信息 - 检查保存的参数
+          console.log("🔍 [DEBUG] useDebouncedSave - 准备保存演示文稿");
+          console.log("🔍 [DEBUG] Presentation ID:", currentPresentationId);
+          console.log("🔍 [DEBUG] Slides数量:", slides.length);
+
+          await updatePresentation(currentPresentationId, {
             content: {
               slides,
             },
             title: currentPresentationTitle ?? "",
             outline,
             theme,
-            imageModel,
-            presentationStyle,
             language,
           });
 
+          console.log("🔍 [DEBUG] 演示文稿保存成功");
           setSavingStatus("saved");
           // Reset to idle after 2 seconds
           setTimeout(() => {
@@ -98,19 +101,22 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
     try {
       setSavingStatus("saving");
 
-      await updatePresentation({
-        id: currentPresentationId,
+      // 🔍 添加调试信息 - 检查立即保存的参数
+      console.log("🔍 [DEBUG] saveImmediately - 准备立即保存演示文稿");
+      console.log("🔍 [DEBUG] Presentation ID:", currentPresentationId);
+      console.log("🔍 [DEBUG] Slides数量:", slides.length);
+
+      await updatePresentation(currentPresentationId, {
         content: {
           slides,
         },
         title: currentPresentationTitle ?? "",
         outline,
         language,
-        imageModel,
-        presentationStyle,
         theme,
       });
 
+      console.log("🔍 [DEBUG] 演示文稿立即保存成功");
       setSavingStatus("saved");
       // Reset to idle after 2 seconds
       setTimeout(() => {
