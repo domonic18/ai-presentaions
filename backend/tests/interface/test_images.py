@@ -120,11 +120,13 @@ class TestImagesIntegration:
         response = client.post("/images/generate", json=generation_request)
         assert response.status_code == 200
         
-        # 3. 验证响应
-        generated_image = response.json()
-        assert generated_image["prompt"] == generation_request["prompt"]
-        assert "image_url" in generated_image
-        assert "id" in generated_image
+        # 3. 验证响应格式
+        result = response.json()
+        assert result["success"] is True
+        assert "image" in result
+        assert "url" in result["image"]
+        assert "id" in result["image"]
+        assert result["image"]["prompt"] == generation_request["prompt"]
 
     def test_get_images_by_model(self, client: HTTPTestClient, authenticated_user):
         """测试根据模型获取图片列表"""

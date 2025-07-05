@@ -10,7 +10,7 @@ from typing import Dict, Any, List
 
 from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.ai.base.models import ModelConfig
-from app.schemas.presentation import GenerationRequest
+from app.schemas.presentation import PresentationGenerationRequest
 from app.prompts import get_prompt_manager
 
 
@@ -25,20 +25,12 @@ class TestImageGenerationConfig:
         self.prompt_manager = get_prompt_manager()
         
         # 模拟图像生成请求
-        self.sample_generation_request = GenerationRequest(
-            title="商业计划书",
-            description="一份详细的商业计划书演示",
-            input_content="介绍我们的创新产品和市场策略",
+        self.sample_generation_request = PresentationGenerationRequest(
+            title="测试演示文稿",
+            input_content="这是一个测试内容",
             slide_count=5,
-            theme="business",
-            language="zh-CN",
-            generation_options={
-                "include_images": True,
-                "include_charts": False,
-                "text_model": "gpt-4.1",
-                "image_model": "dall-e-3",
-                "temperature": 0.7
-            }
+            theme="default",
+            language="zh-CN"
         )
     
     def test_model_config_loading(self):

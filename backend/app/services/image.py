@@ -2,7 +2,7 @@
 生成图片业务逻辑层
 """
 
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,10 @@ from app.schemas.image import (
     GeneratedImageListResponse,
     ImageGenerationRequest
 )
+from app.services.ai.generators.image_generator import ImageGenerator
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class GeneratedImageService:
@@ -22,6 +26,7 @@ class GeneratedImageService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = GeneratedImageRepository(db)
+        self.image_generator = ImageGenerator()
     
     async def create_generated_image(
         self, 
@@ -158,28 +163,97 @@ class GeneratedImageService:
         self, 
         request: ImageGenerationRequest, 
         user_id: str
-    ) -> GeneratedImageResponse:
-        """生成图片（集成AI生成功能）"""
-        # TODO: 集成实际的AI图片生成服务
-        # 这里应该调用AI服务生成图片，然后保存结果
+    ) -> Dict[str, Any]:
+        """
+        生成图片 - 使用真正的AI生成服务
+        
+        Args:
+            request: 图像生成请求
+            user_id: 用户ID
+            
+        Returns:
+            Dict[str, Any]: 生成结果，包含success、image等字段
+        """
+        logger.info(
+            message="开始生成图像",
+            extra_data={
+                "prompt": request.prompt[:100],
+                "model": request.model_name,
+                "width": request.width,
+                "height": request.height
+            },
+            user_id=user_id,
+            operation="generate_image"
+        )
         
         try:
-            # 模拟生成图片的过程
-            # 实际实现时，这里应该调用AI服务API
-            generated_url = f"https://example.com/generated_image_{request.prompt[:10]}.png"
+            # 使用AI图像生成器
+            size = f"{request.width}x{request.height}" if request.width and request.height else None
+            image_url = await self.image_generator.generate_image(
+                image_prompt=request.prompt,
+                model_name=request.model_name,
+                quality=request.style,  # 使用style作为quality
+                size=size,
+                theme_prompt=None  # image schema中没有theme_prompt字段
+            )
+            
+            if not image_url:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="图像生成失败：未返回有效的图像URL"
+                )
             
             # 创建图片记录
             create_data = GeneratedImageCreate(
                 prompt=request.prompt,
-                image_url=generated_url,
+                image_url=image_url,
                 model_name=request.model_name or "default",
                 width=request.width,
                 height=request.height
             )
             
-            return await self.create_generated_image(create_data, user_id)
+            # 保存到数据库
+            saved_image = await self.create_generated_image(create_data, user_id)
+            
+            # 返回标准格式的结果
+            result = {
+                "success": True,
+                "image": {
+                    "url": image_url,
+                    "id": saved_image.id,
+                    "prompt": request.prompt
+                }
+            }
+            
+            logger.info(
+                message="图像生成成功",
+                extra_data={
+                    "image_id": saved_image.id,
+                    "url": image_url[:100] if image_url else ""
+                },
+                user_id=user_id,
+                operation="generate_image_success"
+            )
+            
+            return result
             
         except Exception as e:
+            logger.error(
+                message="图像生成失败",
+                operation="generate_image_error",
+                exception=e,
+                extra_data={
+                    "prompt": request.prompt[:100],
+                    "model": request.model_name
+                },
+                user_id=user_id
+            )
+            
+            # 如果是HTTPException，直接抛出
+            if isinstance(e, HTTPException):
+                raise e
+            
+            # 其他异常包装为HTTPException
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"生成图片失败: {str(e)}"
