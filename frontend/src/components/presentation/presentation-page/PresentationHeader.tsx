@@ -1,17 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { useAuthStore } from "@/lib/auth/auth-store";
 import { usePresentationState } from "@/states/presentation-state";
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 // Import our new components
+import SideBarDropdown from "@/components/auth/Dropdown";
+import { Brain } from "@/components/ui/icons";
 import { ThemeSelector } from "../theme/ThemeSelector";
-import { ShareButton } from "./buttons/ShareButton";
 import { PresentButton } from "./buttons/PresentButton";
 import { SaveStatus } from "./buttons/SaveStatus";
-import { Brain } from "@/components/ui/icons";
-import SideBarDropdown from "@/components/auth/Dropdown";
+import { ShareButton } from "./buttons/ShareButton";
 
 interface PresentationHeaderProps {
   title?: string;
@@ -19,6 +20,7 @@ interface PresentationHeaderProps {
 
 export default function PresentationHeader({ title }: PresentationHeaderProps) {
   const { currentPresentationTitle, isPresenting } = usePresentationState();
+  const { isAuthenticated } = useAuthStore();
   const [presentationTitle, setPresentationTitle] =
     useState<string>("Presentation");
   const pathname = usePathname();
@@ -51,11 +53,13 @@ export default function PresentationHeader({ title }: PresentationHeaderProps) {
         {/* Save status indicator */}
         <SaveStatus />
 
-        {/* Theme selector - Only in presentation page, not outline */}
-        {isPresentationPage && <ThemeSelector />}
+        {/* Theme selector - Only in presentation page, not outline, and only for authenticated users */}
+        {isPresentationPage && isAuthenticated && <ThemeSelector />}
 
-        {/* Share button - Only in presentation page, not outline */}
-        {isPresentationPage && !isPresenting && <ShareButton />}
+        {/* Share button - Only in presentation page, not outline, and only for authenticated users */}
+        {isPresentationPage && !isPresenting && isAuthenticated && (
+          <ShareButton />
+        )}
 
         {/* Present button - Only in presentation page, not outline */}
         {isPresentationPage && <PresentButton />}

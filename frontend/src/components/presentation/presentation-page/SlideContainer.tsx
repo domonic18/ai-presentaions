@@ -1,12 +1,5 @@
 "use client";
 
-import { GripVertical, Plus, Trash } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { usePresentationState } from "@/states/presentation-state";
-import { type PlateSlide } from "../utils/parser";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,9 +11,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { SlideEditPopover } from "./SlideEditPopover";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { usePresentationState } from "@/states/presentation-state";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, Plus, Trash } from "lucide-react";
 import { nanoid } from "nanoid";
+import { type PlateSlide } from "../utils/parser";
 import { PresentModeHeader } from "./PresentModeHeader";
+import { SlideEditPopover } from "./SlideEditPopover";
 
 interface SlideContainerProps {
   children: React.ReactNode;
@@ -59,6 +59,15 @@ export function SlideContainer({
     transform: CSS.Transform.toString(transform),
     transition,
   };
+
+  // 检查是否为只读模式（分享页面）
+  const isReadOnlyMode = (() => {
+    // 检查URL路径是否包含 '/shared/'
+    if (typeof window !== "undefined") {
+      return window.location.pathname.includes("/shared/");
+    }
+    return false;
+  })();
 
   const addNewSlide = (position: "before" | "after") => {
     const newSlide: PlateSlide = {
@@ -109,7 +118,7 @@ export function SlideContainer({
           className
         )}
       >
-        {!isPresenting && (
+        {!isPresenting && !isReadOnlyMode && (
           <div className="absolute left-4 top-2 z-[100] flex opacity-0 transition-opacity duration-200 group-hover/card-container:opacity-100">
             <Button
               variant="ghost"
@@ -156,7 +165,7 @@ export function SlideContainer({
         {children}
       </div>
 
-      {!isPresenting && (
+      {!isPresenting && !isReadOnlyMode && (
         <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2 opacity-0 transition-opacity duration-200 group-hover/card-container:opacity-100">
           <Button
             variant="outline"

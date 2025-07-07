@@ -365,19 +365,7 @@ export default function SharedPresentationPage() {
     }
   }, [theme, resolvedTheme]);
 
-  // 为了确保只读，我们需要让幻灯片组件知道这是分享模式
-  useEffect(() => {
-    const state = usePresentationState.getState();
-    const originalIsPresenting = state.isPresenting;
-
-    // 设置为演示模式以启用只读
-    state.setIsPresenting(true);
-
-    return () => {
-      // 清理时恢复原始状态
-      state.setIsPresenting(originalIsPresenting);
-    };
-  }, []);
+  // 分享页面默认不进入播放状态，通过readOnly属性确保只读
 
   // 获取当前主题数据
   const currentThemeData = (() => {
@@ -393,12 +381,19 @@ export default function SharedPresentationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-blue-600" />
-          <p className="text-gray-600">正在加载演示文稿...</p>
+      <SharedPresentationLayout themeData={currentThemeData ?? undefined}>
+        <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center">
+          <div className="relative">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          </div>
+          <div className="space-y-2 text-center">
+            <h2 className="text-2xl font-bold">Loading Presentation</h2>
+            <p className="text-muted-foreground">
+              Getting your slides ready...
+            </p>
+          </div>
         </div>
-      </div>
+      </SharedPresentationLayout>
     );
   }
 
@@ -460,31 +455,12 @@ export default function SharedPresentationPage() {
 
   // 渲染完整的只读演示文稿，现在DOM结构与编辑页面完全一致
   return (
-    <>
-      {/* 简化的顶部导航栏 - 移除Theme和Share按钮 */}
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
-        <div className="max-w-full mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-gray-900">
-              📢 {presentation.title} (公开分享)
-            </span>
-          </div>
-          <Link href="/">
-            <Button variant="outline" size="sm">
-              创建我的演示文稿
-            </Button>
-          </Link>
+    <SharedPresentationLayout themeData={currentThemeData ?? undefined}>
+      <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16">
+        <div className="space-y-8">
+          <SharedPresentationSlidesView />
         </div>
-      </header>
-
-      {/* 主要内容区域 - 现在由layout.tsx处理DOM结构 */}
-      <SharedPresentationLayout themeData={currentThemeData ?? undefined}>
-        <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16">
-          <div className="space-y-8">
-            <SharedPresentationSlidesView />
-          </div>
-        </div>
-      </SharedPresentationLayout>
-    </>
+      </div>
+    </SharedPresentationLayout>
   );
 }

@@ -171,8 +171,27 @@ export default function RootImage({
   // Double-click handler for the image
   const handleImageDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+
+    // 检查是否为只读模式（分享页面）
+    const isReadOnlyMode =
+      typeof window !== "undefined" &&
+      window.location.pathname.includes("/shared/");
+
+    // 在只读模式下不打开图片编辑器
+    if (isReadOnlyMode) {
+      return;
+    }
+
     setIsSheetOpen(true);
   };
+
+  // 检查是否为只读模式（分享页面）
+  const isReadOnlyMode = (() => {
+    if (typeof window !== "undefined") {
+      return window.location.pathname.includes("/shared/");
+    }
+    return false;
+  })();
 
   return (
     <>
@@ -198,6 +217,27 @@ export default function RootImage({
                 <p className="text-sm text-muted-foreground">
                   Generating image for &quot;{image.query}&quot;...
                 </p>
+              </div>
+            ) : isReadOnlyMode ? (
+              // 在只读模式下，直接显示图片，不包装在Popover中
+              <div
+                className="relative h-full"
+                onDoubleClick={handleImageDoubleClick}
+              >
+                {/*  eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl ?? image.url}
+                  alt={image.query}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    console.error(
+                      "Image failed to load:",
+                      e,
+                      imageUrl ?? image.url
+                    );
+                    // Optionally set a fallback image or show an error state
+                  }}
+                />
               </div>
             ) : (
               <Popover
@@ -254,23 +294,25 @@ export default function RootImage({
         </div>
       </div>
 
-      {/* Image Editor Sheet */}
-      <PresentationImageEditor
-        open={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
-        imageUrl={imageUrl ?? image.url}
-        prompt={image.query}
-        isGenerating={isGenerating}
-        error={error}
-        onRegenerateWithSamePrompt={() => {
-          if (image.query) {
-            void generateImage(image.query);
-          }
-        }}
-        onGenerateWithNewPrompt={(newPrompt) => {
-          void generateImage(newPrompt);
-        }}
-      />
+      {/* Image Editor Sheet - 只在非只读模式下渲染 */}
+      {!isReadOnlyMode && (
+        <PresentationImageEditor
+          open={isSheetOpen}
+          onOpenChange={setIsSheetOpen}
+          imageUrl={imageUrl ?? image.url}
+          prompt={image.query}
+          isGenerating={isGenerating}
+          error={error}
+          onRegenerateWithSamePrompt={() => {
+            if (image.query) {
+              void generateImage(image.query);
+            }
+          }}
+          onGenerateWithNewPrompt={(newPrompt) => {
+            void generateImage(newPrompt);
+          }}
+        />
+      )}
     </>
   );
 }

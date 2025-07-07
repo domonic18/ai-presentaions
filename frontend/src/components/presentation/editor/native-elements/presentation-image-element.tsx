@@ -139,7 +139,13 @@ export const PresentationImageElement = withHOC(
                     <div
                       className="presentation-image-container"
                       onDoubleClick={() => {
-                        if (!readOnly) {
+                        // 检查是否为只读模式（分享页面）
+                        const isReadOnlyMode =
+                          typeof window !== "undefined" &&
+                          window.location.pathname.includes("/shared/");
+
+                        // 在编辑模式且非只读状态下才打开图片编辑器
+                        if (!readOnly && !isReadOnlyMode) {
                           setIsSheetOpen(true);
                         }
                       }}
