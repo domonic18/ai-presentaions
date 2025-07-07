@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { type ImageModelList } from "@/app/_actions/image/generate";
 import { getModelsByType } from "@/app/_actions/models/modelActions";
 import { usePresentationState } from "@/states/presentation-state";
 
@@ -50,7 +51,7 @@ export function ImageModelSelector({
     console.log("🔍 [DEBUG] 新选择的图像模型:", modelName);
     console.log("🔍 [DEBUG] 之前选择的图像模型:", imageModel);
 
-    setImageModel(modelName as any);
+    setImageModel(modelName as ImageModelList);
 
     const selectedModel = enabledModels.find(
       (model) => model.name === modelName
@@ -82,7 +83,7 @@ export function ImageModelSelector({
     ) {
       const firstModel = enabledModels[0];
       if (firstModel) {
-        setImageModel(firstModel.name as any);
+        setImageModel(firstModel.name as ImageModelList);
       }
     }
   }, [enabledModels, imageModel, setImageModel]);
