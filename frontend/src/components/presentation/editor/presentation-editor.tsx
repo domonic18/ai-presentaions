@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useMemo } from "react";
+import { Editor } from "@/components/text-editor/plate-ui/editor";
+import { withPlaceholders } from "@/components/text-editor/plate-ui/placeholder";
 import { cn, withProps } from "@udecode/cn";
-import { type Value } from "@udecode/plate-common";
 import {
   BoldPlugin,
   ItalicPlugin,
-  UnderlinePlugin,
   StrikethroughPlugin,
+  UnderlinePlugin,
 } from "@udecode/plate-basic-marks/react";
+import { type Value } from "@udecode/plate-common";
 import {
   createPlateEditor,
   ParagraphPlugin,
@@ -16,40 +17,38 @@ import {
 } from "@udecode/plate-common/react";
 import { HEADING_KEYS } from "@udecode/plate-heading";
 import { ImagePlugin } from "@udecode/plate-media/react";
-import { Editor } from "@/components/text-editor/plate-ui/editor";
-import { withPlaceholders } from "@/components/text-editor/plate-ui/placeholder";
 import debounce from "lodash.debounce";
-import { FloatingToolbar } from "@/components/text-editor/plate-ui/floating-toolbar";
-import { FloatingToolbarButtons } from "@/components/text-editor/plate-ui/floating-toolbar-buttons";
+import React, { useEffect, useMemo, useRef } from "react";
+import { PresentationFloatingToolbar } from "./presentation-floating-toolbar";
 
-import { presentationPlugins } from "./plugins";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { basicNodesPlugins } from "@/components/text-editor/plugins/basic-nodes-plugins";
-import { ColumnItemPlugin, ColumnPlugin } from "@udecode/plate-layout/react";
-import { BlockquotePlugin } from "@udecode/plate-block-quote/react";
-import { BlockSelectionPlugin } from "@udecode/plate-selection/react";
+import "@/app/presentation.css";
 import { BlockSelection } from "@/components/text-editor/plate-ui/block-selection";
-import {
-  PresentationHeadingElement,
-  PresentationParagraphElement,
-  PresentationImageElement,
-} from "./native-elements/index";
-import { ColumnGroupElement } from "@/components/text-editor/plate-ui/column-group-element";
 import { BlockquoteElement } from "@/components/text-editor/plate-ui/blockquote-element";
 import { ColumnElement } from "@/components/text-editor/plate-ui/column-element";
-import { PresentationLeafElement } from "./native-elements/presentation-leaf-element";
-import { type PlateSlide } from "../utils/parser";
-import RootImage from "./native-elements/root-image";
-import LayoutImageDrop from "./dnd/components/LayoutImageDrop";
-import { SlashInputPlugin } from "@udecode/plate-slash-command/react";
-import { SlashInputElement } from "@/components/text-editor/plate-ui/slash-input-element";
-import ImageGenerationModel from "@/components/text-editor/plate-ui/image-generation-model";
+import { ColumnGroupElement } from "@/components/text-editor/plate-ui/column-group-element";
 import { FontLoader } from "@/components/text-editor/plate-ui/font-loader";
-import "@/app/presentation.css";
+import ImageGenerationModel from "@/components/text-editor/plate-ui/image-generation-model";
+import { SlashInputElement } from "@/components/text-editor/plate-ui/slash-input-element";
+import { basicNodesPlugins } from "@/components/text-editor/plugins/basic-nodes-plugins";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { BlockquotePlugin } from "@udecode/plate-block-quote/react";
+import { ColumnItemPlugin, ColumnPlugin } from "@udecode/plate-layout/react";
+import { BlockSelectionPlugin } from "@udecode/plate-selection/react";
+import { SlashInputPlugin } from "@udecode/plate-slash-command/react";
+import { type PlateSlide } from "../utils/parser";
+import LayoutImageDrop from "./dnd/components/LayoutImageDrop";
+import {
+  PresentationHeadingElement,
+  PresentationImageElement,
+  PresentationParagraphElement,
+} from "./native-elements/index";
+import { PresentationLeafElement } from "./native-elements/presentation-leaf-element";
+import RootImage from "./native-elements/root-image";
+import { presentationPlugins } from "./plugins";
 
 import "@/components/ui/font-picker.css";
-import "react-fontpicker-ts/dist/index.css";
 import { usePresentationState } from "@/states/presentation-state";
+import "react-fontpicker-ts/dist/index.css";
 const createEditor = () => {
   const editor = createPlateEditor({
     plugins: [...basicNodesPlugins, ...presentationPlugins],
@@ -126,8 +125,15 @@ const PresentationEditor = React.memo(
     isPreview = false,
   }: PresentationEditorProps) => {
     const { isPresenting } = usePresentationState();
-    // Create a unique editor instance
-    const editor = useMemo(() => createEditor(), []);
+    // Create a unique editor instance with stable ID
+    const editor = useMemo(() => {
+      const newEditor = createEditor();
+      // Ensure unique editor ID to prevent conflicts
+      if (!newEditor.id) {
+        newEditor.id = `editor-${slideIndex}-${Math.random().toString(36).substring(2, 9)}`;
+      }
+      return newEditor;
+    }, [slideIndex]);
 
     useEffect(() => {
       if (initialContent) {
@@ -161,6 +167,11 @@ const PresentationEditor = React.memo(
         debouncedOnChange.cancel();
       };
     }, [debouncedOnChange]);
+
+    // Stable check for showing floating toolbar
+    const shouldShowFloatingToolbar = useMemo(() => {
+      return !readOnly && !isPresenting && !isGenerating;
+    }, [readOnly, isPresenting, isGenerating]);
 
     return (
       <TooltipProvider>
@@ -211,11 +222,7 @@ const PresentationEditor = React.memo(
               readOnly={isPreview || isGenerating || readOnly}
             />
 
-            {!readOnly && (
-              <FloatingToolbar>
-                <FloatingToolbarButtons />
-              </FloatingToolbar>
-            )}
+            {shouldShowFloatingToolbar && <PresentationFloatingToolbar />}
 
             {initialContent?.rootImage &&
               initialContent.layoutType !== undefined && (

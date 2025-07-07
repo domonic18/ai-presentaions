@@ -19,6 +19,7 @@ import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
 import PresentationEditor from "@/components/presentation/editor/presentation-editor";
 import { CustomThemeFontLoader } from "@/components/presentation/presentation-page/FontLoader";
 import { SlideContainer } from "@/components/presentation/presentation-page/SlideContainer";
+import { SlidePreviewRenderer } from "@/components/presentation/presentation-page/SlidePreviewRenderer";
 import { type PlateSlide } from "@/components/presentation/utils/parser";
 import { usePresentationSlides } from "@/hooks/presentation/usePresentationSlides";
 import {
@@ -37,7 +38,14 @@ import {
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 
-// 为分享页面创建一个自定义的只读slides view组件
+// 复制PresentationLayout组件的结构，但移除主题和分享按钮
+import { SlidePreview } from "@/components/presentation/presentation-page/SlidePreview";
+import { ThemeBackground } from "@/components/presentation/theme/ThemeBackground";
+import { GripVertical } from "lucide-react";
+import { Resizable } from "re-resizable";
+import { useCallback } from "react";
+
+// 为分享页面创建一个复制PresentationSlidesView的组件
 function SharedPresentationSlidesView() {
   const {
     currentSlideIndex,
@@ -48,9 +56,7 @@ function SharedPresentationSlidesView() {
   } = usePresentationState();
   const { items, sensors, handleDragEnd } = usePresentationSlides();
 
-  // 分享页面禁用自动保存，所以不使用useSlideChangeWatcher
-
-  // Handle keyboard navigation in presentation mode
+  // 分享页面禁用自动保存，但保留键盘导航
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isPresenting) return;
@@ -67,7 +73,6 @@ function SharedPresentationSlidesView() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [nextSlide, previousSlide, isPresenting]);
 
-  // Handle showing header on mouse move
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
       if (event.clientY < 100) {
@@ -118,11 +123,92 @@ function SharedPresentationSlidesView() {
                   />
                 </div>
               </SlideContainer>
+
+              {/* 创建与编辑页面相同的预览组件 */}
+              <SlidePreviewRenderer slideIndex={index} slideId={slide.id}>
+                <PresentationEditor
+                  initialContent={slide}
+                  className="min-h-[300px] border"
+                  id={`preview-${slide.id}`}
+                  isPreview={true}
+                  readOnly={true}
+                  slideIndex={index}
+                  onChange={() => {
+                    // 分享页面预览不需要onChange
+                  }}
+                  isGenerating={false}
+                />
+              </SlidePreviewRenderer>
             </div>
           ))}
         </DndProvider>
       </SortableContext>
     </DndContext>
+  );
+}
+
+// 复制PresentationLayout组件，但移除不需要的功能
+function SharedPresentationLayout({
+  children,
+  themeData,
+}: {
+  children: React.ReactNode;
+  themeData?: ThemeProperties;
+}) {
+  const { currentSlideIndex, setCurrentSlideIndex } = usePresentationState();
+  const [sidebarWidth, setSidebarWidth] = useState(150);
+
+  const { scrollToSlide } = usePresentationSlides();
+
+  const handleSlideClick = useCallback(
+    (index: number) => {
+      setCurrentSlideIndex(index);
+      scrollToSlide(index);
+    },
+    [scrollToSlide, setCurrentSlideIndex]
+  );
+
+  const handleResize = useCallback(
+    (_e: unknown, _direction: unknown, _ref: unknown, d: { width: number }) => {
+      setSidebarWidth((prev) => prev + d.width);
+    },
+    []
+  );
+
+  return (
+    <ThemeBackground className="h-full w-full">
+      {themeData && <CustomThemeFontLoader themeData={themeData} />}
+      <div className="flex h-full">
+        <div className="flex h-full items-center">
+          <Resizable
+            size={{ width: sidebarWidth }}
+            minWidth={100}
+            maxWidth={300}
+            enable={{ right: true }}
+            onResizeStop={handleResize}
+            handleComponent={{
+              right: (
+                <div className="group/resize relative flex h-full w-1 cursor-col-resize bg-border">
+                  <GripVertical className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-muted-foreground opacity-0 group-hover/resize:opacity-100" />
+                </div>
+              ),
+            }}
+          >
+            <div className="h-max max-h-[90vh] overflow-auto">
+              <SlidePreview
+                onSlideClick={handleSlideClick}
+                currentSlideIndex={currentSlideIndex}
+              />
+            </div>
+          </Resizable>
+        </div>
+
+        {/* Main Presentation Content - Scrollable */}
+        <div className="presentation-slides max-h-full flex-1 overflow-auto pb-20">
+          {children}
+        </div>
+      </div>
+    </ThemeBackground>
   );
 }
 
@@ -280,7 +366,6 @@ export default function SharedPresentationPage() {
   }, [theme, resolvedTheme]);
 
   // 为了确保只读，我们需要让幻灯片组件知道这是分享模式
-  // 我们可以临时设置isPresenting为true来实现只读
   useEffect(() => {
     const state = usePresentationState.getState();
     const originalIsPresenting = state.isPresenting;
@@ -373,12 +458,12 @@ export default function SharedPresentationPage() {
     );
   }
 
-  // 渲染完整的只读演示文稿
+  // 渲染完整的只读演示文稿，现在DOM结构与编辑页面完全一致
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* 顶部导航栏 */}
-      <header className="bg-white border-b border-gray-200 px-4 py-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
+    <>
+      {/* 简化的顶部导航栏 - 移除Theme和Share按钮 */}
+      <header className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
+        <div className="max-w-full mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="font-medium text-gray-900">
               📢 {presentation.title} (公开分享)
@@ -392,17 +477,14 @@ export default function SharedPresentationPage() {
         </div>
       </header>
 
-      {/* 主要内容 - 使用主题背景 */}
-      <div className="bg-gradient-to-br from-background to-background/50 min-h-[calc(100vh-4rem)]">
-        {currentThemeData && (
-          <CustomThemeFontLoader themeData={currentThemeData} />
-        )}
-        <div className="mx-auto max-w-[90%] space-y-8 p-8">
+      {/* 主要内容区域 - 现在由layout.tsx处理DOM结构 */}
+      <SharedPresentationLayout themeData={currentThemeData ?? undefined}>
+        <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16">
           <div className="space-y-8">
             <SharedPresentationSlidesView />
           </div>
         </div>
-      </div>
-    </div>
+      </SharedPresentationLayout>
+    </>
   );
 }
