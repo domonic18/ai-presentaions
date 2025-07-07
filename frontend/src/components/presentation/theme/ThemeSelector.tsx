@@ -1,15 +1,9 @@
 "use client";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Palette } from "lucide-react";
-import { useTheme } from "next-themes";
-import { usePresentationState } from "@/states/presentation-state";
-import { cn } from "@/lib/utils";
 import {
-  themes,
-  type Themes,
-  type ThemeProperties,
-} from "@/lib/presentation/themes";
+  getPublicCustomThemes,
+  getUserCustomThemes,
+} from "@/app/_actions/presentation/theme-actions";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -18,26 +12,31 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { useQuery } from "@tanstack/react-query";
-import {
-  getUserCustomThemes,
-  getPublicCustomThemes,
-} from "@/app/_actions/presentation/theme-actions";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  themes,
+  type ThemeProperties,
+  type Themes,
+} from "@/lib/presentation/themes";
+import { cn } from "@/lib/utils";
+import { usePresentationState } from "@/states/presentation-state";
+import { useQuery } from "@tanstack/react-query";
+import { Palette } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useState } from "react";
 import { ThemeCreator } from "./ThemeCreator";
 
 interface CustomTheme {
   id: string;
   name: string;
   description: string | null;
-  themeData: ThemeProperties;
-  isPublic: boolean;
-  logoUrl: string | null;
-  userId: string;
-  user?: {
-    name: string | null;
-  };
+  theme_data: Record<string, unknown>;
+  is_public: boolean;
+  logo_url: string | null;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
 }
 
 type ThemeId = Themes | `custom-${string}`;
@@ -69,7 +68,7 @@ export function ThemeSelector() {
     queryKey: ["userThemes"],
     queryFn: async () => {
       const result = await getUserCustomThemes();
-      return result.success ? (result.themes as CustomTheme[]) : [];
+      return result.success ? (result.data ?? []) : [];
     },
     enabled: isThemeSheetOpen,
   });
@@ -80,9 +79,14 @@ export function ThemeSelector() {
       queryKey: ["publicThemes"],
       queryFn: async () => {
         const result = await getPublicCustomThemes();
-        return result.success ? (result.themes as CustomTheme[]) : [];
+        if (!result.success) {
+          console.error("获取公开主题失败:", result.message);
+          return [];
+        }
+        return result.data ?? [];
       },
       enabled: isThemeSheetOpen,
+      retry: 1,
     });
 
   // Handle theme selection
@@ -114,9 +118,9 @@ export function ThemeSelector() {
           typeof window === "undefined"
             ? undefined
             : typeof document !== "undefined"
-            ? document.querySelector<HTMLElement>(".sheet-container") ??
-              undefined
-            : undefined
+              ? (document.querySelector<HTMLElement>(".sheet-container") ??
+                undefined)
+              : undefined
         }
       >
         <SheetHeader className="mb-5">
@@ -153,7 +157,8 @@ export function ThemeSelector() {
             ) : userThemes.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {userThemes.map((theme) => {
-                  const themeData = theme.themeData;
+                  const themeData =
+                    theme.theme_data as unknown as ThemeProperties;
                   const modeColors = isDark
                     ? themeData.colors.dark
                     : themeData.colors.light;
@@ -239,7 +244,8 @@ export function ThemeSelector() {
             ) : publicThemes.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {publicThemes.map((theme) => {
-                  const themeData = theme.themeData;
+                  const themeData =
+                    theme.theme_data as unknown as ThemeProperties;
                   const modeColors = isDark
                     ? themeData.colors.dark
                     : themeData.colors.light;
@@ -287,7 +293,7 @@ export function ThemeSelector() {
                         {theme.description ?? "Custom theme"}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        By {theme.user?.name ?? "Unknown"}
+                        By {theme.user_id}
                       </div>
                       <div className="flex gap-2">
                         {[
@@ -345,8 +351,8 @@ export function ThemeSelector() {
                       presentationTheme === key
                         ? `${modeColors.primary}${isDark ? "15" : "08"}`
                         : isDark
-                        ? "rgba(0,0,0,0.3)"
-                        : "rgba(255,255,255,0.9)",
+                          ? "rgba(0,0,0,0.3)"
+                          : "rgba(255,255,255,0.9)",
                   }}
                 >
                   <div

@@ -271,12 +271,22 @@ export async function getPublicCustomThemes(): Promise<
   ApiResponse<CustomThemeData[]>
 > {
   try {
+    if (!authClient.isAuthenticated()) {
+      return {
+        success: false,
+        message: "用户未登录",
+      };
+    }
+
+    const headers = authClient.getAuthHeaders();
+
     const response = await fetch(
       `${API_ENDPOINTS.THEMES.BASE}?public_only=true`,
       {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
+          ...headers,
         },
       }
     );

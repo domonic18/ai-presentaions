@@ -2,7 +2,12 @@
 
 import { createCustomTheme } from "@/app/_actions/presentation/theme-actions";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -147,15 +152,12 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
       const themeData = {
         name,
         description,
-        isPublic,
-        logo: logoUrl,
-        themeData: themeStyleData, // Add the theme styling data as nested themeData field
+        is_public: isPublic,
+        logo_url: logoUrl,
+        theme_data: themeStyleData, // 修改为后端API期望的字段名
       };
 
-      const result = (await createCustomTheme(themeData)) as {
-        success: boolean;
-        message?: string;
-      };
+      const result = await createCustomTheme(themeData);
       if (result.success) {
         toast({
           title: "成功",
@@ -208,6 +210,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
         )}
       </DialogTrigger>
       <DialogContent className="h-[60vh] max-w-5xl overflow-auto p-0">
+        <DialogTitle className="sr-only">Create New Theme</DialogTitle>
         <div className="flex h-full flex-col">
           <div className="flex h-[calc(60vh-120px)]">
             {/* Left Side - Controls */}
