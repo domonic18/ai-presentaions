@@ -37,6 +37,7 @@ interface CustomTheme {
   isPublic: boolean;
   logoUrl?: string;
   userId: string;
+  userName?: string;
 }
 
 // 数据转换函数
@@ -81,6 +82,7 @@ function convertToCustomTheme(
       isPublic: backendData.is_public,
       logoUrl: backendData.logo_url,
       userId: backendData.user_id,
+      userName: backendData.user_name,
     };
   } catch (error) {
     console.error("Error converting theme data:", error);
@@ -186,7 +188,7 @@ export function ThemeSelector() {
           )}
         >
           <div className="font-medium">{theme.name}</div>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground h-5 truncate">
             {theme.description ?? "Custom theme"}
           </div>
         </button>
@@ -220,7 +222,7 @@ export function ThemeSelector() {
           {theme.name}
         </div>
         <div
-          className="text-sm"
+          className="text-sm h-5 truncate"
           style={{
             color: modeColors.text,
             fontFamily: themeData.fonts?.body,
@@ -328,13 +330,87 @@ export function ThemeSelector() {
                   const cardElement = renderCustomThemeCard(theme);
                   if (!cardElement) return null;
 
-                  // 为公开主题添加作者信息
+                  // 处理用户名称显示
+                  const displayName = theme.userName ?? "Unknown";
+                  const truncatedName =
+                    displayName.length > 10
+                      ? `${displayName.substring(0, 10)}...`
+                      : displayName;
+
+                  // 为公开主题添加作者信息，修改为卡片内部底部显示
                   return (
                     <div key={theme.id} className="relative">
-                      {cardElement}
-                      <div className="absolute bottom-2 right-2 text-xs text-muted-foreground">
-                        By {theme.userId}
-                      </div>
+                      <button
+                        className="group relative space-y-2 rounded-lg border p-4 pb-8 text-left transition-all border-primary bg-primary/5 w-full"
+                        onClick={() =>
+                          handleThemeSelect(
+                            `custom-${theme.id}`,
+                            theme.themeData
+                          )
+                        }
+                        style={{
+                          borderRadius: theme.themeData.borderRadius,
+                          boxShadow: isDark
+                            ? theme.themeData.shadows?.dark?.card
+                            : theme.themeData.shadows?.light?.card,
+                          transition: theme.themeData.transitions?.default,
+                          backgroundColor: isDark
+                            ? "rgba(0,0,0,0.3)"
+                            : "rgba(255,255,255,0.9)",
+                        }}
+                      >
+                        <div
+                          className="font-medium"
+                          style={{
+                            color: isDark
+                              ? theme.themeData.colors?.dark?.heading
+                              : theme.themeData.colors?.light?.heading,
+                            fontFamily: theme.themeData.fonts?.heading,
+                          }}
+                        >
+                          {theme.name}
+                        </div>
+                        <div
+                          className="text-sm h-5 truncate"
+                          style={{
+                            color: isDark
+                              ? theme.themeData.colors?.dark?.text
+                              : theme.themeData.colors?.light?.text,
+                            fontFamily: theme.themeData.fonts?.body,
+                          }}
+                        >
+                          {theme.description ?? "Custom theme"}
+                        </div>
+                        <div className="flex gap-2">
+                          {[
+                            isDark
+                              ? theme.themeData.colors?.dark?.primary
+                              : theme.themeData.colors?.light?.primary,
+                            isDark
+                              ? theme.themeData.colors?.dark?.secondary
+                              : theme.themeData.colors?.light?.secondary,
+                            isDark
+                              ? theme.themeData.colors?.dark?.accent
+                              : theme.themeData.colors?.light?.accent,
+                          ].map((color, i) => (
+                            <div
+                              key={i}
+                              className="h-4 w-4 rounded-full ring-1 ring-inset ring-white/10"
+                              style={{ backgroundColor: color }}
+                            />
+                          ))}
+                        </div>
+                        <div
+                          className="absolute bottom-2 left-2 text-xs bg-background/80 px-1.5 py-0.5 rounded"
+                          style={{
+                            color: isDark
+                              ? theme.themeData.colors?.dark?.muted
+                              : theme.themeData.colors?.light?.muted,
+                          }}
+                        >
+                          By {truncatedName}
+                        </div>
+                      </button>
                     </div>
                   );
                 })}

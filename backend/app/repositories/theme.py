@@ -6,6 +6,7 @@ from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
 from sqlalchemy.sql.functions import count
+from sqlalchemy.orm import selectinload
 
 from app.models import CustomTheme
 from app.schemas.theme import CustomThemeCreate, CustomThemeUpdate
@@ -46,7 +47,11 @@ class CustomThemeRepository(BaseRepository):
     
     async def get_custom_theme_by_id(self, theme_id: str) -> Optional[CustomTheme]:
         """根据ID获取自定义主题"""
-        stmt = select(CustomTheme).where(CustomTheme.id == theme_id)
+        stmt = (
+            select(CustomTheme)
+            .where(CustomTheme.id == theme_id)
+            .options(selectinload(CustomTheme.user))
+        )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
     
@@ -94,6 +99,7 @@ class CustomThemeRepository(BaseRepository):
         stmt = (
             select(CustomTheme)
             .where(CustomTheme.user_id == user_id)
+            .options(selectinload(CustomTheme.user))
             .order_by(CustomTheme.updated_at.desc())
             .offset(skip)
             .limit(limit)
@@ -116,10 +122,11 @@ class CustomThemeRepository(BaseRepository):
         limit: int = 10
     ) -> tuple[List[CustomTheme], int]:
         """获取公开的自定义主题列表"""
-        # 构建查询条件
+        # 构建查询条件，加载用户关系以获取用户名称
         stmt = (
             select(CustomTheme)
             .where(CustomTheme.is_public == True)
+            .options(selectinload(CustomTheme.user))
             .order_by(CustomTheme.updated_at.desc())
             .offset(skip)
             .limit(limit)

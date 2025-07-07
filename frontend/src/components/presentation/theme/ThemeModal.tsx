@@ -31,9 +31,7 @@ interface CustomTheme {
   isPublic: boolean;
   logoUrl?: string;
   userId: string;
-  user?: {
-    name: string;
-  };
+  userName?: string;
 }
 
 // 数据转换函数
@@ -78,6 +76,7 @@ function convertToCustomTheme(
       isPublic: backendData.is_public,
       logoUrl: backendData.logo_url,
       userId: backendData.user_id,
+      userName: backendData.user_name,
     };
   } catch (error) {
     console.error("Error converting theme data:", error);
@@ -162,23 +161,39 @@ export function ThemeModal({ children }: { children?: ReactNode }) {
       ? themeData.shadows?.dark
       : themeData.shadows?.light;
 
+    // 处理用户名称显示
+    let authorElement: React.ReactNode = null;
+    if (showAuthor) {
+      const displayName = theme.userName ?? "Unknown";
+      const truncatedName =
+        displayName.length > 7
+          ? `${displayName.substring(0, 7)}...`
+          : displayName;
+      authorElement = (
+        <div
+          className="absolute bottom-2 left-2 text-xs bg-background/80 px-1.5 py-0.5 rounded"
+          style={{
+            color: modeColors?.muted,
+          }}
+        >
+          By {truncatedName}
+        </div>
+      );
+    }
+
     // 如果必要的数据不存在，返回一个简化的卡片
     if (!modeColors || !modeShadows) {
       return (
         <button
           key={theme.id}
           onClick={() => handleSelectTheme(theme)}
-          className="group relative space-y-2 rounded-lg border p-4 text-left transition-all hover:border-primary/50 hover:bg-muted/50"
+          className="group relative space-y-2 rounded-lg border p-4 pb-8 text-left transition-all hover:border-primary/50 hover:bg-muted/50 w-full"
         >
           <div className="font-medium">{theme.name}</div>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground h-5 truncate">
             {theme.description ?? "Custom theme"}
           </div>
-          {showAuthor && (
-            <div className="text-xs text-muted-foreground">
-              By {theme.user?.name ?? "Unknown"}
-            </div>
-          )}
+          {authorElement}
         </button>
       );
     }
@@ -187,7 +202,7 @@ export function ThemeModal({ children }: { children?: ReactNode }) {
       <button
         key={theme.id}
         onClick={() => handleSelectTheme(theme)}
-        className="group relative space-y-2 rounded-lg border p-4 text-left transition-all hover:border-primary/50 hover:bg-muted/50"
+        className="group relative space-y-2 rounded-lg border p-4 pb-8 text-left transition-all hover:border-primary/50 hover:bg-muted/50 w-full"
         style={{
           borderRadius: themeData.borderRadius,
           boxShadow: modeShadows.card,
@@ -205,7 +220,7 @@ export function ThemeModal({ children }: { children?: ReactNode }) {
           {theme.name}
         </div>
         <div
-          className="text-sm"
+          className="text-sm h-5 truncate"
           style={{
             color: modeColors.text,
             fontFamily: themeData.fonts?.body,
@@ -213,11 +228,7 @@ export function ThemeModal({ children }: { children?: ReactNode }) {
         >
           {theme.description ?? "Custom theme"}
         </div>
-        {showAuthor && (
-          <div className="text-xs text-muted-foreground">
-            By {theme.user?.name ?? "Unknown"}
-          </div>
-        )}
+        {authorElement}
         <div className="flex gap-2">
           {[modeColors.primary, modeColors.secondary, modeColors.accent].map(
             (color, i) => (

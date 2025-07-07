@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CustomTheme
 from app.repositories.theme import CustomThemeRepository
+from app.repositories.user import UserRepository
 from app.schemas.theme import (
     CustomThemeCreate, 
     CustomThemeUpdate, 
@@ -32,7 +33,21 @@ class CustomThemeService:
         """创建自定义主题"""
         try:
             theme = await self.repository.create_custom_theme(create_data, user_id)
-            return CustomThemeResponse.model_validate(theme)
+            
+            # 创建响应对象
+            response = CustomThemeResponse.model_validate(theme)
+            
+            # 尝试获取用户信息以设置用户名称
+            try:
+                user_repo = UserRepository(self.db)
+                user = await user_repo.get_by_id(user_id)
+                if user:
+                    response.user_name = user.name
+            except Exception as e:
+                # 如果获取用户信息失败，不影响主题创建
+                pass
+                
+            return response
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -60,7 +75,16 @@ class CustomThemeService:
                 detail="无权访问该主题"
             )
         
-        return CustomThemeResponse.model_validate(theme)
+        # 创建响应对象
+        response = CustomThemeResponse.model_validate(theme)
+        
+        # 手动设置用户名称
+        if theme.user and hasattr(theme.user, 'name'):
+            response.user_name = theme.user.name
+        else:
+            response.user_name = "Unknown"
+            
+        return response
     
     async def update_theme(
         self, 
@@ -94,7 +118,16 @@ class CustomThemeService:
                     detail="更新主题失败"
                 )
             
-            return CustomThemeResponse.model_validate(updated_theme)
+            # 创建响应对象
+            response = CustomThemeResponse.model_validate(updated_theme)
+            
+            # 手动设置用户名称
+            if updated_theme.user and hasattr(updated_theme.user, 'name'):
+                response.user_name = updated_theme.user.name
+            else:
+                response.user_name = "Unknown"
+                
+            return response
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -144,9 +177,18 @@ class CustomThemeService:
                 user_id, skip, limit
             )
             
-            theme_responses = [
-                CustomThemeResponse.model_validate(theme) for theme in themes
-            ]
+            # 创建响应对象列表
+            theme_responses = []
+            for theme in themes:
+                response = CustomThemeResponse.model_validate(theme)
+                
+                # 手动设置用户名称
+                if theme.user and hasattr(theme.user, 'name'):
+                    response.user_name = theme.user.name
+                else:
+                    response.user_name = "Unknown"
+                    
+                theme_responses.append(response)
             
             return CustomThemeListResponse(
                 themes=theme_responses,
@@ -169,9 +211,18 @@ class CustomThemeService:
                 skip, limit
             )
             
-            theme_responses = [
-                CustomThemeResponse.model_validate(theme) for theme in themes
-            ]
+            # 创建响应对象列表
+            theme_responses = []
+            for theme in themes:
+                response = CustomThemeResponse.model_validate(theme)
+                
+                # 手动设置用户名称
+                if theme.user and hasattr(theme.user, 'name'):
+                    response.user_name = theme.user.name
+                else:
+                    response.user_name = "Unknown"
+                    
+                theme_responses.append(response)
             
             return CustomThemeListResponse(
                 themes=theme_responses,

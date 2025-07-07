@@ -23,6 +23,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod"; // 导入zod用于验证
 
+import { authClient } from "@/lib/auth/auth-client";
 import { usePresentationState } from "@/states/presentation-state";
 import { ColorPicker } from "./ColorPicker";
 import { FontSelector } from "./FontSelector";
@@ -180,6 +181,9 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const onSubmit = async (data: ThemeFormValues) => {
     try {
       setIsSubmitting(true);
+
+      // 获取当前用户信息
+      const currentUser = authClient.getUserData();
 
       // 暂时不上传logo文件，等待后端API实现
       let logoUrl: string | undefined;

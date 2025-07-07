@@ -23,4 +23,8 @@ class UserRepository(BaseRepository):
         """根据邮箱获取用户"""
         query = select(User).filter(User.email == email)
         result = await self.db.execute(query)
-        return result.scalars().first() 
+        return result.scalars().first()
+        
+    async def get_by_id(self, user_id: str) -> Optional[User]:
+        """根据ID获取用户"""
+        return await super().get_by_id(user_id) 
