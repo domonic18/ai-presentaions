@@ -522,6 +522,173 @@ async def duplicate_presentation(
         )
 
 
+@router.post("/{presentation_id}/share", response_model=PresentationResponse)
+async def share_presentation(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    request: Request = ...,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PresentationResponse:
+    """分享演示文稿（设置为公开）"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="分享演示文稿",
+        extra_data={"presentation_id": presentation_id},
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="share_presentation"
+    )
+    
+    try:
+        # 验证演示文稿所有权
+        presentation = await presentation_service.get_presentation_by_id(
+            presentation_id=presentation_id,
+            user_id=current_user.id
+        )
+        
+        # 设置为公开
+        update_data = PresentationUpdate(is_public=True)
+        updated_presentation = await presentation_service.update_presentation(
+            presentation_id=presentation_id,
+            update_data=update_data,
+            user_id=current_user.id
+        )
+        
+        logger.user_action(
+            action="分享演示文稿",
+            user_id=str(current_user.id),
+            details={
+                "presentation_id": presentation_id,
+                "title": updated_presentation.title
+            },
+            request_id=getattr(request.state, "request_id", None)
+        )
+        
+        return updated_presentation
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="分享演示文稿失败",
+            operation="share_presentation_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id,
+                "user_id": str(current_user.id)
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="分享演示文稿失败"
+        )
+
+
+@router.post("/{presentation_id}/unshare", response_model=PresentationResponse)
+async def unshare_presentation(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    request: Request = ...,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PresentationResponse:
+    """取消分享演示文稿（设置为私有）"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="取消分享演示文稿",
+        extra_data={"presentation_id": presentation_id},
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="unshare_presentation"
+    )
+    
+    try:
+        # 验证演示文稿所有权
+        presentation = await presentation_service.get_presentation_by_id(
+            presentation_id=presentation_id,
+            user_id=current_user.id
+        )
+        
+        # 设置为私有
+        update_data = PresentationUpdate(is_public=False)
+        updated_presentation = await presentation_service.update_presentation(
+            presentation_id=presentation_id,
+            update_data=update_data,
+            user_id=current_user.id
+        )
+        
+        logger.user_action(
+            action="取消分享演示文稿",
+            user_id=str(current_user.id),
+            details={
+                "presentation_id": presentation_id,
+                "title": updated_presentation.title
+            },
+            request_id=getattr(request.state, "request_id", None)
+        )
+        
+        return updated_presentation
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="取消分享演示文稿失败",
+            operation="unshare_presentation_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id,
+                "user_id": str(current_user.id)
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="取消分享演示文稿失败"
+        )
+
+
+@router.get("/shared/{presentation_id}", response_model=PresentationResponse)
+async def get_shared_presentation(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    request: Request = ...,
+    db: AsyncSession = Depends(get_db),
+) -> PresentationResponse:
+    """获取公开分享的演示文稿（无需登录）"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="获取公开分享的演示文稿",
+        extra_data={"presentation_id": presentation_id},
+        request_id=getattr(request.state, "request_id", None),
+        operation="get_shared_presentation"
+    )
+    
+    try:
+        # 只获取公开的演示文稿，不检查用户权限
+        presentation = await presentation_service.get_public_presentation_by_id(
+            presentation_id=presentation_id
+        )
+        
+        return presentation
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="获取公开分享的演示文稿失败",
+            operation="get_shared_presentation_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="获取公开分享的演示文稿失败"
+        )
+
+
 
 
 

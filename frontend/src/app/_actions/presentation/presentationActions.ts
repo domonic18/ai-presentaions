@@ -358,3 +358,132 @@ export async function duplicatePresentation(
     };
   }
 }
+
+// 分享演示文稿（设置为公开）
+export async function sharePresentation(
+  id: string
+): Promise<ApiResponse<PresentationData>> {
+  try {
+    if (!authClient.isAuthenticated()) {
+      return {
+        success: false,
+        message: "用户未登录",
+      };
+    }
+
+    const headers = authClient.getAuthHeaders();
+
+    const response = await fetch(API_ENDPOINTS.PRESENTATIONS.SHARE(id), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...headers,
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("分享演示文稿失败:", errorText);
+      return {
+        success: false,
+        message: `分享失败: ${errorText}`,
+      };
+    }
+
+    const presentation: PresentationData = await response.json();
+
+    return {
+      success: true,
+      presentation,
+    };
+  } catch (error) {
+    console.error("sharePresentation error:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "分享演示文稿失败",
+    };
+  }
+}
+
+// 取消分享演示文稿（设置为私有）
+export async function unsharePresentation(
+  id: string
+): Promise<ApiResponse<PresentationData>> {
+  try {
+    if (!authClient.isAuthenticated()) {
+      return {
+        success: false,
+        message: "用户未登录",
+      };
+    }
+
+    const headers = authClient.getAuthHeaders();
+
+    const response = await fetch(API_ENDPOINTS.PRESENTATIONS.UNSHARE(id), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...headers,
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("取消分享演示文稿失败:", errorText);
+      return {
+        success: false,
+        message: `取消分享失败: ${errorText}`,
+      };
+    }
+
+    const presentation: PresentationData = await response.json();
+
+    return {
+      success: true,
+      presentation,
+    };
+  } catch (error) {
+    console.error("unsharePresentation error:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "取消分享演示文稿失败",
+    };
+  }
+}
+
+// 获取公开分享的演示文稿（无需登录）
+export async function getSharedPresentation(
+  id: string
+): Promise<ApiResponse<PresentationData>> {
+  try {
+    const response = await fetch(API_ENDPOINTS.PRESENTATIONS.SHARED(id), {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("获取公开分享演示文稿失败:", errorText);
+      return {
+        success: false,
+        message: `获取失败: ${errorText}`,
+      };
+    }
+
+    const presentation: PresentationData = await response.json();
+
+    return {
+      success: true,
+      presentation,
+    };
+  } catch (error) {
+    console.error("getSharedPresentation error:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "获取公开分享演示文稿失败",
+    };
+  }
+}

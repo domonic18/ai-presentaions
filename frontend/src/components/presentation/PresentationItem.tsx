@@ -26,6 +26,7 @@ import {
   Loader2,
   Pencil,
   Presentation,
+  Share2,
   Star,
   Trash2,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import {
   removeFromFavorites,
 } from "@/app/_actions/presentation/toggleFavorite";
 import { usePresentationState } from "@/states/presentation-state";
+import { PresentationShareDialog } from "./PresentationShareDialog";
 
 interface PresentationItemProps {
   presentation: {
@@ -54,6 +56,7 @@ interface PresentationItemProps {
     description: string;
     created_at: string;
     updated_at: string;
+    is_public?: boolean;
     presentation?: {
       id: string;
       title: string;
@@ -81,6 +84,7 @@ export function PresentationItem({
 }: PresentationItemProps) {
   const router = useRouter();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -319,6 +323,10 @@ export function PresentationItem({
                   <Copy className="mr-2 h-4 w-4" />
                   Duplicate
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setIsShareDialogOpen(true)}>
+                  <Share2 className="mr-2 h-4 w-4" />
+                  {presentation.is_public ? "Manage sharing" : "Share"}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => favoriteMutation()}
                   disabled={isFavoritePending}
@@ -368,6 +376,14 @@ export function PresentationItem({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PresentationShareDialog
+        presentationId={presentation.id}
+        presentationTitle={presentation.title}
+        isPublic={presentation.is_public ?? false}
+        open={isShareDialogOpen}
+        onOpenChange={setIsShareDialogOpen}
+      />
     </>
   );
 }

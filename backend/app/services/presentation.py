@@ -124,6 +124,61 @@ class PresentationService:
                 detail="获取演示文稿详情失败"
             )
     
+    async def get_public_presentation_by_id(
+        self, 
+        presentation_id: str
+    ) -> PresentationResponse:
+        """获取公开分享的演示文稿（无需用户权限验证）"""
+        try:
+            presentation = await self.repository.get_presentation_by_id(presentation_id)
+            
+            if not presentation:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="演示文稿不存在"
+                )
+            
+            # 只允许访问公开的演示文稿
+            if not presentation.base.is_public:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="演示文稿不存在或未公开分享"
+                )
+            
+            # 转换为响应模型
+            return PresentationResponse(
+                # 基础文档信息
+                id=presentation.id,
+                title=presentation.base.title,
+                user_id=presentation.base.user_id,
+                thumbnail_url=presentation.base.thumbnail_url,
+                is_public=presentation.base.is_public,
+                created_at=presentation.base.created_at,
+                updated_at=presentation.base.updated_at,
+                
+                # 演示文稿特有信息
+                content=presentation.content or {},
+                theme=presentation.theme,
+                image_model=presentation.image_model,
+                presentation_style=presentation.presentation_style,
+                language=presentation.language,
+                outline=presentation.outline,
+                template_id=presentation.template_id,
+                custom_theme_id=presentation.custom_theme_id,
+                
+                # 关联数据
+                custom_theme=None  # TODO: 加载自定义主题信息
+            )
+            
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"获取公开分享的演示文稿失败: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="获取公开分享的演示文稿失败"
+            )
+    
     async def update_presentation(
         self, 
         presentation_id: str, 

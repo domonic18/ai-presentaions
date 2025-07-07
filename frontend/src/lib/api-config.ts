@@ -29,6 +29,10 @@ export const API_ENDPOINTS = {
     DUPLICATE: (id: string) =>
       `${API_BASE_URL}/api/v1/presentations/${id}/duplicate`,
     RENAME: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/rename`,
+    SHARE: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/share`,
+    UNSHARE: (id: string) =>
+      `${API_BASE_URL}/api/v1/presentations/${id}/unshare`,
+    SHARED: (id: string) => `${API_BASE_URL}/api/v1/presentations/shared/${id}`,
   },
 
   // 文档相关
