@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { type Themes, themes } from "@/lib/presentation/themes";
 import { cn } from "@/lib/utils";
@@ -29,7 +28,12 @@ export function ThemeSettings() {
     <div className="space-y-6">
       <div className="space-y-4">
         <Label className="text-sm font-medium">演示主题</Label>
-        <div className="grid grid-cols-2 gap-4">
+        <div
+          className="grid !grid-cols-3 gap-4"
+          style={{
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr)) !important",
+          }}
+        >
           {Object.entries(themes).map(([key, themeOption]) => {
             const isSelected = theme === key;
             const mode = systemTheme === "dark" ? "dark" : "light";
@@ -90,16 +94,6 @@ export function ThemeSettings() {
 
       <div className="space-y-4">
         <ImageModelSelector shouldShowLabel={true} />
-      </div>
-
-      <div className="flex justify-center">
-        <Button
-          variant="outline"
-          onClick={() => setIsThemeCreatorOpen(true)}
-          className="w-full"
-        >
-          创建自定义主题
-        </Button>
       </div>
 
       {isThemeCreatorOpen && (
