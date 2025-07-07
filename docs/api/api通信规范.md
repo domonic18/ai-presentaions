@@ -1,4 +1,4 @@
-# AI幻灯片助手 API 通信规范
+# AI幻灯片助手 API 通信规范 v1
 
 ## 概述
 
@@ -15,7 +15,7 @@ AI幻灯片助手提供RESTful API接口，支持用户认证、幻灯片管理�
 - **图标服务** (`/icons`): 图标搜索和管理
 - **主题管理** (`/themes`): 主题配置和管理
 
-**Base URL**: `http://localhost:8000/api/v1` (开发环境)
+**Base URL**: `http://localhost:8080/api/v1` (开发环境)
 
 **认证方式**: Bearer Token (JWT)
 
@@ -27,9 +27,62 @@ AI幻灯片助手提供RESTful API接口，支持用户认证、幻灯片管理�
 - 弃用通知: 当接口即将弃用时，响应头将包含 `Deprecation: true; sunset="YYYY-MM-DD"`
 - 版本兼容: 向后兼容至少12个月
 
-## 1. 认证相关接口
+## API端点列表
 
-### 1.1 用户注册
+### 认证模块 (`/auth`)
+- `POST /auth/register` - 用户注册
+- `POST /auth/login` - 用户登录（OAuth2格式）
+
+### 用户管理 (`/users`)
+- `GET /users/me` - 获取当前用户信息
+
+### 演示文稿管理 (`/presentations`)
+- `GET /presentations` - 获取演示文稿列表
+- `POST /presentations` - 创建演示文稿
+- `GET /presentations/{id}` - 获取演示文稿详情
+- `PUT /presentations/{id}` - 更新演示文稿
+- `DELETE /presentations/{id}` - 删除演示文稿
+- `GET /presentations/public` - 获取公开演示文稿列表
+
+### 文档管理 (`/documents`)
+- `GET /documents` - 获取文档列表
+- `GET /documents/{id}` - 获取文档详情
+- `GET /documents/public/list` - 获取公开文档列表
+- `POST /documents/{id}/favorite` - 添加收藏
+- `DELETE /documents/{id}/favorite` - 移除收藏
+- `GET /documents/favorites/list` - 获取收藏列表
+
+### AI生成 (`/generate`)
+- `POST /generate/slides` - 生成XML格式幻灯片内容
+- `POST /generate/outline/markdown` - 生成Markdown格式大纲
+
+### 文件管理 (`/files`)
+- `POST /files/upload` - 上传文件
+
+### AI模型 (`/models`)
+- `GET /models` - 获取可用AI模型列表
+- `GET /models/defaults` - 获取默认模型配置
+
+### 图标服务 (`/icons`)
+- `POST /icons/search` - 搜索图标
+- `GET /icons/categories` - 获取图标分类
+
+### 主题管理 (`/themes`)
+- `GET /themes` - 获取可用主题列表
+- `GET /themes/{id}` - 获取主题详情
+- `GET /themes/custom/list` - 获取自定义主题列表
+- `GET /themes/public/list` - 获取公开主题列表
+
+### 图片管理 (`/images`)
+- `GET /images` - 获取生成图片列表
+- `GET /images/{id}` - 获取图片详情
+- `GET /images/stats/count` - 获取用户图片统计
+
+## 详细API规范
+
+### 1. 认证相关接口
+
+#### 1.1 用户注册
 ```http
 POST /auth/register
 ```
@@ -43,11 +96,6 @@ POST /auth/register
 }
 ```
 
-**说明**: 
-- 密码长度至少8个字符
-- 邮箱格式会自动转换为小写
-- 返回状态码: 201
-
 **响应** (201 Created):
 ```json
 {
@@ -56,32 +104,22 @@ POST /auth/register
   "full_name": "张三",
   "is_active": true,
   "is_superuser": false,
-  "preferences": {},
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
 
-**错误响应**:
-- 400: 邮箱已存在
-- 422: 输入验证失败
-
-### 1.2 用户登录
+#### 1.2 用户登录
 ```http
 POST /auth/login
 ```
 
-**请求格式**: `application/x-www-form-urlencoded` (OAuth2标准)
+**请求格式**: `application/x-www-form-urlencoded`
 
 **请求体**:
 ```
 username=user@example.com&password=securepassword123
 ```
-
-**说明**: 
-- 使用OAuth2PasswordRequestForm标准格式
-- `username`字段实际接收邮箱地址
-- 支持标准OAuth2客户端库
 
 **响应**:
 ```json
@@ -91,13 +129,9 @@ username=user@example.com&password=securepassword123
 }
 ```
 
-**错误响应**:
-- 401: 用户名或密码错误
-- 401: 用户已被禁用
+### 2. 用户管理接口
 
-## 2. 用户管理接口
-
-### 2.1 获取当前用户信息
+#### 2.1 获取当前用户信息
 ```http
 GET /users/me
 ```
@@ -110,30 +144,14 @@ GET /users/me
   "full_name": "张三",
   "is_active": true,
   "is_superuser": false,
-  "preferences": {},
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
 
-### 2.2 更新当前用户信息
-```http
-PUT /users/me
-```
+### 3. 演示文稿管理接口
 
-**请求体**:
-```json
-{
-  "full_name": "新姓名",
-  "preferences": {"theme": "dark"}
-}
-```
-
-**响应**: 返回更新后的用户信息
-
-## 3. 演示文稿管理接口
-
-### 3.1 获取演示文稿列表
+#### 3.1 获取演示文稿列表
 ```http
 GET /presentations
 ```
@@ -146,14 +164,13 @@ GET /presentations
 **响应**:
 ```json
 {
-  "data": [
+  "presentations": [
     {
       "id": "uuid",
-      "title": "幻灯片标题",
-      "description": "幻灯片描述",
+      "title": "演示文稿标题",
+      "description": "演示文稿描述",
       "theme_id": "default",
       "user_id": "uuid",
-      "slide_count": 10,
       "is_public": false,
       "created_at": "2024-01-01T00:00:00Z",
       "updated_at": "2024-01-01T00:00:00Z"
@@ -162,447 +179,93 @@ GET /presentations
   "pagination": {
     "page": 1,
     "limit": 10,
-    "total": 50,
-    "total_pages": 5
+    "total": 50
   }
 }
 ```
 
-### 3.2 创建演示文稿
+#### 3.2 获取公开演示文稿列表
 ```http
-POST /presentations
+GET /presentations/public
 ```
 
-**请求体**:
-```json
-{
-  "title": "新的演示文稿",
-  "description": "演示文稿描述",
-  "theme_id": "default"
-}
-```
+**查询参数**: 同3.1
 
-**响应** (201 Created):
-```json
-{
-  "id": "uuid",
-  "title": "新的演示文稿",
-  "description": "演示文稿描述",
-  "theme_id": "default",
-  "user_id": "uuid",
-  "slide_count": 0,
-  "is_public": false,
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z"
-}
-```
+**响应格式**: 同3.1
 
-### 3.3 获取演示文稿详情
+### 4. 文档管理接口
+
+#### 4.1 获取文档列表
 ```http
-GET /presentations/{presentation_id}
+GET /documents
 ```
-
-**响应**:
-```json
-{
-  "presentation": {
-    "id": "uuid",
-    "title": "幻灯片标题",
-    "description": "幻灯片描述",
-    "theme_settings": {
-      "name": "default",
-      "colors": {
-        "primary": "#4339e6",
-        "secondary": "#f5f7fb"
-      }
-    },
-    "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-01T00:00:00Z"
-  },
-  "slides": [
-    {
-      "id": "uuid",
-      "slide_index": 0,
-      "layout_type": 1,
-      "content": {
-        "title": "幻灯片标题",
-        "content": ["内容文本"],
-        "images": [{"url": "/uploads/image1.jpg", "alt": "图片描述"}]
-      },
-      "styles": {
-        "background": "#ffffff",
-        "fontSize": "16px"
-      }
-    }
-  ]
-}
-```
-
-### 3.4 更新演示文稿
-```http
-PUT /presentations/{presentation_id}
-```
-
-**请求体**:
-```json
-{
-  "title": "更新的标题",
-  "description": "更新的描述",
-  "theme_id": "business"
-}
-```
-
-**响应**: 返回更新后的演示文稿详情 (同3.3格式)
-
-### 3.5 删除演示文稿
-```http
-DELETE /presentations/{presentation_id}
-```
-
-**响应**: 204 No Content
-
-### 3.6 创建幻灯片
-```http
-POST /presentations/{presentation_id}/slides
-```
-
-**请求体**:
-```json
-{
-  "slide_index": 0,
-  "layout_type": 1,
-  "content": {
-    "title": "幻灯片标题",
-    "content": ["内容文本"]
-  },
-  "styles": {
-    "background": "#ffffff"
-  }
-}
-```
-
-**响应** (201 Created):
-```json
-{
-  "id": "uuid",
-  "slide_index": 0,
-  "layout_type": 1,
-  "content": {
-    "title": "幻灯片标题",
-    "content": ["内容文本"]
-  },
-  "styles": {
-    "background": "#ffffff"
-  },
-  "presentation_id": "uuid",
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z"
-}
-```
-
-### 3.7 批量更新幻灯片
-```http
-PUT /presentations/{presentation_id}/slides/batch
-```
-
-**请求体**:
-```json
-{
-  "slides": [
-    {
-      "id": "uuid",
-      "slide_index": 0,
-      "layout_type": 1,
-      "content": {"title": "更新的标题"},
-      "styles": {"background": "#f0f0f0"}
-    }
-  ]
-}
-```
-
-**响应**: 返回更新后的幻灯片列表
-
-## 4. 幻灯片操作接口
-
-### 4.1 获取单个幻灯片
-```http
-GET /slides/{slide_id}
-```
-
-**响应**:
-```json
-{
-  "id": "uuid",
-  "slide_index": 0,
-  "layout_type": 1,
-  "content": {
-    "title": "幻灯片标题",
-    "content": ["内容文本"]
-  },
-  "styles": {
-    "background": "#ffffff"
-  },
-  "presentation_id": "uuid",
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z"
-}
-```
-
-### 4.2 更新幻灯片
-```http
-PUT /slides/{slide_id}
-```
-
-**请求体**:
-```json
-{
-  "layout_type": 2,
-  "content": {
-    "title": "新标题",
-    "content": ["新内容"]
-    },
-  "styles": {
-    "background": "#f5f5f5"
-  }
-}
-```
-
-**响应**: 返回更新后的幻灯片信息
-
-### 4.3 删除幻灯片
-```http
-DELETE /slides/{slide_id}
-```
-
-**响应**: 204 No Content
-
-## 5. AI生成接口
-
-### 5.1 开始生成演示文稿
-```http
-POST /generate/data
-```
-
-**请求体**:
-```json
-{
-  "title": "AI技术发展",
-  "input_content": "人工智能技术的发展历程和未来趋势",
-  "slide_count": 8,
-  "theme": "default",
-  "language": "zh-CN",
-  "tone": "professional",
-  "ai_model_name": "gpt-4",
-  "generation_options": {
-    "include_images": true,
-    "include_charts": false
-  }
-}
-```
-
-**响应**:
-```json
-{
-  "presentation_id": "uuid",
-  "session_token": "uuid",
-  "status": "created"
-}
-```
-
-### 5.2 监听生成进度 (SSE)
-```http
-GET /generate/stream?presentation_id={presentation_id}&ai_model_name={ai_model_name}&access_token={access_token}
-```
-
-**说明**: Server-Sent Events流式接口，基于Presenton架构重构
 
 **查询参数**:
-- `presentation_id`: 演示文稿ID（必需）
-- `ai_model_name`: AI模型名称（可选，默认使用GPT-4o）
-- `access_token`: 访问令牌（必需，用于EventSource认证）
-
-**认证方式**: 
-- 由于EventSource不支持自定义headers，使用查询参数`access_token`进行认证
-- 后端通过`get_current_user_from_query`依赖函数验证token
-
-**流式生成流程**:
-1. **阶段1**: 准备大纲（使用前端传递的大纲或后端生成）
-2. **阶段2**: 流式生成所有幻灯片内容
-3. **阶段3**: 统一生成图片资源（仅对标记需要图片的幻灯片）
-4. **阶段4**: 保存到数据库
-
-**标准化事件格式**:
-
-**状态更新事件**:
-```
-data: {"type": "status", "status": "正在准备大纲..."}
-data: {"type": "status", "status": "正在生成第1页内容..."}
-data: {"type": "status", "status": "正在生成图片资源..."}
-```
-
-**内容块事件**:
-```
-data: {
-  "type": "chunk",
-  "slide_index": 0,
-  "element_type": "title",
-  "chunk": "AI技术发展"
-}
-
-data: {
-  "type": "chunk",
-  "slide_index": 0,
-  "element_type": "content",
-  "chunk": "人工智能（AI）是计算机科学的一个分支，旨在创建能够执行通常需要人类智能的任务的系统。\n• **机器学习**：通过数据训练算法\n• **深度学习**：模拟人脑神经网络\n• **自然语言处理**：理解和生成人类语言"
-}
-
-data: {
-  "type": "chunk",
-  "slide_index": 0,
-  "element_type": "image_prompt",
-  "chunk": "modern AI technology concept, neural networks, digital brain illustration, professional tech style"
-}
-```
-
-**element_type类型说明**:
-- `title`: 幻灯片标题
-- `content`: 幻灯片主要内容（支持Markdown格式）
-- `image_prompt`: 图片生成提示词（当幻灯片需要图片时）
-
-**完成事件**:
-```
-data: {"type": "complete", "status": "生成完成"}
-```
-
-**错误事件**:
-```
-data: {"type": "error", "error": "生成失败: 详细错误信息"}
-```
-
-**响应流完整示例**:
-```
-data: {"type": "status", "status": "正在准备大纲..."}
-
-data: {"type": "status", "status": "开始生成幻灯片内容..."}
-
-data: {"type": "status", "status": "正在生成第1页内容..."}
-
-data: {"type": "chunk", "slide_index": 0, "element_type": "title", "chunk": "AI技术概述"}
-
-data: {"type": "chunk", "slide_index": 0, "element_type": "content", "chunk": "人工智能技术的核心概念和应用领域\n• **定义**：模拟人类智能的计算机系统\n• **应用**：图像识别、语音处理、自动驾驶\n• **发展**：从规则系统到深度学习"}
-
-data: {"type": "chunk", "slide_index": 0, "element_type": "image_prompt", "chunk": "AI technology overview, modern computer systems, neural networks visualization"}
-
-data: {"type": "status", "status": "正在生成第2页内容..."}
-
-data: {"type": "chunk", "slide_index": 1, "element_type": "title", "chunk": "发展历程"}
-
-data: {"type": "chunk", "slide_index": 1, "element_type": "content", "chunk": "AI技术的历史发展阶段\n• **1950年代**：AI概念提出\n• **1980年代**：专家系统兴起\n• **2010年代**：深度学习突破\n• **现在**：大语言模型时代"}
-
-data: {"type": "status", "status": "正在生成图片资源..."}
-
-data: {"type": "status", "status": "图片资源生成完成"}
-
-data: {"type": "status", "status": "正在保存内容..."}
-
-data: {"type": "status", "status": "内容保存完成"}
-
-data: {"type": "complete", "status": "生成完成"}
-```
-
-**错误处理机制**:
-- **分层错误处理**: 每个阶段独立处理错误
-- **优雅降级**: 单页生成失败不影响整体流程，使用默认内容
-- **容错机制**: AI模型调用失败时自动重试或使用备用方案
-
-### 5.3 生成大纲
-```http
-POST /generate/outline
-```
-
-**请求体**:
-```json
-{
-  "title": "AI技术发展",
-  "input_content": "人工智能技术的发展历程",
-  "slide_count": 8,
-  "ai_model_name": "gpt-4"
-}
-```
+- `skip`: 跳过的文档数量 (默认: 0)
+- `limit`: 返回的文档数量 (默认: 10, 范围: 1-100)
+- `document_type`: 文档类型过滤 (可选)
+- `search`: 搜索关键词 (可选)
+- `is_public`: 是否只显示公开文档 (可选)
 
 **响应**:
 ```json
 {
-  "outline": [
+  "documents": [
     {
-      "slide_index": 0,
-      "title": "AI技术概述",
-      "points": ["定义与特点", "发展历程"],
-      "slide_type": 1,
-      "needs_image": true
+      "id": "uuid",
+      "title": "文档标题",
+      "description": "文档描述",
+      "document_type": "presentation",
+      "user_id": "uuid",
+      "is_public": false,
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
     }
   ],
-  "slide_count": 8,
-  "status": "success"
+  "total": 50
 }
 ```
 
-### 5.4 生成标题
+### 5. AI生成接口
+
+#### 5.1 生成XML格式幻灯片内容
 ```http
-POST /generate/title
+POST /generate/slides
 ```
 
 **请求体**:
 ```json
 {
-  "presentation_id": "uuid",
-  "ai_model_name": "gpt-4"
+  "title": "演示文稿标题",
+  "outline": ["大纲1", "大纲2"],
+  "language": "zh",
+  "tone": "professional",
+  "model": "gpt-4"
 }
 ```
 
-**响应**:
-```json
-{
-  "presentation_id": "uuid",
-  "title": "AI技术发展与未来趋势",
-  "slide_titles": [
-    "AI技术概述",
-    "发展历程",
-    "当前应用",
-    "未来趋势"
-  ]
-}
-```
+**响应**: 流式响应，返回生成的XML内容
 
-### 5.5 生成图片
+#### 5.2 生成Markdown格式大纲
 ```http
-POST /generate/image
+POST /generate/outline/markdown
 ```
 
 **请求体**:
 ```json
 {
-  "prompt": "modern office with computers and AI technology",
-  "ai_model_name": "dall-e-3",
-  "quality": "hd",
-  "size": "1024x1024",
-  "theme_prompt": "professional business presentation"
+  "prompt": "演示主题",
+  "numberOfCards": 5,
+  "language": "zh",
+  "model": "gpt-4"
 }
 ```
 
-**响应**:
-```json
-{
-  "image_url": "https://example.com/generated-image.jpg",
-  "prompt": "modern office with computers and AI technology",
-  "model": "dall-e-3",
-  "status": "success"
-}
-```
+**响应**: 流式响应，返回生成的Markdown大纲
 
-## 6. 文件管理接口
+### 6. 文件管理接口
 
-### 6.1 上传文件
+#### 6.1 上传文件
 ```http
 POST /files/upload
 ```
@@ -615,23 +278,16 @@ POST /files/upload
 **响应**:
 ```json
 {
-  "file_id": "uuid",
-  "file_url": "/uploads/uuid.jpg",
-  "file_name": "example.jpg",
-  "file_size": 1024000,
-  "mime_type": "image/jpeg",
-  "scan_status": "clean",
-  "upload_timestamp": "2024-01-01T00:00:00Z"
+  "url": "/uploads/filename.jpg",
+  "filename": "filename.jpg",
+  "content_type": "image/jpeg",
+  "size": 1024000
 }
 ```
 
-**限制**:
-- 最大文件大小: 10MB
-- 支持格式: jpg, jpeg, png, gif, pdf, doc, docx, txt, ppt, pptx
+### 7. AI模型接口
 
-## 7. AI模型配置接口
-
-### 7.1 获取可用模型列表
+#### 7.1 获取可用模型列表
 ```http
 GET /models
 ```
@@ -648,33 +304,16 @@ GET /models
       "display_name": "GPT-4",
       "description": "最先进的语言模型",
       "model_type": "text",
-      "provider": "openai",
-      "max_tokens": 4096,
-      "supports_streaming": true
+      "capabilities": ["chat", "completion"]
     }
-  ]
+  ],
+  "type": "text"
 }
 ```
 
-### 7.2 获取默认模型配置
-```http
-GET /models/defaults
-```
+### 8. 图标服务接口
 
-**响应**:
-```json
-{
-  "defaults": {
-    "text_model": "gpt-4",
-    "image_model": "dall-e-3",
-    "embedding_model": "text-embedding-ada-002"
-  }
-}
-```
-
-## 8. 图标服务接口
-
-### 8.1 搜索图标
+#### 8.1 搜索图标
 ```http
 POST /icons/search
 ```
@@ -682,9 +321,9 @@ POST /icons/search
 **请求体**:
 ```json
 {
-  "queries": ["business", "technology"],
+  "queries": ["文档", "图表"],
   "limit": 5,
-  "categories": ["office", "tech"]
+  "categories": ["office", "business"]
 }
 ```
 
@@ -693,42 +332,26 @@ POST /icons/search
 {
   "icons": [
     {
-      "id": "icon-123",
-      "name": "business-chart",
-      "url": "/icons/business-chart.svg",
-      "tags": ["business", "chart", "analytics"],
-      "similarity_score": 0.95
+      "path": "/assets/icons/document.svg",
+      "name": "document",
+      "category": "office",
+      "similarity_score": 0.92,
+      "keywords": ["文档", "文件", "纸张", "报告"]
     }
-  ],
-  "total": 25
-}
-```
-
-### 8.2 获取图标分类
-```http
-GET /icons/categories
-```
-
-**响应**:
-```json
-{
-  "categories": [
-    "office",
-    "business",
-    "education",
-    "technology",
-    "healthcare",
-    "social"
   ]
 }
 ```
 
-## 9. 主题管理接口
+### 9. 主题管理接口
 
-### 9.1 获取主题列表
+#### 9.1 获取可用主题列表
 ```http
 GET /themes
 ```
+
+**查询参数**:
+- `include_custom`: 是否包含自定义主题 (默认: true)
+- `include_public`: 是否包含公开主题 (默认: true)
 
 **响应**:
 ```json
@@ -749,87 +372,67 @@ GET /themes
 }
 ```
 
-### 9.2 获取主题详情
+### 10. 图片管理接口
+
+#### 10.1 获取生成图片列表
 ```http
-GET /themes/{theme_id}
+GET /images
 ```
+
+**查询参数**:
+- `skip`: 跳过的图片数量 (默认: 0)
+- `limit`: 返回的图片数量 (默认: 10, 范围: 1-100)
 
 **响应**:
 ```json
 {
-  "id": "default",
-  "name": "默认主题",
-  "description": "简洁大方的默认主题",
-  "preview_url": "/themes/default/preview.jpg",
-  "color_scheme": {
-    "primary": "#3B82F6",
-    "secondary": "#64748B"
-  },
-  "is_system": true,
-  "settings": {
-    "font_family": "Inter",
-    "font_sizes": {
-      "title": "2rem",
-      "subtitle": "1.5rem",
-      "body": "1rem"
-    },
-    "spacing": {
-      "margin": "2rem",
-      "padding": "1rem"
+  "images": [
+    {
+      "id": "uuid",
+      "url": "/uploads/image.jpg",
+      "prompt": "生成提示词",
+      "model": "dall-e-3",
+      "user_id": "uuid",
+      "created_at": "2024-01-01T00:00:00Z"
     }
-  }
+  ],
+  "total": 50
 }
 ```
 
-## 10. 错误处理
+## 错误处理
 
-### 标准错误格式
+所有API遵循统一的错误响应格式：
+
 ```json
 {
   "detail": "错误描述信息"
 }
 ```
 
-### HTTP状态码
+**常见HTTP状态码**:
+- 400: 请求参数错误
+- 401: 未认证或认证失败
+- 403: 权限不足
+- 404: 资源不存在
+- 422: 请求参数验证失败
+- 500: 服务器内部错误
 
-**成功响应**:
-- `200 OK`: 请求成功
-- `201 Created`: 资源创建成功
-- `204 No Content`: 删除成功
+## 流式响应说明
 
-**客户端错误**:
-- `400 Bad Request`: 请求参数错误
-- `401 Unauthorized`: 未认证或认证失败
-- `403 Forbidden`: 无权限访问
-- `404 Not Found`: 资源不存在
-- `409 Conflict`: 资源冲突
-- `413 Payload Too Large`: 文件过大
-- `422 Unprocessable Entity`: 数据验证失败
+对于支持流式响应的接口（如AI生成接口），使用标准的文本流格式：
 
-**服务端错误**:
-- `500 Internal Server Error`: 服务器内部错误
-- `502 Bad Gateway`: 网关错误
-- `503 Service Unavailable`: 服务不可用
-
-### 认证错误示例
-```json
-{
-  "detail": "Could not validate credentials"
-}
+```
+data: {"type": "status", "status": "生成中..."}
+data: {"type": "chunk", "content": "生成的内容片段"}
+data: {"type": "complete", "status": "完成"}
 ```
 
-### 验证错误示例
-```json
-{
-  "detail": [
-    {
-      "loc": ["body", "email"],
-      "msg": "field required",
-      "type": "value_error.missing"
-    }
-  ]
-}
-```
+## 版本管理
+
+- 当前版本: v1
+- API版本通过URL路径前缀区分: `/api/v1/`
+- 弃用通知: 响应头包含 `Deprecation: true; sunset="YYYY-MM-DD"`
 
 ## 11. 幻灯片布局类型说明
 
