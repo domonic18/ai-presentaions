@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
@@ -211,6 +212,9 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
       </DialogTrigger>
       <DialogContent className="h-[60vh] max-w-5xl overflow-auto p-0">
         <DialogTitle className="sr-only">Create New Theme</DialogTitle>
+        <DialogDescription className="sr-only">
+          Create and customize a new presentation theme
+        </DialogDescription>
         <div className="flex h-full flex-col">
           <div className="flex h-[calc(60vh-120px)]">
             {/* Left Side - Controls */}
