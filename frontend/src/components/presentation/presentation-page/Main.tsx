@@ -1,30 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { usePresentationState } from "@/states/presentation-state";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 import {
-  type Themes,
-  themes,
   setThemeVariables,
   type ThemeProperties,
+  type Themes,
+  themes,
 } from "@/lib/presentation/themes";
 import { useTheme } from "next-themes";
 
-import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
-import debounce from "lodash.debounce";
-import { PresentationSlidesView } from "./PresentationSlidesView";
-import { LoadingState } from "./Loading";
-import { PresentationLayout } from "./PresentationLayout";
-import { type Value } from "@udecode/plate-common";
+import { type ImageModelList } from "@/app/_actions/image/generate";
 import {
   getPresentation,
   updatePresentationTheme,
 } from "@/app/_actions/presentation/presentationActions";
+import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
+import { type Value } from "@udecode/plate-common";
+import debounce from "lodash.debounce";
 import { type PlateNode, type PlateSlide } from "../utils/parser";
-import { type ImageModelList } from "@/app/_actions/image/generate";
+import { LoadingState } from "./Loading";
+import { PresentationLayout } from "./PresentationLayout";
+import { PresentationSlidesView } from "./PresentationSlidesView";
 
 export default function PresentationPage() {
   const params = useParams();
@@ -111,26 +111,35 @@ export default function PresentationPage() {
     }
 
     if (presentationData) {
-      console.log("Loading complete presentation data:", presentationData);
+      console.log("加载演示文稿数据:", presentationData.title);
       setCurrentPresentation(presentationData.id, presentationData.title);
       setPresentationInput(presentationData.title);
 
       // Load all content from the database
-      const presentationContent = presentationData.presentation?.content as {
+      const presentationContent = presentationData.content as {
         slides: PlateSlide[];
       };
 
-      // Set slides
-      setSlides(presentationContent?.slides ?? []);
+      // Set slides - 确保从数据库正确加载slides内容
+      if (
+        presentationContent?.slides &&
+        Array.isArray(presentationContent.slides)
+      ) {
+        console.log(`加载了 ${presentationContent.slides.length} 张幻灯片`);
+        setSlides(presentationContent.slides);
+      } else {
+        console.log("未找到有效的幻灯片数据，初始化为空数组");
+        setSlides([]);
+      }
 
       // Set outline
-      if (presentationData.presentation?.outline) {
-        setOutline(presentationData.presentation.outline);
+      if (presentationData.outline) {
+        setOutline(presentationData.outline);
       }
 
       // Set theme if available
-      if (presentationData?.presentation?.theme) {
-        const themeId = presentationData.presentation.theme;
+      if (presentationData.theme) {
+        const themeId = presentationData.theme;
 
         // Check if this is a predefined theme
         if (themeId in themes) {
@@ -142,7 +151,7 @@ export default function PresentationPage() {
             .then((result) => {
               if (result.success && result.theme) {
                 // Set the theme with the custom theme data
-                const themeData = result.theme.themeData;
+                const themeData = result.theme.theme_data;
                 setTheme(themeId, themeData as unknown as ThemeProperties);
               } else {
                 // Fallback to default theme if custom theme not found
@@ -159,20 +168,18 @@ export default function PresentationPage() {
       }
 
       // Set imageModel if available
-      if (presentationData?.presentation?.imageModel) {
-        setImageModel(
-          presentationData?.presentation?.imageModel as ImageModelList
-        );
+      if (presentationData.image_model) {
+        setImageModel(presentationData.image_model as ImageModelList);
       }
 
       // Set presentationStyle if available
-      if (presentationData?.presentation?.presentationStyle) {
-        setPresentationStyle(presentationData.presentation.presentationStyle);
+      if (presentationData.presentation_style) {
+        setPresentationStyle(presentationData.presentation_style);
       }
 
       // Set language if available
-      if (presentationData.presentation?.language) {
-        setLanguage(presentationData.presentation.language);
+      if (presentationData.language) {
+        setLanguage(presentationData.language);
       }
     }
   }, [

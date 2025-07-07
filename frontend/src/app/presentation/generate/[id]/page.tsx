@@ -1,25 +1,25 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Wand2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { usePresentationState } from "@/states/presentation-state";
-import {
-  type Themes,
-  themes,
-  type ThemeProperties,
-} from "@/lib/presentation/themes";
-import { Spinner } from "@/components/ui/spinner";
-import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
-import { getPresentation } from "@/app/_actions/presentation/presentationActions";
 import { type ImageModelList } from "@/app/_actions/image/generate";
+import { getPresentation } from "@/app/_actions/presentation/presentationActions";
+import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
+import { Header } from "@/components/presentation/outline/Header";
+import { OutlineList } from "@/components/presentation/outline/OutlineList";
+import { PromptInput } from "@/components/presentation/outline/PromptInput";
 import { ThemeBackground } from "@/components/presentation/theme/ThemeBackground";
 import { ThemeSettings } from "@/components/presentation/theme/ThemeSettings";
-import { Header } from "@/components/presentation/outline/Header";
-import { PromptInput } from "@/components/presentation/outline/PromptInput";
-import { OutlineList } from "@/components/presentation/outline/OutlineList";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  themes,
+  type ThemeProperties,
+  type Themes,
+} from "@/lib/presentation/themes";
+import { usePresentationState } from "@/states/presentation-state";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Wand2 } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export default function PresentationGenerateWithIdPage() {
   const router = useRouter();
@@ -85,13 +85,13 @@ export default function PresentationGenerateWithIdPage() {
       setCurrentPresentation(presentationData.id, presentationData.title);
       setPresentationInput(presentationData.title);
 
-      if (presentationData.presentation?.outline) {
-        setOutline(presentationData.presentation.outline);
+      if (presentationData.outline) {
+        setOutline(presentationData.outline);
       }
 
       // Set theme if available
-      if (presentationData?.presentation?.theme) {
-        const themeId = presentationData.presentation.theme;
+      if (presentationData.theme) {
+        const themeId = presentationData.theme;
 
         // Check if this is a predefined theme
         if (themeId in themes) {
@@ -104,7 +104,7 @@ export default function PresentationGenerateWithIdPage() {
               if (result.success && result.theme) {
                 // Set the theme with the custom theme data
                 const themeData = result.theme
-                  .themeData as unknown as ThemeProperties;
+                  .theme_data as unknown as ThemeProperties;
                 setTheme(themeId, themeData);
               } else {
                 // Fallback to default theme if custom theme not found
@@ -121,20 +121,18 @@ export default function PresentationGenerateWithIdPage() {
       }
 
       // Set imageModel if available
-      if (presentationData?.presentation?.imageModel) {
-        setImageModel(
-          presentationData?.presentation?.imageModel as ImageModelList
-        );
+      if (presentationData.image_model) {
+        setImageModel(presentationData.image_model as ImageModelList);
       }
 
       // Set presentationStyle if available
-      if (presentationData?.presentation?.presentationStyle) {
-        setPresentationStyle(presentationData.presentation.presentationStyle);
+      if (presentationData.presentation_style) {
+        setPresentationStyle(presentationData.presentation_style);
       }
 
       // Set language if available
-      if (presentationData.presentation?.language) {
-        setLanguage(presentationData.presentation.language);
+      if (presentationData.language) {
+        setLanguage(presentationData.language);
       }
     }
   }, [
