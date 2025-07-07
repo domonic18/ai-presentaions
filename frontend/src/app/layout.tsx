@@ -16,7 +16,8 @@ export default function RootLayout({
 }>) {
   return (
     <TanStackQueryProvider>
-      <html lang="zh-CN" className="dark">
+      <html lang="zh-CN" suppressHydrationWarning>
+        <head />
         <body className="font-sans antialiased bg-background text-foreground">
           <ThemeProvider
             attribute="class"
