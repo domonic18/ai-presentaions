@@ -40,7 +40,7 @@ export async function createCustomTheme(data: {
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(API_ENDPOINTS.THEMES.BASE, {
+    const response = await fetch(API_ENDPOINTS.THEMES.CREATE, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -99,7 +99,7 @@ export async function updateCustomTheme(
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(API_ENDPOINTS.THEMES.BY_ID(id), {
+    const response = await fetch(API_ENDPOINTS.THEMES.CUSTOM_BY_ID(id), {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -143,7 +143,7 @@ export async function deleteCustomTheme(id: string): Promise<ApiResponse> {
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(API_ENDPOINTS.THEMES.BY_ID(id), {
+    const response = await fetch(API_ENDPOINTS.THEMES.CUSTOM_BY_ID(id), {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -186,16 +186,13 @@ export async function getUserCustomThemes(): Promise<
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(
-      `${API_ENDPOINTS.THEMES.BASE}?user_only=true`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          ...headers,
-        },
-      }
-    );
+    const response = await fetch(API_ENDPOINTS.THEMES.CUSTOM_LIST, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...headers,
+      },
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -206,7 +203,13 @@ export async function getUserCustomThemes(): Promise<
       };
     }
 
-    const themes: CustomThemeData[] = await response.json();
+    interface ThemeListResponse {
+      themes: CustomThemeData[];
+      total: number;
+    }
+
+    const result = (await response.json()) as ThemeListResponse;
+    const themes = result.themes || [];
 
     return {
       success: true,
@@ -218,6 +221,7 @@ export async function getUserCustomThemes(): Promise<
       success: false,
       message:
         error instanceof Error ? error.message : "获取用户自定义主题失败",
+      data: [],
     };
   }
 }
@@ -280,16 +284,13 @@ export async function getPublicCustomThemes(): Promise<
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(
-      `${API_ENDPOINTS.THEMES.BASE}?public_only=true`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          ...headers,
-        },
-      }
-    );
+    const response = await fetch(API_ENDPOINTS.THEMES.PUBLIC_LIST, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...headers,
+      },
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -300,7 +301,13 @@ export async function getPublicCustomThemes(): Promise<
       };
     }
 
-    const themes: CustomThemeData[] = await response.json();
+    interface ThemeListResponse {
+      themes: CustomThemeData[];
+      total: number;
+    }
+
+    const result = (await response.json()) as ThemeListResponse;
+    const themes = result.themes || [];
 
     return {
       success: true,
@@ -312,6 +319,7 @@ export async function getPublicCustomThemes(): Promise<
       success: false,
       message:
         error instanceof Error ? error.message : "获取公开自定义主题失败",
+      data: [],
     };
   }
 }

@@ -41,6 +41,10 @@ export const API_ENDPOINTS = {
   THEMES: {
     BASE: `${API_BASE_URL}/api/v1/themes`,
     BY_ID: (id: string) => `${API_BASE_URL}/api/v1/themes/${id}`,
+    CREATE: `${API_BASE_URL}/api/v1/themes/custom`,
+    CUSTOM_LIST: `${API_BASE_URL}/api/v1/themes/custom/list`,
+    PUBLIC_LIST: `${API_BASE_URL}/api/v1/themes/public/list`,
+    CUSTOM_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/themes/custom/${id}`,
   },
 
   // 图像生成相关

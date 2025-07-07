@@ -16,9 +16,12 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { themes } from "@/lib/presentation/themes";
+import { zodResolver } from "@hookform/resolvers/zod"; // 导入zodResolver
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
+import * as z from "zod"; // 导入zod用于验证
 
 import { usePresentationState } from "@/states/presentation-state";
 import { ColorPicker } from "./ColorPicker";
@@ -26,6 +29,30 @@ import { FontSelector } from "./FontSelector";
 import { LogoUploader } from "./LogoUploader";
 import { ThemePreview } from "./ThemePreview";
 import { type ColorKey, type ThemeFormValues } from "./types";
+
+// 定义表单验证schema
+const themeFormSchema = z.object({
+  name: z.string().min(1, { message: "主题名称不能为空" }),
+  description: z.string().optional(),
+  isPublic: z.boolean(),
+  themeBase: z.string(),
+  colors: z.object({
+    light: z.record(z.string()),
+    dark: z.record(z.string()),
+  }),
+  fonts: z.object({
+    heading: z.string(),
+    body: z.string(),
+  }),
+  borderRadius: z.string(),
+  transitions: z.object({
+    default: z.string(),
+  }),
+  shadows: z.object({
+    light: z.record(z.string()),
+    dark: z.record(z.string()),
+  }),
+});
 
 // Define steps for the stepper
 const STEPS = [
@@ -39,6 +66,7 @@ const STEPS = [
 export function ThemeCreator({ children }: { children?: ReactNode }) {
   const { isThemeCreatorOpen, setIsThemeCreatorOpen } = usePresentationState();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState(0);
   const [activeColorTab, setActiveColorTab] = useState<"light" | "dark">(
     "light"
@@ -48,6 +76,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<ThemeFormValues>({
+    resolver: zodResolver(themeFormSchema),
     defaultValues: {
       name: "",
       description: "",
@@ -67,8 +96,19 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
     },
   });
 
-  const { control, handleSubmit, watch, setValue } = form;
+  const {
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors },
+  } = form;
   const watchedThemeBase = watch("themeBase");
+
+  // 监听所有需要在预览中显示的主题属性
+  const watchedColors = watch("colors");
+  const watchedFonts = watch("fonts");
+  const watchedBorderRadius = watch("borderRadius");
 
   useEffect(() => {
     if (watchedThemeBase === "blank") {
@@ -109,7 +149,8 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
           button: "0 1px 2px rgba(0,0,0,0.03)",
         },
       });
-    } else {
+    } else if (watchedThemeBase in themes) {
+      // 安全地访问themes对象
       const selectedTheme = themes[watchedThemeBase];
       setValue("colors", { ...selectedTheme.colors });
       setValue("fonts", { ...selectedTheme.fonts });
@@ -160,6 +201,10 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
 
       const result = await createCustomTheme(themeData);
       if (result.success) {
+        // 使缓存失效，确保ThemeModal重新获取数据
+        await queryClient.invalidateQueries({ queryKey: ["userThemes"] });
+        await queryClient.invalidateQueries({ queryKey: ["publicThemes"] });
+
         toast({
           title: "成功",
           description: "主题创建成功！",
@@ -195,6 +240,17 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   };
 
   const handleFinalSubmit = () => {
+    // 检查主题名称是否为空
+    const themeName = form.getValues("name");
+    if (!themeName || themeName.trim() === "") {
+      toast({
+        title: "错误",
+        description: "主题名称不能为空",
+        variant: "destructive",
+      });
+      return;
+    }
+
     void handleSubmit(onSubmit)();
   };
 
@@ -412,12 +468,25 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
 
                   <div className="space-y-4">
                     <div>
-                      <Label>Theme Name</Label>
+                      <Label>
+                        Theme Name <span className="text-red-500">*</span>
+                      </Label>
                       <Controller
                         name="name"
                         control={control}
                         render={({ field }) => (
-                          <Input {...field} placeholder="Enter theme name" />
+                          <div className="space-y-1">
+                            <Input
+                              {...field}
+                              placeholder="Enter theme name"
+                              className={errors.name ? "border-red-500" : ""}
+                            />
+                            {errors.name && (
+                              <p className="text-sm text-red-500">
+                                {errors.name.message}
+                              </p>
+                            )}
+                          </div>
                         )}
                       />
                     </div>
@@ -457,9 +526,9 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
             {/* Right Side - Preview */}
             <div className="grid w-1/2 place-items-center overflow-y-auto p-6">
               <ThemePreview
-                colors={watch("colors")}
-                fonts={watch("fonts")}
-                borderRadius={watch("borderRadius")}
+                colors={watchedColors}
+                fonts={watchedFonts}
+                borderRadius={watchedBorderRadius}
                 logoPreview={logoPreview}
                 activeColorTab={activeColorTab}
               />
