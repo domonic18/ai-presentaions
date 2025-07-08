@@ -56,9 +56,24 @@ export const API_ENDPOINTS = {
     CUSTOM_BY_ID: (id: string) => `${API_BASE_URL}/api/v1/themes/custom/${id}`,
   },
 
-  // 图像生成相关
+  // 图片服务相关（重构后）
   IMAGES: {
-    GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
+    // 图片文件服务（直接访问图片文件）
+    FILE: (filePath: string, accessToken?: string) => {
+      const baseUrl = `${API_BASE_URL}/api/v1/images/${filePath}`;
+      return accessToken
+        ? `${baseUrl}?access_token=${encodeURIComponent(accessToken)}`
+        : baseUrl;
+    },
+    // 图片信息服务
+    INFO: (filePath: string, accessToken?: string) => {
+      const baseUrl = `${API_BASE_URL}/api/v1/images/info/${filePath}`;
+      return accessToken
+        ? `${baseUrl}?access_token=${encodeURIComponent(accessToken)}`
+        : baseUrl;
+    },
+    // 存储统计
+    STORAGE_STATS: `${API_BASE_URL}/api/v1/images/storage/stats`,
   },
 
   // 收藏相关
