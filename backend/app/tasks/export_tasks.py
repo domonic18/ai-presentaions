@@ -86,9 +86,29 @@ def export_presentation_to_pptx(
             )
             
             # 生成PPTX文件
+            # 使用主题配置服务构建完整的theme配置
+            from app.services.theme_config_service import theme_config_service
+            
+            # 从主题配置服务获取正确的主题配置
+            theme_config = theme_config_service.convert_theme_for_export(
+                theme_name=presentation.theme,
+                presentation_style=presentation.presentation_style,
+                mode="light"  # 默认使用light模式，可以根据需要调整
+            )
+            
+            # 合并演示文稿的其他信息
+            theme_config.update({
+                "theme": presentation.theme,
+                "image_model": presentation.image_model,
+                "presentation_style": presentation.presentation_style,
+                "language": presentation.language,
+                # 用户自定义的导出选项（可以覆盖默认值）
+                **(export_options or {})
+            })
+            
             file_path = exporter.export_presentation(
                 presentation=presentation,
-                theme_config=export_options or {}
+                theme_config=theme_config
             )
             
             # 更新任务状态
@@ -110,22 +130,23 @@ def export_presentation_to_pptx(
                 shutil.move(file_path, final_file_path)
                 file_path = str(final_file_path)
             
-            # 生成下载URL
-            download_url = f"/api/v1/presentations/{presentation_id}/export/download/{file_name}"
+            # 生成文件ID（基于presentation_id，便于后续查找和权限验证）
+            file_id = presentation_id
             
             logger.info(
                 message="PPTX导出完成",
                 extra_data={
                     "presentation_id": presentation_id,
                     "file_path": file_path,
-                    "file_size": os.path.getsize(file_path)
+                    "file_size": os.path.getsize(file_path),
+                    "file_id": file_id
                 }
             )
             
             return {
                 "status": "success",
                 "file_path": file_path,
-                "download_url": download_url,
+                "file_id": file_id,
                 "file_name": file_name,
                 "file_size": os.path.getsize(file_path),
                 "presentation_title": presentation.base.title if presentation.base else "未知标题"

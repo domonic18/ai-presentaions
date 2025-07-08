@@ -37,8 +37,7 @@ export const API_ENDPOINTS = {
     EXPORT: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/export`,
     EXPORT_STATUS: (id: string, taskId: string) =>
       `${API_BASE_URL}/api/v1/presentations/${id}/export/${taskId}/status`,
-    EXPORT_DOWNLOAD: (id: string, fileName: string) =>
-      `${API_BASE_URL}/api/v1/presentations/${id}/export/download/${fileName}`,
+    // 导出下载现在统一使用文件服务: /api/v1/files/download/{file_id}
   },
 
   // 文档相关
@@ -76,6 +75,12 @@ export const API_ENDPOINTS = {
   // 文件上传相关
   FILES: {
     UPLOAD: `${API_BASE_URL}/api/v1/files/upload`,
+    DOWNLOAD: (fileId: string, accessToken?: string) => {
+      const baseUrl = `${API_BASE_URL}/api/v1/files/download/${fileId}`;
+      return accessToken
+        ? `${baseUrl}?access_token=${encodeURIComponent(accessToken)}`
+        : baseUrl;
+    },
   },
 
   // AI模型相关

@@ -29,8 +29,10 @@ interface ExportStatusResponse {
   progress?: number;
   step?: string;
   result?: {
-    download_url?: string;
+    file_id?: string;
     file_name?: string;
+    file_size?: number;
+    presentation_title?: string;
   };
   error?: string;
 }
@@ -173,8 +175,53 @@ export function ExportButton() {
             setExportProgress({ step: "导出完成", progress: 100 });
 
             // 自动下载文件
-            if (statusData.result?.download_url) {
-              const downloadUrl = statusData.result.download_url;
+            if (statusData.result?.file_id) {
+              // 获取访问令牌
+              const authHeaders = authClient.getAuthHeaders();
+              const accessToken = authHeaders.Authorization?.replace(
+                "Bearer ",
+                ""
+              );
+
+              const downloadUrl = API_ENDPOINTS.FILES.DOWNLOAD(
+                statusData.result.file_id,
+                accessToken
+              );
+
+              console.log("🔍 [DEBUG] 下载URL构建信息:", {
+                file_id: statusData.result.file_id,
+                downloadUrl: downloadUrl.replace(
+                  /access_token=[^&]+/,
+                  "access_token=***"
+                ), // 隐藏token用于日志
+                hasToken: !!accessToken,
+              });
+
+              window.open(downloadUrl, "_blank");
+            } else if (statusData.result?.file_name) {
+              // 备用方案：如果没有file_id但有file_name，使用presentation_id作为file_id
+              const fileId = currentPresentationId;
+              const authHeaders = authClient.getAuthHeaders();
+              const accessToken = authHeaders.Authorization?.replace(
+                "Bearer ",
+                ""
+              );
+
+              const downloadUrl = API_ENDPOINTS.FILES.DOWNLOAD(
+                fileId,
+                accessToken
+              );
+
+              console.log("🔍 [DEBUG] 备用下载URL:", {
+                file_name: statusData.result.file_name,
+                file_id: fileId,
+                downloadUrl: downloadUrl.replace(
+                  /access_token=[^&]+/,
+                  "access_token=***"
+                ), // 隐藏token用于日志
+                hasToken: !!accessToken,
+              });
+
               window.open(downloadUrl, "_blank");
             }
 

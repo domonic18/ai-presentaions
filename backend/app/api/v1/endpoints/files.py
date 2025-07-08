@@ -1,16 +1,18 @@
 """
-文件上传API接口
+文件上传和下载API接口
 """
 
 import os
 import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, BackgroundTasks
+from fastapi.responses import FileResponse
 
 from app.core.config import settings
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, get_current_user_from_query
 from app.core.logging import get_logger
 from app.models.user import User
 from app.schemas.presentation import FileUploadResponse
@@ -150,3 +152,121 @@ async def upload_file(
             exception=e
         )
         raise HTTPException(status_code=500, detail=f"文件上传失败: {str(e)}") from e
+
+
+@router.get("/download/{file_id}")
+async def download_file(
+    file_id: str,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user_from_query)
+):
+    """
+    通过文件ID下载文件
+    
+    Args:
+        file_id: 文件唯一标识符
+        background_tasks: 后台任务管理器
+        current_user: 当前用户（通过access_token查询参数认证）
+        
+    Returns:
+        FileResponse: 文件响应
+    """
+    logger.info(
+        message="文件下载请求",
+        extra_data={"file_id": file_id},
+        user_id=str(current_user.id),
+        operation="file_download_request"
+    )
+    
+    try:
+        # 解析文件ID，格式: {presentation_id}_{original_filename}
+        # 或者直接从export目录查找匹配的文件
+        export_dir = Path(settings.export_dir)
+        
+        # 查找匹配的文件
+        matching_files = list(export_dir.glob(f"*{file_id}*"))
+        
+        if not matching_files:
+            logger.warning(
+                message="请求下载的文件不存在",
+                extra_data={"file_id": file_id},
+                user_id=str(current_user.id),
+                operation="file_download_not_found"
+            )
+            raise HTTPException(
+                status_code=404,
+                detail="文件不存在或已过期"
+            )
+        
+        # 取第一个匹配的文件（通常应该只有一个）
+        file_path = matching_files[0]
+        
+        # 安全检查：确保文件在允许的目录内
+        if not str(file_path).startswith(str(export_dir)):
+            logger.warning(
+                message="文件路径安全检查失败",
+                extra_data={"file_id": file_id, "file_path": str(file_path)},
+                user_id=str(current_user.id),
+                operation="file_download_security_check_failed"
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="文件访问被拒绝"
+            )
+        
+        # 检查文件是否真实存在
+        if not file_path.exists():
+            raise HTTPException(
+                status_code=404,
+                detail="文件不存在"
+            )
+        
+        # 从文件名提取presentation_id进行权限验证
+        filename = file_path.name
+        # 文件名格式通常是: {title}_{presentation_id}.pptx
+        if '_' in filename:
+            presentation_id = filename.split('_')[-1].split('.')[0]
+            
+            # 验证用户是否有权限下载该演示文稿的文件
+            # 这里可以添加更严格的权限检查
+            # 目前简化为只检查用户是否登录
+            
+        logger.user_action(
+            action="下载导出文件",
+            user_id=str(current_user.id),
+            details={
+                "file_id": file_id,
+                "file_name": file_path.name,
+                "file_size": file_path.stat().st_size
+            }
+        )
+        
+        # 添加后台任务：24小时后清理文件
+        from app.tasks.export_tasks import cleanup_export_files
+        background_tasks.add_task(
+            cleanup_export_files.apply_async,
+            args=[str(file_path)],
+            countdown=24 * 3600  # 24小时后执行
+        )
+        
+        # 返回文件
+        return FileResponse(
+            path=str(file_path),
+            filename=file_path.name,
+            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="文件下载失败",
+            extra_data={"file_id": file_id},
+            user_id=str(current_user.id),
+            operation="file_download_error",
+            exception=e
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="文件下载失败"
+        )

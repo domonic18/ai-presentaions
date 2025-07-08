@@ -907,95 +907,15 @@ async def get_export_status(
         )
 
 
-@router.get("/{presentation_id}/export/download/{file_name}")
-async def download_exported_file(
-    presentation_id: str = Path(..., description="演示文稿ID"),
-    file_name: str = Path(..., description="文件名"),
-    request: Request = ...,
-    background_tasks: BackgroundTasks = ...,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """下载导出的文件"""
-    presentation_service = PresentationService(db)
-    
-    logger.info(
-        message="下载导出文件",
-        extra_data={
-            "presentation_id": presentation_id,
-            "file_name": file_name
-        },
-        user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="download_exported_file"
-    )
-    
-    try:
-        # 验证演示文稿所有权
-        presentation = await presentation_service.get_presentation_by_id(
-            presentation_id=presentation_id,
-            user_id=current_user.id
-        )
-        
-        # 构建文件路径
-        from pathlib import Path
-        export_dir = Path(settings.export_dir)
-        file_path = export_dir / file_name
-        
-        # 检查文件是否存在
-        if not file_path.exists():
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="文件不存在"
-            )
-        
-        # 安全检查：确保文件名包含演示文稿ID（防止访问其他文件）
-        if presentation_id[:8] not in file_name:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="无权限访问此文件"
-            )
-        
-        logger.user_action(
-            action="下载导出文件",
-            user_id=str(current_user.id),
-            details={
-                "presentation_id": presentation_id,
-                "file_name": file_name,
-                "file_size": file_path.stat().st_size,
-                "title": presentation.title
-            },
-            request_id=getattr(request.state, "request_id", None)
-        )
-        
-        # 添加后台任务：24小时后清理文件
-        background_tasks.add_task(
-            cleanup_export_files.apply_async,
-            args=[str(file_path)],
-            countdown=24 * 3600  # 24小时后执行
-        )
-        
-        # 返回文件
-        return FileResponse(
-            path=str(file_path),
-            filename=file_name,
-            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation"
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(
-            message="下载导出文件失败",
-            operation="download_exported_file_failed",
-            exception=e,
-            extra_data={
-                "presentation_id": presentation_id,
-                "file_name": file_name,
-                "user_id": str(current_user.id)
-            }
-        )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="下载导出文件失败"
-        )
+# 移除旧的下载端点，现在统一使用 /api/v1/files/download/{file_id}
+# @router.get("/{presentation_id}/export/download/{file_name}")
+# async def download_exported_file(
+#     presentation_id: str = Path(..., description="演示文稿ID"),
+#     file_name: str = Path(..., description="文件名"),
+#     request: Request = ...,
+#     background_tasks: BackgroundTasks = ...,
+#     current_user: User = Depends(get_current_user),
+#     db: AsyncSession = Depends(get_db),
+# ):
+#     """此端点已废弃，请使用 /api/v1/files/download/{file_id}"""
+#     pass

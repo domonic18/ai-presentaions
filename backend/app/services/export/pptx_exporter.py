@@ -8,19 +8,26 @@ import json
 import uuid
 from typing import Dict, Any, List, Optional, Tuple
 from pathlib import Path
-# from lxml.etree import fromstring, tostring  # 暂时注释，避免导入错误
+try:
+    from lxml.etree import fromstring, tostring
+except ImportError:
+    # 如果lxml不可用，定义空的函数
+    def fromstring(data):
+        return None
+    def tostring(data):
+        return b""
 
 from pptx import Presentation
 from pptx.util import Inches, Pt
-from pptx.enum.text import PP_PARAGRAPH_ALIGNMENT, MSO_VERTICAL_ANCHOR
-from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE, MSO_CONNECTOR_TYPE
+from pptx.enum.text import PP_PARAGRAPH_ALIGNMENT, MSO_VERTICAL_ANCHOR  # type: ignore
+from pptx.enum.shapes import MSO_AUTO_SHAPE_TYPE, MSO_CONNECTOR_TYPE  # type: ignore
 from pptx.dml.color import RGBColor
 from pptx.shapes.autoshape import Shape
 from pptx.slide import Slide
 from pptx.text.text import _Paragraph, TextFrame, Font, _Run
 from pptx.chart.data import ChartData
 from pptx.chart.chart import Chart
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION  # type: ignore
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
 from app.core.config import settings
@@ -632,6 +639,7 @@ class PptxExporter:
         position = connector_model["position"]
         connector_shape = slide.shapes.add_connector(
             connector_model.get("type", MSO_CONNECTOR_TYPE.STRAIGHT),
+            
             Pt(position["left"]), Pt(position["top"]),
             Pt(position["left"] + position["width"]), Pt(position["top"] + position["height"])
         )
@@ -939,9 +947,61 @@ class PptxExporter:
         }
         
         if theme_config:
-            default_theme.update(theme_config)
+            # 记录主题配置信息
+            theme_name = theme_config.get("theme", "default")
+            image_model = theme_config.get("image_model")
+            presentation_style = theme_config.get("presentation_style")
+            language = theme_config.get("language", "zh-CN")
+            
+            self.logger.info(
+                "处理主题配置",
+                extra_data={
+                    "theme": theme_name,
+                    "image_model": image_model,
+                    "presentation_style": presentation_style,
+                    "language": language
+                }
+            )
+            
+            # 根据主题名称加载特定主题配置
+            if theme_name and theme_name != "default":
+                # 尝试加载预定义主题配置
+                theme_specific_config = self._load_theme_specific_config(theme_name)
+                if theme_specific_config:
+                    default_theme.update(theme_specific_config)
+            
+            # 根据presentation_style调整样式
+            if presentation_style:
+                style_config = self._get_presentation_style_config(presentation_style)
+                default_theme.update(style_config)
+            
+            # 应用theme_config中的所有配置
+            # 如果theme_config已经包含了正确的主题配置（如从导出任务传递过来），直接使用
+            for key, value in theme_config.items():
+                default_theme[key] = value
             
         return default_theme
+    
+    def _load_theme_specific_config(self, theme_name: str) -> Dict[str, Any]:
+        """加载特定主题的配置"""
+        # 使用主题配置服务获取真正的主题配置
+        from app.services.theme_config_service import theme_config_service
+        
+        # 从配置文件获取主题配置并转换为导出格式
+        return theme_config_service.convert_theme_for_export(
+            theme_name=theme_name,
+            mode="light"  # 使用light模式作为默认值
+        )
+    
+    def _get_presentation_style_config(self, presentation_style: str) -> Dict[str, Any]:
+        """根据演示风格获取配置"""
+        # 使用主题配置服务获取真正的演示风格配置
+        from app.services.theme_config_service import theme_config_service
+        
+        # 从配置文件获取演示风格配置并转换为导出格式
+        return theme_config_service.convert_theme_for_export(
+            presentation_style=presentation_style
+        )
     
     def _create_title_slide(self, title: str, theme: Dict[str, Any]):
         """创建标题幻灯片"""
