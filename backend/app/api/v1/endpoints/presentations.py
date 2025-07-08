@@ -3,11 +3,15 @@
 """
 
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request, status, BackgroundTasks
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+import os
+from datetime import datetime
 
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
+from app.core.config import settings
 from app.models.user import User
 from app.schemas.presentation import (
     PresentationCreate,
@@ -16,7 +20,15 @@ from app.schemas.presentation import (
     PresentationResponse,
     PaginationInfo,
 )
+from app.schemas.export import (
+    ExportRequest,
+    ExportTaskResponse,
+    ExportStatusResponse,
+    ExportDownloadResponse,
+)
 from app.services.presentation import PresentationService
+from app.tasks.export_tasks import export_presentation_to_pptx, cleanup_export_files
+from app.core.celery_app import celery_app
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -689,8 +701,301 @@ async def get_shared_presentation(
         )
 
 
+# ===== 导出相关接口 =====
+
+@router.post("/{presentation_id}/export", response_model=ExportTaskResponse)
+async def export_presentation(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    export_data: ExportRequest = ...,
+    request: Request = ...,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ExportTaskResponse:
+    """导出演示文稿"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="开始导出演示文稿",
+        extra_data={
+            "presentation_id": presentation_id,
+            "format": export_data.format
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="export_presentation"
+    )
+    
+    try:
+        # 验证演示文稿所有权
+        presentation = await presentation_service.get_presentation_by_id(
+            presentation_id=presentation_id,
+            user_id=current_user.id
+        )
+        
+        # 目前只支持PPTX格式
+        if export_data.format.lower() != "pptx":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="目前只支持PPTX格式导出"
+            )
+        
+        # 创建导出任务
+        task = export_presentation_to_pptx.delay(
+            presentation_id=presentation_id,
+            user_id=str(current_user.id),
+            export_options=export_data.options or {}
+        )
+        
+        logger.user_action(
+            action="创建导出任务",
+            user_id=str(current_user.id),
+            details={
+                "presentation_id": presentation_id,
+                "task_id": task.id,
+                "format": export_data.format,
+                "title": presentation.title
+            },
+            request_id=getattr(request.state, "request_id", None)
+        )
+        
+        return ExportTaskResponse(
+            task_id=task.id,
+            status="PENDING",
+            presentation_id=presentation_id,
+            format=export_data.format,
+            created_at=datetime.utcnow()
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="创建导出任务失败",
+            operation="export_presentation_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id,
+                "user_id": str(current_user.id),
+                "format": export_data.format
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="创建导出任务失败"
+        )
 
 
+@router.get("/{presentation_id}/export/{task_id}/status", response_model=ExportStatusResponse)
+async def get_export_status(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    task_id: str = Path(..., description="任务ID"),
+    request: Request = ...,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ExportStatusResponse:
+    """获取导出任务状态"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="查询导出任务状态",
+        extra_data={
+            "presentation_id": presentation_id,
+            "task_id": task_id
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="get_export_status"
+    )
+    
+    try:
+        # 验证演示文稿所有权
+        presentation = await presentation_service.get_presentation_by_id(
+            presentation_id=presentation_id,
+            user_id=current_user.id
+        )
+        
+        # 获取任务状态
+        task_result = celery_app.AsyncResult(task_id)
+        
+        # 构建响应
+        response = ExportStatusResponse(
+            task_id=task_id,
+            status=task_result.status
+        )
+        
+        # 处理不同的任务状态
+        try:
+            if task_result.status == "PENDING":
+                # 任务等待中
+                response.progress = 0
+                response.step = "任务队列中"
+            elif task_result.status == "PROGRESS":
+                # 任务进行中
+                if hasattr(task_result, 'info') and task_result.info and isinstance(task_result.info, dict):
+                    response.progress = task_result.info.get("progress", 0)
+                    response.step = task_result.info.get("step", "处理中")
+                else:
+                    response.progress = 50
+                    response.step = "处理中"
+            elif task_result.status == "SUCCESS":
+                # 任务成功
+                if hasattr(task_result, 'result') and task_result.result:
+                    response.result = task_result.result
+                response.progress = 100
+                response.step = "完成"
+            elif task_result.status == "FAILURE":
+                # 任务失败
+                response.progress = 0
+                response.step = "失败"
+                
+                # 尝试获取错误信息
+                try:
+                    if hasattr(task_result, 'info') and task_result.info:
+                        if isinstance(task_result.info, dict):
+                            response.error = task_result.info.get("error", "导出失败")
+                        else:
+                            response.error = str(task_result.info)
+                    else:
+                        response.error = "导出任务失败"
+                except Exception:
+                    response.error = "导出任务失败"
+            elif task_result.status == "REVOKED":
+                # 任务被撤销
+                response.progress = 0
+                response.step = "任务已取消"
+                response.error = "任务被撤销"
+            else:
+                # 其他状态（如RETRY等）
+                response.progress = 0
+                response.step = f"任务状态: {task_result.status}"
+                
+        except Exception as status_error:
+            # 处理状态查询中的异常
+            logger.warning(
+                message="获取任务详细状态时出错",
+                extra_data={
+                    "task_id": task_id,
+                    "task_status": task_result.status,
+                    "error": str(status_error)
+                }
+            )
+            # 设置默认状态
+            if task_result.status == "FAILURE":
+                response.error = "导出任务失败"
+                response.step = "失败"
+            else:
+                response.step = f"状态: {task_result.status}"
+        
+        return response
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="获取导出任务状态失败",
+            operation="get_export_status_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id,
+                "task_id": task_id,
+                "user_id": str(current_user.id)
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="获取导出任务状态失败"
+        )
 
 
- 
+@router.get("/{presentation_id}/export/download/{file_name}")
+async def download_exported_file(
+    presentation_id: str = Path(..., description="演示文稿ID"),
+    file_name: str = Path(..., description="文件名"),
+    request: Request = ...,
+    background_tasks: BackgroundTasks = ...,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """下载导出的文件"""
+    presentation_service = PresentationService(db)
+    
+    logger.info(
+        message="下载导出文件",
+        extra_data={
+            "presentation_id": presentation_id,
+            "file_name": file_name
+        },
+        user_id=str(current_user.id),
+        request_id=getattr(request.state, "request_id", None),
+        operation="download_exported_file"
+    )
+    
+    try:
+        # 验证演示文稿所有权
+        presentation = await presentation_service.get_presentation_by_id(
+            presentation_id=presentation_id,
+            user_id=current_user.id
+        )
+        
+        # 构建文件路径
+        from pathlib import Path
+        export_dir = Path(settings.export_dir)
+        file_path = export_dir / file_name
+        
+        # 检查文件是否存在
+        if not file_path.exists():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="文件不存在"
+            )
+        
+        # 安全检查：确保文件名包含演示文稿ID（防止访问其他文件）
+        if presentation_id[:8] not in file_name:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权限访问此文件"
+            )
+        
+        logger.user_action(
+            action="下载导出文件",
+            user_id=str(current_user.id),
+            details={
+                "presentation_id": presentation_id,
+                "file_name": file_name,
+                "file_size": file_path.stat().st_size,
+                "title": presentation.title
+            },
+            request_id=getattr(request.state, "request_id", None)
+        )
+        
+        # 添加后台任务：24小时后清理文件
+        background_tasks.add_task(
+            cleanup_export_files.apply_async,
+            args=[str(file_path)],
+            countdown=24 * 3600  # 24小时后执行
+        )
+        
+        # 返回文件
+        return FileResponse(
+            path=str(file_path),
+            filename=file_name,
+            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            message="下载导出文件失败",
+            operation="download_exported_file_failed",
+            exception=e,
+            extra_data={
+                "presentation_id": presentation_id,
+                "file_name": file_name,
+                "user_id": str(current_user.id)
+            }
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="下载导出文件失败"
+        )
