@@ -22,7 +22,7 @@ class TestUsers:
         data = response.json()
         assert data["id"] == user["id"]
         assert data["email"] == user["email"]
-        assert data["full_name"] == user["full_name"]
+        assert data["name"] == user["name"]
         assert "password" not in data  # 确保密码不被返回
     
     def test_get_current_user_unauthorized(self, client: HTTPTestClient):
@@ -49,7 +49,7 @@ class TestUsers:
         client = authenticated_user["client"]
         
         update_data = {
-            "full_name": "更新后的姓名",
+            "name": "更新后的姓名",
             "preferences": {
                 "theme": "dark",
                 "language": "zh-CN"
@@ -60,7 +60,7 @@ class TestUsers:
         
         assert response.status_code == 200
         data = response.json()
-        assert data["full_name"] == update_data["full_name"]
+        assert data["name"] == update_data["name"]
         assert data["preferences"] == update_data["preferences"]
     
     def test_update_user_partial(self, authenticated_user):
@@ -69,20 +69,20 @@ class TestUsers:
         user = authenticated_user["user"]
         
         update_data = {
-            "full_name": "仅更新姓名"
+            "name": "仅更新姓名"
         }
         
         response = client.put("/users/me", json=update_data)
         
         assert response.status_code == 200
         data = response.json()
-        assert data["full_name"] == update_data["full_name"]
+        assert data["name"] == update_data["name"]
         assert data["email"] == user["email"]  # 邮箱保持不变
     
     def test_update_user_unauthorized(self, client: HTTPTestClient):
         """测试未认证时更新用户信息"""
         update_data = {
-            "full_name": "新姓名"
+            "name": "新姓名"
         }
         
         response = client.put("/users/me", json=update_data)
