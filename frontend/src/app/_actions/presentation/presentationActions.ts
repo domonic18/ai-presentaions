@@ -34,6 +34,8 @@ export async function createPresentation(data: {
   title: string;
   content?: Record<string, unknown>;
   theme?: string;
+  image_model?: string;
+  presentation_style?: string;
   language?: string;
 }): Promise<ApiResponse<PresentationData>> {
   try {
@@ -56,6 +58,8 @@ export async function createPresentation(data: {
         title: data.title,
         content: data.content ?? {},
         theme: data.theme ?? "default",
+        image_model: data.image_model,
+        presentation_style: data.presentation_style,
         language: data.language ?? "zh-CN",
         is_public: false,
       }),
@@ -91,11 +95,18 @@ export async function createEmptyPresentation(
   const presentationTitle =
     title ?? `新演示文稿 ${new Date().toLocaleDateString()}`;
 
+  // 从presentation state获取当前的theme设置
+  const { theme, imageModel, presentationStyle, language } = await import(
+    "@/states/presentation-state"
+  ).then((module) => module.usePresentationState.getState());
+
   return createPresentation({
     title: presentationTitle,
     content: { slides: [] },
-    theme: "default",
-    language: "zh-CN",
+    theme: typeof theme === "string" ? theme : "default",
+    image_model: imageModel,
+    presentation_style: presentationStyle,
+    language: language || "zh-CN",
   });
 }
 
@@ -105,6 +116,8 @@ export async function updatePresentation(
     title: string;
     content: Record<string, unknown>;
     theme: string;
+    image_model: string;
+    presentation_style: string;
     language: string;
     outline: string[];
     is_public: boolean;

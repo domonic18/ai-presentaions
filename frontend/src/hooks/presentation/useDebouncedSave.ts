@@ -45,6 +45,10 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
           console.log("🔍 [DEBUG] useDebouncedSave - 准备保存演示文稿");
           console.log("🔍 [DEBUG] Presentation ID:", currentPresentationId);
           console.log("🔍 [DEBUG] Slides数量:", slides.length);
+          console.log("🔍 [DEBUG] Theme:", theme);
+          console.log("🔍 [DEBUG] ImageModel:", imageModel);
+          console.log("🔍 [DEBUG] PresentationStyle:", presentationStyle);
+          console.log("🔍 [DEBUG] Language:", language);
 
           await updatePresentation(currentPresentationId, {
             content: {
@@ -53,6 +57,8 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
             title: currentPresentationTitle ?? "",
             outline,
             theme,
+            image_model: imageModel,
+            presentation_style: presentationStyle,
             language,
           });
 
@@ -105,6 +111,10 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
       console.log("🔍 [DEBUG] saveImmediately - 准备立即保存演示文稿");
       console.log("🔍 [DEBUG] Presentation ID:", currentPresentationId);
       console.log("🔍 [DEBUG] Slides数量:", slides.length);
+      console.log("🔍 [DEBUG] Theme:", theme);
+      console.log("🔍 [DEBUG] ImageModel:", imageModel);
+      console.log("🔍 [DEBUG] PresentationStyle:", presentationStyle);
+      console.log("🔍 [DEBUG] Language:", language);
 
       await updatePresentation(currentPresentationId, {
         content: {
@@ -112,8 +122,10 @@ export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
         },
         title: currentPresentationTitle ?? "",
         outline,
-        language,
         theme,
+        image_model: imageModel,
+        presentation_style: presentationStyle,
+        language,
       });
 
       console.log("🔍 [DEBUG] 演示文稿立即保存成功");
