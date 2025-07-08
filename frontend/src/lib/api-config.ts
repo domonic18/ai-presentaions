@@ -33,6 +33,12 @@ export const API_ENDPOINTS = {
     UNSHARE: (id: string) =>
       `${API_BASE_URL}/api/v1/presentations/${id}/unshare`,
     SHARED: (id: string) => `${API_BASE_URL}/api/v1/presentations/shared/${id}`,
+    // 导出相关
+    EXPORT: (id: string) => `${API_BASE_URL}/api/v1/presentations/${id}/export`,
+    EXPORT_STATUS: (id: string, taskId: string) =>
+      `${API_BASE_URL}/api/v1/presentations/${id}/export/${taskId}/status`,
+    EXPORT_DOWNLOAD: (id: string, fileName: string) =>
+      `${API_BASE_URL}/api/v1/presentations/${id}/export/download/${fileName}`,
   },
 
   // 文档相关

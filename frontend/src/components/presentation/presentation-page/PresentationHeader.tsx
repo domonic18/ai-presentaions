@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import SideBarDropdown from "@/components/auth/Dropdown";
 import { Brain } from "@/components/ui/icons";
 import { ThemeSelector } from "../theme/ThemeSelector";
+import { ExportButton } from "./buttons/ExportButton";
 import { PresentButton } from "./buttons/PresentButton";
 import { SaveStatus } from "./buttons/SaveStatus";
 import { ShareButton } from "./buttons/ShareButton";
@@ -59,6 +60,11 @@ export default function PresentationHeader({ title }: PresentationHeaderProps) {
         {/* Share button - Only in presentation page, not outline, and only for authenticated users */}
         {isPresentationPage && !isPresenting && isAuthenticated && (
           <ShareButton />
+        )}
+
+        {/* Export button - Only in presentation page, not outline, and only for authenticated users */}
+        {isPresentationPage && !isPresenting && isAuthenticated && (
+          <ExportButton />
         )}
 
         {/* Present button - Only in presentation page, not outline */}
