@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     
     # 文件存储配置
     upload_dir: str = "../workspace/uploads"
+    export_dir: str = "../workspace/exports"
     max_upload_size: int = 10485760  # 10MB
     allowed_extensions: str = "jpg,jpeg,png,gif,pdf,doc,docx,txt,ppt,pptx"
     
@@ -100,6 +101,7 @@ class Settings(BaseSettings):
         self.models_config_file = str(project_root / "config" / "models.yaml")
         # 确保workspace路径指向项目根目录
         self.upload_dir = str(project_root / "workspace" / "uploads")
+        self.export_dir = str(project_root / "workspace" / "exports")
         self.log_file = str(project_root / "workspace" / "log" / "backend.log")
     
     # 环境变量引用（用于在YAML中使用）

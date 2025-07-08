@@ -56,6 +56,25 @@
             "skipFiles": [
                 "<node_internals>/**"
             ]
+        },
+        {
+            "name": "Celery: 启动并调试Worker",
+            "type": "python",
+            "request": "launch",
+            "module": "celery",
+            "args": [
+                "-A", "app.core.celery_app",
+                "worker",
+                "--loglevel=info",
+                "--pool=threads",
+                "--concurrency=4"
+            ],
+            "cwd": "${workspaceFolder}/backend",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}/backend"
+            }
         }
     ]
 } 
