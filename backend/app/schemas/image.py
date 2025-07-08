@@ -10,10 +10,15 @@ from pydantic import BaseModel, Field
 class GeneratedImageBase(BaseModel):
     """生成图片基础字段"""
     prompt: str = Field(..., min_length=1, description="生成图片的提示词")
-    image_url: str = Field(..., description="图片URL")
+    image_url: str = Field(..., description="原始图片URL")
+    local_path: Optional[str] = Field(None, description="本地存储路径")
+    access_url: Optional[str] = Field(None, description="本地访问URL")
+    is_local_stored: bool = Field(False, description="是否已本地化存储")
     model_name: str = Field(..., description="生成模型名称")
     width: Optional[int] = Field(None, gt=0, description="图片宽度")
     height: Optional[int] = Field(None, gt=0, description="图片高度")
+    file_size: Optional[int] = Field(None, description="文件大小（字节）")
+    mime_type: Optional[str] = Field(None, description="MIME类型")
 
 
 class GeneratedImageCreate(GeneratedImageBase):

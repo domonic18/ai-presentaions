@@ -15,6 +15,7 @@ from app.schemas.image import (
     ImageGenerationRequest
 )
 from app.services.ai.generators.image_generator import ImageGenerator
+from app.services.image_storage_service import image_storage_service
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -212,8 +213,53 @@ class GeneratedImageService:
                 height=request.height
             )
             
-            # 保存到数据库
+            # 保存到数据库（先保存原始URL）
             saved_image = await self.create_generated_image(create_data, user_id)
+            
+            # 异步下载并存储图片到本地
+            try:
+                storage_result = await image_storage_service.download_and_store_image(
+                    image_url=image_url,
+                    presentation_id=f"image_{saved_image.id}",  # 使用图片ID作为演示文稿ID
+                    slide_id=None,
+                    image_type="generated"
+                )
+                
+                if storage_result:
+                    # 更新数据库记录，添加本地存储信息
+                    update_data = {
+                        "local_path": storage_result["local_path"],
+                        "access_url": storage_result["access_url"],
+                        "is_local_stored": True,
+                        "file_size": storage_result["file_size"],
+                        "mime_type": storage_result["mime_type"]
+                    }
+                    
+                    # 更新图片记录
+                    await self.repository.update_generated_image(saved_image.id, update_data)
+                    
+                    logger.info(
+                        "图片本地化存储成功",
+                        extra_data={
+                            "image_id": saved_image.id,
+                            "local_path": storage_result["local_path"],
+                            "file_size": storage_result["file_size"]
+                        },
+                        user_id=user_id
+                    )
+                else:
+                    logger.warning(
+                        "图片本地化存储失败，仍使用原始URL",
+                        extra_data={"image_id": saved_image.id, "original_url": image_url},
+                        user_id=user_id
+                    )
+            except Exception as e:
+                logger.error(
+                    "图片本地化存储异常",
+                    extra_data={"image_id": saved_image.id, "error": str(e)},
+                    exception=e,
+                    user_id=user_id
+                )
             
             # 返回标准格式的结果
             result = {

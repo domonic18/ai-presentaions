@@ -3,7 +3,7 @@
 """
 
 from datetime import datetime, timezone
-from sqlalchemy import Column, ForeignKey, String, Text, Integer
+from sqlalchemy import Column, ForeignKey, String, Text, Integer, Boolean
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import relationship
 
@@ -18,10 +18,15 @@ class GeneratedImage(Base):
     id = Column(String(30), primary_key=True, index=True)
     user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     prompt = Column(Text, nullable=False)
-    image_url = Column(Text, nullable=False)
+    image_url = Column(Text, nullable=False)  # 原始图片URL
+    local_path = Column(Text, nullable=True)  # 本地存储路径
+    access_url = Column(Text, nullable=True)  # 本地访问URL
+    is_local_stored = Column(Boolean, default=False, nullable=False)  # 是否已本地化存储
     model_name = Column(String(100), nullable=False)
     width = Column(Integer, nullable=True)
     height = Column(Integer, nullable=True)
+    file_size = Column(Integer, nullable=True)  # 文件大小（字节）
+    mime_type = Column(String(50), nullable=True)  # MIME类型
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
     # 关联关系

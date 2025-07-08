@@ -2,9 +2,9 @@
 生成图片数据访问层
 """
 
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, desc
+from sqlalchemy import select, delete, desc, update
 from sqlalchemy.sql.functions import count
 
 from app.models import GeneratedImage
@@ -50,6 +50,22 @@ class GeneratedImageRepository(BaseRepository):
         stmt = select(GeneratedImage).where(GeneratedImage.id == image_id)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+    
+    async def update_generated_image(self, image_id: str, update_data: Dict[str, Any]) -> Optional[GeneratedImage]:
+        """更新生成图片记录"""
+        stmt = (
+            update(GeneratedImage)
+            .where(GeneratedImage.id == image_id)
+            .values(**update_data)
+        )
+        
+        result = await self.db.execute(stmt)
+        await self.db.commit()
+        
+        if result.rowcount > 0:
+            # 返回更新后的记录
+            return await self.get_generated_image_by_id(image_id)
+        return None
     
     async def delete_generated_image(self, image_id: str) -> bool:
         """删除生成图片记录"""

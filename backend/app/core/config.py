@@ -85,6 +85,18 @@ class Settings(BaseSettings):
     max_upload_size: int = 10485760  # 10MB
     allowed_extensions: str = "jpg,jpeg,png,gif,pdf,doc,docx,txt,ppt,pptx"
     
+    # 图片存储配置
+    images_dir: str = "../workspace/images"
+    max_image_size: int = 10485760  # 10MB
+    image_formats: str = "jpg,jpeg,png,gif,bmp,webp"
+    image_cleanup_days: int = 30  # 图片文件保留天数
+    
+    @property
+    def workspace_dir(self) -> str:
+        """获取workspace目录的绝对路径"""
+        project_root = Path(__file__).parent.parent.parent.parent
+        return str(project_root / "workspace")
+    
     @field_validator("allowed_extensions")
     @classmethod
     def split_allowed_extensions(cls, v: str) -> List[str]:
@@ -102,6 +114,7 @@ class Settings(BaseSettings):
         # 确保workspace路径指向项目根目录
         self.upload_dir = str(project_root / "workspace" / "uploads")
         self.export_dir = str(project_root / "workspace" / "exports")
+        self.images_dir = str(project_root / "workspace" / "images")
         self.log_file = str(project_root / "workspace" / "log" / "backend.log")
     
     # 环境变量引用（用于在YAML中使用）
