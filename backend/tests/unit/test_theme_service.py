@@ -82,7 +82,7 @@ class TestCustomThemeService:
         mock_repository.create_custom_theme.return_value = sample_theme
         
         # Act
-        result = await theme_service.create_theme(sample_theme_data, user_id)
+        result = await theme_service.create_custom_theme(sample_theme_data, user_id)
         
         # Assert
         assert result.id == "theme_test123"
@@ -99,7 +99,7 @@ class TestCustomThemeService:
         mock_repository.get_custom_theme_by_id.return_value = sample_theme
         
         # Act
-        result = await theme_service.get_theme_by_id(theme_id, user_id)
+        result = await theme_service.get_custom_theme_by_id(theme_id, user_id)
         
         # Assert
         assert result.id == theme_id
@@ -114,10 +114,9 @@ class TestCustomThemeService:
         mock_repository.get_custom_theme_by_id.return_value = None
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
-            await theme_service.get_theme_by_id(theme_id, user_id)
+        result = await theme_service.get_custom_theme_by_id(theme_id, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert result is None
     
     async def test_get_theme_access_denied(self, theme_service, mock_repository):
         """测试主题访问权限被拒绝"""
@@ -141,7 +140,7 @@ class TestCustomThemeService:
         
         # Act & Assert
         with pytest.raises(Exception) as exc_info:
-            await theme_service.get_theme_by_id(theme_id, user_id)
+            await theme_service.get_custom_theme_by_id(theme_id, user_id)
         
         assert "无权访问" in str(exc_info.value)
     
@@ -166,7 +165,7 @@ class TestCustomThemeService:
         mock_repository.get_custom_theme_by_id.return_value = public_theme
         
         # Act
-        result = await theme_service.get_theme_by_id(theme_id, user_id)
+        result = await theme_service.get_custom_theme_by_id(theme_id, user_id)
         
         # Assert
         assert result.id == theme_id
@@ -201,7 +200,7 @@ class TestCustomThemeService:
         mock_repository.update_custom_theme.return_value = updated_theme
         
         # Act
-        result = await theme_service.update_theme(theme_id, update_data, user_id)
+        result = await theme_service.update_custom_theme(theme_id, update_data, user_id)
         
         # Assert
         assert result.name == "更新后的主题名称"
@@ -232,7 +231,7 @@ class TestCustomThemeService:
         
         # Act & Assert
         with pytest.raises(Exception) as exc_info:
-            await theme_service.update_theme(theme_id, update_data, user_id)
+            await theme_service.update_custom_theme(theme_id, update_data, user_id)
         
         assert "无权修改" in str(exc_info.value)
     
@@ -245,7 +244,7 @@ class TestCustomThemeService:
         mock_repository.delete_custom_theme.return_value = True
         
         # Act
-        result = await theme_service.delete_theme(theme_id, user_id)
+        result = await theme_service.delete_custom_theme(theme_id, user_id)
         
         # Assert
         assert result == True
@@ -273,7 +272,7 @@ class TestCustomThemeService:
         
         # Act & Assert
         with pytest.raises(Exception) as exc_info:
-            await theme_service.delete_theme(theme_id, user_id)
+            await theme_service.delete_custom_theme(theme_id, user_id)
         
         assert "无权删除" in str(exc_info.value)
     
@@ -297,10 +296,10 @@ class TestCustomThemeService:
             ) for i in range(3)
         ]
         
-        mock_repository.get_user_custom_themes.return_value = (mock_themes, 3)
+        mock_repository.get_custom_themes_by_user.return_value = (mock_themes, 3)
         
         # Act
-        result = await theme_service.get_user_themes(
+        result = await theme_service.list_user_custom_themes(
             user_id=user_id,
             skip=skip,
             limit=limit
@@ -310,7 +309,7 @@ class TestCustomThemeService:
         assert len(result.themes) == 3
         assert result.total == 3
         assert all(theme.user_id == user_id for theme in result.themes)
-        mock_repository.get_user_custom_themes.assert_called_once_with(
+        mock_repository.get_custom_themes_by_user.assert_called_once_with(
             user_id,
             skip,
             limit
@@ -338,7 +337,7 @@ class TestCustomThemeService:
         mock_repository.get_public_custom_themes.return_value = (mock_themes, 2)
         
         # Act
-        result = await theme_service.get_public_themes(
+        result = await theme_service.list_public_custom_themes(
             skip=skip,
             limit=limit
         )
