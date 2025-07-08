@@ -905,17 +905,3 @@ async def get_export_status(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="获取导出任务状态失败"
         )
-
-
-# 移除旧的下载端点，现在统一使用 /api/v1/files/download/{file_id}
-# @router.get("/{presentation_id}/export/download/{file_name}")
-# async def download_exported_file(
-#     presentation_id: str = Path(..., description="演示文稿ID"),
-#     file_name: str = Path(..., description="文件名"),
-#     request: Request = ...,
-#     background_tasks: BackgroundTasks = ...,
-#     current_user: User = Depends(get_current_user),
-#     db: AsyncSession = Depends(get_db),
-# ):
-#     """此端点已废弃，请使用 /api/v1/files/download/{file_id}"""
-#     pass

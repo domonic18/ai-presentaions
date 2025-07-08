@@ -122,6 +122,7 @@ class PresentationGenerationRequest(BaseModel):
     """演示文稿生成请求"""
     title: str = Field(..., min_length=1, max_length=255, description="演示文稿标题")
     outline: List[str] = Field(..., description="演示文稿大纲")
+    slide_count: int = Field(5, ge=3, le=20, description="幻灯片数量")
     language: str = Field("zh-CN", description="演示文稿语言")
     tone: str = Field("professional", description="演示文稿语调")
     model: Optional[str] = Field(None, description="指定使用的AI模型")

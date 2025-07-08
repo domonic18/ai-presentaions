@@ -1,18 +1,20 @@
 """
 Service模块
-统一导入所有Service类
+统一导入所有Service类 - 重构版本
 """
 
-# Service包
-# 统一命名规范：与前端Prisma模型保持一致
-
+# 基础服务
 from .user import UserService
 from .document import BaseDocumentService
 from .presentation import PresentationService
-from .theme import CustomThemeService
 from .favorite import FavoriteDocumentService
-from .image import GeneratedImageService
 from .generation import GenerationService
+
+# 图片服务模块
+from .image import GeneratedImageService, ImageStorageService, image_storage_service
+
+# 主题服务模块  
+from .theme import CustomThemeService, ThemeConfigService, theme_config_service
 
 __all__ = [
     # 用户Service
@@ -24,15 +26,19 @@ __all__ = [
     # 演示文稿Service
     "PresentationService",
     
-    # 主题Service（统一命名为theme）
-    "CustomThemeService",
-    
     # 收藏Service
     "FavoriteDocumentService",
     
-    # 图片Service（统一命名为image）
-    "GeneratedImageService",
-    
     # AI生成Service
     "GenerationService",
+    
+    # 图片Service（重构后的模块化服务）
+    "GeneratedImageService",
+    "ImageStorageService", 
+    "image_storage_service",
+    
+    # 主题Service（重构后的模块化服务）
+    "CustomThemeService",
+    "ThemeConfigService",
+    "theme_config_service",
 ] 

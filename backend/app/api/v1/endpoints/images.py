@@ -1,20 +1,22 @@
 """
-图片服务API端点
-提供本地图片文件访问服务
+图片文件服务API端点
+专门处理图片文件的访问和下载
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import FileResponse
-from pathlib import Path
 from typing import Optional
 
 from app.core.deps import get_current_user_from_query
 from app.models.user import User
-from app.services.image_storage_service import image_storage_service
+from app.services.image import ImageFileHandler, image_storage_service
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
 router = APIRouter()
+
+# 创建文件处理器实例
+file_handler = ImageFileHandler()
 
 
 @router.get("/{file_path:path}")
@@ -174,4 +176,4 @@ async def get_storage_stats(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="获取存储统计失败"
-        ) 
+        )

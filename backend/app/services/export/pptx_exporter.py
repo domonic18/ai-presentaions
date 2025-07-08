@@ -33,7 +33,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.presentation import Presentation as PresentationModel
-from app.services.image_storage_service import image_storage_service
+from app.services.image import image_storage_service
 
 logger = get_logger(__name__)
 
@@ -583,7 +583,7 @@ class PptxExporter:
             if chart_type == 'bar':
                 chart_type_enum = XL_CHART_TYPE.BAR_CLUSTERED
             elif chart_type == 'line':
-                chart_type_enum = XL_CHART_TYPE.LINE
+                chart_type_enum = XL_CHART_TYPE.LINE_WITH_MARKERS
             elif chart_type == 'pie':
                 chart_type_enum = XL_CHART_TYPE.PIE
             else:
@@ -731,7 +731,7 @@ class PptxExporter:
             
             # 从主题配置服务获取完整配置
             try:
-                from app.services.theme_config_service import theme_config_service
+                from app.services.theme import theme_config_service
                 
                 # 获取主题特定配置
                 if theme_name and theme_name != "default":
