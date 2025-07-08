@@ -95,7 +95,7 @@ class TestThemesIntegration:
         theme_id = create_response.json()["id"]
         
         # 获取主题详情
-        response = client.get(f"/themes/{theme_id}")
+        response = client.get(f"/themes/custom/{theme_id}")
         
         # 验证响应
         assert response.status_code == 200
@@ -107,10 +107,10 @@ class TestThemesIntegration:
         """测试获取不存在的主题"""
         client.set_auth_token(authenticated_user["token"])
         
-        response = client.get("/themes/nonexistent-id")
-        assert response.status_code == 200  # 后端返回错误信息但状态码是200
+        response = client.get("/themes/custom/nonexistent-id")
+        assert response.status_code == 404  # 不存在的主题应该返回404
         data = response.json()
-        assert "error" in data
+        assert "detail" in data
 
     def test_get_theme_access_denied(self, client: HTTPTestClient, multiple_users, theme_data):
         """测试访问其他用户的私有主题被拒绝"""
@@ -149,10 +149,10 @@ class TestThemesIntegration:
         user2_token = login_response2.json()["access_token"]
         
         client.set_auth_token(user2_token)
-        response = client.get(f"/themes/{theme_id}")
-        assert response.status_code == 200  # 后端可能返回错误信息但状态码是200
+        response = client.get(f"/themes/custom/{theme_id}")
+        assert response.status_code == 403  # 无权限访问应该返回403
         data = response.json()
-        assert "error" in data
+        assert "detail" in data
 
     def test_get_public_theme_access_allowed(self, client: HTTPTestClient, multiple_users, public_theme_data):
         """测试访问公开主题被允许"""
@@ -191,7 +191,7 @@ class TestThemesIntegration:
         user2_token = login_response2.json()["access_token"]
         
         client.set_auth_token(user2_token)
-        response = client.get(f"/themes/{theme_id}")
+        response = client.get(f"/themes/custom/{theme_id}")
         assert response.status_code == 200
 
     def test_update_theme_success(self, client: HTTPTestClient, authenticated_user, theme_data):
@@ -271,10 +271,10 @@ class TestThemesIntegration:
         assert response.status_code == 204
         
         # 验证删除后无法获取
-        get_response = client.get(f"/themes/{theme_id}")
-        assert get_response.status_code == 200
+        get_response = client.get(f"/themes/custom/{theme_id}")
+        assert get_response.status_code == 404
         data = get_response.json()
-        assert "error" in data
+        assert "detail" in data
 
     def test_delete_theme_permission_denied(self, client: HTTPTestClient, multiple_users, theme_data):
         """测试删除其他用户主题被拒绝"""
@@ -414,7 +414,7 @@ class TestThemesIntegration:
         assert public_response.status_code == 201
         
         # 获取所有可访问的主题（包括系统主题）
-        response = client.get("/themes/")
+        response = client.get("/themes/custom/list?include_public=true")
         
         # 验证响应
         assert response.status_code == 200
@@ -488,7 +488,7 @@ class TestThemesIntegration:
             assert create_response.status_code == 201
         
         # 获取所有主题（包含搜索功能）
-        search_response = client.get("/themes/")
+        search_response = client.get("/themes/custom/list?include_public=true")
         assert search_response.status_code == 200
         search_data = search_response.json()
         

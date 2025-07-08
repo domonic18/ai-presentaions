@@ -3,7 +3,7 @@
 """
 
 from typing import Dict, Any, List, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
@@ -105,4 +105,34 @@ async def get_public_themes(
     result = await service.list_public_custom_themes(skip, limit)
     
     logger.info(f"成功获取公开主题列表: total={result.total}")
-    return result 
+    return result
+
+
+@router.get("/custom/{theme_id}", response_model=CustomThemeResponse)
+async def get_custom_theme(
+    theme_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取自定义主题详情"""
+    logger.info(f"获取自定义主题详情: theme_id={theme_id}, user_id={current_user.id}")
+    
+    service = CustomThemeService(db)
+    try:
+        theme = await service.get_custom_theme_by_id(theme_id, current_user.id)
+        if not theme:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="主题不存在"
+            )
+        
+        logger.info(f"成功获取自定义主题详情: theme_id={theme_id}")
+        return theme
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取主题详情失败: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取主题详情失败: {str(e)}"
+        )

@@ -86,7 +86,7 @@ class CustomThemeService:
     ) -> CustomThemeListResponse:
         """获取用户的自定义主题列表"""
         try:
-            themes, total = await self.repository.get_custom_themes_by_user(
+            themes, total = await self.repository.get_user_custom_themes(
                 user_id, skip, limit
             )
             
