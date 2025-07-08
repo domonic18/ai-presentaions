@@ -27,9 +27,8 @@ class TestImageGenerationConfig:
         # 模拟图像生成请求
         self.sample_generation_request = PresentationGenerationRequest(
             title="测试演示文稿",
-            input_content="这是一个测试内容",
+            outline=["第一部分", "第二部分", "第三部分"],
             slide_count=5,
-            theme="default",
             language="zh-CN"
         )
     

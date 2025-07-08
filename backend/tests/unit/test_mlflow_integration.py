@@ -89,17 +89,10 @@ class TestMLflowIntegration:
         # 创建测试生成请求
         generation_request = PresentationGenerationRequest(
             title="MLflow单元测试演示文稿",
-            description="测试MLflow跟踪功能的单元测试",
-            input_content="关于MLflow的介绍",
+            outline=["MLflow介绍", "MLflow功能", "MLflow应用"],
             slide_count=3,
-            theme="technology",
             language="zh-CN",
-            generation_options={
-                "include_images": False,
-                "include_charts": False,
-                "text_model": "test-model",
-                "temperature": 0.7
-            }
+            model="test-model"
         )
         
         presentation_id = "test-presentation-123"
