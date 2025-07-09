@@ -165,6 +165,9 @@ export const initializeAuth = () => {
   const { getCurrentUser } = useAuthStore.getState();
 
   if (authClient.isAuthenticated()) {
-    getCurrentUser();
+    getCurrentUser().catch((error) => {
+      // 如果获取用户信息失败，静默处理错误
+      console.log("初始化认证状态：用户未登录或令牌已过期");
+    });
   }
 };

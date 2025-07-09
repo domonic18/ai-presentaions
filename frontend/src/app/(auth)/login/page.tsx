@@ -39,10 +39,12 @@ const LoginPage: React.FC = () => {
 
   // 如果已登录，重定向到dashboard
   useEffect(() => {
-    if (isAuthenticated) {
+    // 只有当用户明确已认证时才重定向
+    // 避免在初始化状态下尝试重定向
+    if (isAuthenticated && !isLoading) {
       router.push("/presentation");
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, router, isLoading]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {

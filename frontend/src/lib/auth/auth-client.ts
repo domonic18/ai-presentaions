@@ -106,24 +106,32 @@ export class AuthClient {
   async getCurrentUser(): Promise<User> {
     const token = this.getToken();
     if (!token) {
-      throw new Error("未登录");
+      throw new Error("未登录状态");
     }
 
-    const response = await fetch(API_ENDPOINTS.AUTH.CURRENT_USER, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    try {
+      const response = await fetch(API_ENDPOINTS.AUTH.CURRENT_USER, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        this.logout();
-        throw new Error("认证失效，请重新登录");
+      if (!response.ok) {
+        if (response.status === 401) {
+          this.logout();
+          throw new Error("认证失效，请重新登录");
+        }
+        throw new Error("获取用户信息失败");
       }
-      throw new Error("获取用户信息失败");
-    }
 
-    return await response.json();
+      return await response.json();
+    } catch (error) {
+      // 如果是网络错误或其他未处理的错误，清除认证状态
+      if (!(error instanceof Error && error.message === "未登录状态")) {
+        this.logout();
+      }
+      throw error;
+    }
   }
 
   /**
@@ -193,7 +201,9 @@ export class AuthClient {
    * 检查是否已认证
    */
   isAuthenticated(): boolean {
-    return !!this.getToken();
+    const token = this.getToken();
+    // 只有当token存在时才认为是已认证状态
+    return !!token;
   }
 
   /**
