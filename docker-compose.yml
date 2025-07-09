@@ -1,0 +1,170 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    container_name: ai_ppt_frontend
+    ports:
+      - "3005:3005"
+    environment:
+      - NODE_ENV=production
+      - PORT=3005
+    depends_on:
+      - backend
+    networks:
+      - default
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend/Dockerfile
+    container_name: ai_ppt_backend
+    ports:
+      - "8080:8080"
+    environment:
+      - ENV=production
+      - PORT=8080
+      - PYTHONUNBUFFERED=1
+      - TZ=Asia/Shanghai
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    volumes:
+      - ./workspace/uploads:/app/uploads
+      - ./workspace/log:/app/log
+    depends_on:
+      - postgres
+      - redis
+      - chroma
+      - mlflow
+    networks:
+      - default
+    restart: unless-stopped
+
+  celery:
+    build:
+      context: ./backend
+      dockerfile: ../docker/celery/Dockerfile
+    container_name: ai_ppt_celery
+    command: ["/bin/bash", "/app/start_celery.sh"]
+    environment:
+      - ENV=production
+      - PYTHONUNBUFFERED=1
+      - TZ=Asia/Shanghai
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    volumes:
+      - ./workspace/uploads:/app/uploads
+      - ./workspace/log:/app/log
+    depends_on:
+      - backend
+      - redis
+    networks:
+      - default
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    container_name: ai_ppt_postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init_data/sql:/docker-entrypoint-initdb.d:ro
+    environment:
+      - POSTGRES_USER=ai_ppt_user
+      - POSTGRES_PASSWORD=ai_ppt_dev_password
+      - POSTGRES_DB=ai_ppt_db
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai_ppt_user -d ai_ppt_db"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - default
+
+  redis:
+    image: redis:7
+    container_name: ai_ppt_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - default
+
+  chroma:
+    image: chromadb/chroma:latest
+    container_name: ai_ppt_chroma
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - default
+
+  mlflow:
+    image: python:3.10-slim
+    container_name: ai_ppt_mlflow
+    ports:
+      - "5001:5001"
+    volumes:
+      - mlflow_data:/mlflow
+    command: >
+      bash -c "pip install mlflow && mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - default
+
+volumes:
+  postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/db_data
+  redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/redis_data
+  chroma_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/chroma_data
+  mlflow_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./workspace/mlflow_data
+
+networks:
+  default:
+    name: ai_ppt_network
