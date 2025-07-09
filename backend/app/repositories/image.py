@@ -37,7 +37,12 @@ class GeneratedImageRepository(BaseRepository):
             image_url=create_data.image_url,
             model_name=create_data.model_name,
             width=create_data.width,
-            height=create_data.height
+            height=create_data.height,
+            local_path=create_data.local_path,
+            access_url=create_data.access_url,
+            is_local_stored=create_data.is_local_stored,
+            file_size=create_data.file_size,
+            mime_type=create_data.mime_type
         )
         
         self.db.add(db_image)

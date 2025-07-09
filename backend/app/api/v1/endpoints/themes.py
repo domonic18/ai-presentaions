@@ -105,7 +105,7 @@ async def get_public_themes(
     result = await service.list_public_custom_themes(skip, limit)
     
     logger.info(f"成功获取公开主题列表: total={result.total}")
-    return result
+    return result 
 
 
 @router.get("/custom/{theme_id}", response_model=CustomThemeResponse)
