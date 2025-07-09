@@ -1,21 +1,21 @@
 "use client";
 
-import { DndProvider } from "react-dnd";
-import { HTML5Backend } from "react-dnd-html5-backend";
+import { usePresentationSlides } from "@/hooks/presentation/usePresentationSlides";
 import { useSlideChangeWatcher } from "@/hooks/presentation/useSlideChangeWatcher";
+import { cn } from "@/lib/utils";
+import { usePresentationState } from "@/states/presentation-state";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { SlidePreviewRenderer } from "./SlidePreviewRenderer";
-import { usePresentationSlides } from "@/hooks/presentation/usePresentationSlides";
 import { type TElement } from "@udecode/plate-common";
-import { usePresentationState } from "@/states/presentation-state";
-import { cn } from "@/lib/utils";
 import { useEffect } from "react";
-import { SlideContainer } from "./SlideContainer";
+import { DndProvider } from "react-dnd";
+import { HTML5Backend } from "react-dnd-html5-backend";
 import PresentationEditor from "../editor/presentation-editor";
+import { SlideContainer } from "./SlideContainer";
+import { SlidePreviewRenderer } from "./SlidePreviewRenderer";
 
 interface PresentationSlidesViewProps {
   handleSlideChange: (value: TElement[], index: number) => void;
@@ -55,17 +55,22 @@ export const PresentationSlidesView = ({
 
   // Handle showing header on mouse move
   useEffect(() => {
+    if (!isPresenting) return;
+
+    let lastShowState: boolean | undefined;
+
     const handleMouseMove = (event: MouseEvent) => {
-      if (event.clientY < 100) {
-        setShouldShowExitHeader(true);
-      } else {
-        setShouldShowExitHeader(false);
+      const shouldShow = event.clientY < 100;
+      // 只在状态需要改变时才更新
+      if (lastShowState !== shouldShow) {
+        lastShowState = shouldShow;
+        setShouldShowExitHeader(shouldShow);
       }
     };
 
     window.addEventListener("mousemove", handleMouseMove);
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
+  }, [setShouldShowExitHeader, isPresenting]);
 
   return (
     <DndContext
