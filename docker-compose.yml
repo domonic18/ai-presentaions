@@ -29,6 +29,16 @@ services:
       - TZ=Asia/Shanghai
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=ai_ppt_user
+      - DB_PASSWORD=ai_ppt_dev_password
+      - DB_NAME=ai_ppt_db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - MLFLOW_TRACKING_URI=http://mlflow:5001
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
@@ -53,6 +63,16 @@ services:
       - TZ=Asia/Shanghai
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=ai_ppt_user
+      - DB_PASSWORD=ai_ppt_dev_password
+      - DB_NAME=ai_ppt_db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - MLFLOW_TRACKING_URI=http://mlflow:5001
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
