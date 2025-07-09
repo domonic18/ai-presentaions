@@ -23,12 +23,6 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     
-    # 移除特定队列路由，使用默认celery队列
-    # task_routes={
-    #     "export_presentation_to_pptx": {"queue": "export"},
-    #     "cleanup_export_files": {"queue": "cleanup"},
-    # },
-    
     # 任务超时设置
     task_time_limit=300,  # 5分钟硬超时
     task_soft_time_limit=240,  # 4分钟软超时
