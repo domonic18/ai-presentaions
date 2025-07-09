@@ -19,6 +19,7 @@ class FavoriteDocument(Base):
     document_id = Column(String(30), ForeignKey("base_documents.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
+    updated_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
     # 关联关系
     document = relationship("BaseDocument", back_populates="favorite_documents")

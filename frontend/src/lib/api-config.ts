@@ -72,6 +72,8 @@ export const API_ENDPOINTS = {
         ? `${baseUrl}?access_token=${encodeURIComponent(accessToken)}`
         : baseUrl;
     },
+    // 图片生成API
+    GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
     // 存储统计
     STORAGE_STATS: `${API_BASE_URL}/api/v1/images/storage/stats`,
   },

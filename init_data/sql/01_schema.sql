@@ -64,7 +64,9 @@ CREATE TABLE IF NOT EXISTS presentations (
     language VARCHAR(10) DEFAULT 'en-US',
     outline TEXT [],
     template_id VARCHAR(30),
-    custom_theme_id VARCHAR(30) REFERENCES custom_themes (id)
+    custom_theme_id VARCHAR(30) REFERENCES custom_themes (id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 6. 收藏文档表
@@ -72,7 +74,8 @@ CREATE TABLE IF NOT EXISTS favorite_documents (
     id VARCHAR(30) PRIMARY KEY,
     document_id VARCHAR(30) NOT NULL REFERENCES base_documents (id) ON DELETE CASCADE,
     user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 7. 生成图片表
@@ -81,10 +84,16 @@ CREATE TABLE IF NOT EXISTS generated_images (
     user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     prompt TEXT NOT NULL,
     image_url TEXT NOT NULL,
+    local_path TEXT,
+    access_url TEXT,
+    is_local_stored BOOLEAN NOT NULL DEFAULT false,
     model_name VARCHAR(100) NOT NULL,
     width INTEGER,
     height INTEGER,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    file_size INTEGER,
+    mime_type VARCHAR(50),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 8. 创建索引
@@ -112,12 +121,18 @@ CREATE INDEX IF NOT EXISTS idx_presentations_custom_theme ON presentations (cust
 
 CREATE INDEX IF NOT EXISTS idx_presentations_template ON presentations (template_id);
 
+CREATE INDEX IF NOT EXISTS idx_presentations_created_at ON presentations (created_at);
+
 -- 收藏文档表索引
 CREATE UNIQUE INDEX IF NOT EXISTS idx_favorite_documents_unique ON favorite_documents (document_id, user_id);
 
 CREATE INDEX IF NOT EXISTS idx_favorite_documents_user_id ON favorite_documents (user_id);
 
+CREATE INDEX IF NOT EXISTS idx_favorite_documents_created_at ON favorite_documents (created_at);
+
 -- 生成图片表索引
 CREATE INDEX IF NOT EXISTS idx_generated_images_user_id ON generated_images (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_generated_images_created_at ON generated_images (created_at);
+
+CREATE INDEX IF NOT EXISTS idx_generated_images_model_name ON generated_images (model_name);

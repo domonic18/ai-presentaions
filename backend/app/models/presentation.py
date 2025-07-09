@@ -2,8 +2,9 @@
 演示文稿数据模型
 """
 
+from datetime import datetime, timezone
 from sqlalchemy import Column, ForeignKey, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects.postgresql import JSONB, ARRAY, TIMESTAMP
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -24,6 +25,8 @@ class Presentation(Base):
     outline = Column(ARRAY(Text), nullable=True)  # 演示文稿大纲
     template_id = Column(String(30), nullable=True)  # 模板ID
     custom_theme_id = Column(String(30), ForeignKey("custom_themes.id"), nullable=True, index=True)
+    created_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
+    updated_at = Column(TIMESTAMP, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     
     # 关联关系
     base = relationship("BaseDocument", back_populates="presentation")
