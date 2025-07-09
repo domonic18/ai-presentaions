@@ -100,11 +100,11 @@ build_images() {
     log_info "构建Docker镜像..."
     cd "${PROJECT_ROOT}"
     
-    # 使用开发环境的docker-compose文件进行构建
-    if [[ -f "docker-compose-dev.yml" ]]; then
-        docker-compose -f docker-compose-dev.yml build --no-cache
+    # 使用生产环境的docker-compose文件进行构建
+    if [[ -f "docker-compose.yml" ]]; then
+        docker-compose -f docker-compose.yml build --no-cache
     else
-        log_error "找不到 docker-compose-dev.yml 文件"
+        log_error "找不到 docker-compose.yml 文件"
         exit 1
     fi
     
@@ -120,7 +120,7 @@ start_services() {
     setup_directories
     
     # 启动服务
-    docker-compose -f docker-compose-dev.yml up -d
+    docker-compose -f docker-compose.yml up -d
     
     # 等待服务启动
     log_info "等待服务启动..."
@@ -131,6 +131,8 @@ start_services() {
     
     log_success "AI幻灯片助手系统启动完成!"
     log_info "访问地址:"
+    log_info "  - 前端: http://localhost:3005"
+    log_info "  - 后端: http://localhost:8080"
     log_info "  - PostgreSQL: localhost:5432"
     log_info "  - Redis: localhost:6379"
     log_info "  - ChromaDB: http://localhost:8001"
@@ -138,15 +140,14 @@ start_services() {
     log_info ""
     log_info "📝 接下来："
     log_info "  1. 在VSCode中打开项目"
-    log_info "  2. 使用F5或菜单启动后端调试"
-    log_info "  3. 访问 http://localhost:8000/api/v1/docs 查看API文档"
+    log_info "  2. 访问 http://localhost:8080/api/v1/docs 查看API文档"
 }
 
 # 停止服务
 stop_services() {
     log_info "停止AI幻灯片助手系统..."
     cd "${PROJECT_ROOT}"
-    docker-compose -f docker-compose-dev.yml down
+    docker-compose -f docker-compose.yml down
     log_success "服务已停止"
 }
 
@@ -162,7 +163,7 @@ restart_services() {
 show_status() {
     log_info "服务状态:"
     cd "${PROJECT_ROOT}"
-    docker-compose -f docker-compose-dev.yml ps
+    docker-compose -f docker-compose.yml ps
 }
 
 # 显示日志
@@ -170,10 +171,10 @@ show_logs() {
     cd "${PROJECT_ROOT}"
     if [[ -n "${2:-}" ]]; then
         log_info "显示 ${2} 服务日志 (按 Ctrl+C 退出):"
-        docker-compose -f docker-compose-dev.yml logs -f "${2}"
+        docker-compose -f docker-compose.yml logs -f "${2}"
     else
         log_info "显示所有服务日志 (按 Ctrl+C 退出):"
-        docker-compose -f docker-compose-dev.yml logs -f
+        docker-compose -f docker-compose.yml logs -f
     fi
 }
 
@@ -196,7 +197,7 @@ clean_all() {
         cd "${PROJECT_ROOT}"
         
         # 停止并删除容器、网络、卷
-        docker-compose -f docker-compose-dev.yml down -v --rmi all 2>/dev/null || true
+        docker-compose -f docker-compose.yml down -v --rmi all 2>/dev/null || true
         
         # 清理workspace数据
         log_info "清理workspace数据..."
@@ -220,20 +221,20 @@ health_check() {
     cd "${PROJECT_ROOT}"
     
     # 检查服务是否运行
-    if ! docker-compose -f docker-compose-dev.yml ps | grep -q "Up"; then
+    if ! docker-compose -f docker-compose.yml ps | grep -q "Up"; then
         log_error "没有运行中的服务"
         return 1
     fi
     
     # 检查PostgreSQL
-    if docker-compose -f docker-compose-dev.yml exec -T postgres pg_isready -U ai_ppt_user -d ai_ppt_db > /dev/null 2>&1; then
+    if docker-compose -f docker-compose.yml exec -T postgres pg_isready -U ai_ppt_user -d ai_ppt_db > /dev/null 2>&1; then
         log_success "PostgreSQL 服务健康"
     else
         log_error "PostgreSQL 服务不健康"
     fi
     
     # 检查Redis
-    if docker-compose -f docker-compose-dev.yml exec -T redis redis-cli ping | grep -q "PONG"; then
+    if docker-compose -f docker-compose.yml exec -T redis redis-cli ping | grep -q "PONG"; then
         log_success "Redis 服务健康"
     else
         log_error "Redis 服务不健康"
