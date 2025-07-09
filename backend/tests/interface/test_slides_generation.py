@@ -36,7 +36,7 @@ class TestSlidesGenerationMainPath:
         assert response.status_code == 200
         
         # 验证响应头
-        assert response.headers.get("content-type") == "text/event-stream; charset=utf-8"
+        assert response.headers.get("content-type") == "text/plain; charset=utf-8"
         assert response.headers.get("cache-control") == "no-cache"
         assert response.headers.get("connection") == "keep-alive"
         

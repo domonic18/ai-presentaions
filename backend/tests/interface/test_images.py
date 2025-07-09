@@ -16,7 +16,7 @@ class TestImagesIntegration:
         response = client.get("/images/test_image.jpg")
         # 缺少access_token参数会返回422
         assert response.status_code == 422
-
+        
     def test_get_image_file_unauthorized(self, client: HTTPTestClient):
         """测试使用无效token访问图片文件"""
         response = client.get("/images/test_image.jpg?access_token=invalid_token")
