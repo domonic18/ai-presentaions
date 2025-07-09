@@ -7,11 +7,8 @@ services:
     ports:
       - "3005:3005"
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=development
       - PORT=3005
-      - NEXT_TELEMETRY_DISABLED=1
-      - SKIP_ENV_VALIDATION=1
-      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
     depends_on:
       - backend
     networks:
@@ -26,7 +23,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - ENV=production
+      - ENV=development
       - PORT=8080
       - PYTHONUNBUFFERED=1
       - TZ=Asia/Shanghai
@@ -62,7 +59,7 @@ services:
     container_name: ai_ppt_celery
     command: ["/bin/bash", "/app/start_celery.sh"]
     environment:
-      - ENV=production
+      - ENV=development
       - PYTHONUNBUFFERED=1
       - TZ=Asia/Shanghai
       - CELERY_BROKER_URL=redis://redis:6379/0
