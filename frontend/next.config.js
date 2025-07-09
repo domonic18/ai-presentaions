@@ -26,6 +26,8 @@ const config = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // 输出独立模式，优化Docker部署
+  output: 'standalone',
 };
 
 export default config;
