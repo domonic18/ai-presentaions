@@ -6,7 +6,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
-# 复制代码和启动脚本
+# 复制后端代码和启动脚本
 COPY . .
 
 ENV TZ=Asia/Shanghai
