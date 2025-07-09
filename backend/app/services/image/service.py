@@ -3,6 +3,7 @@
 重构后的简洁版本，专注于核心业务逻辑
 """
 
+import asyncio
 from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,7 +43,7 @@ class GeneratedImageService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"创建图片记录失败: {str(e)}"
-            )
+            ) from e
     
     async def get_generated_image_by_id(
         self, 
@@ -70,7 +71,7 @@ class GeneratedImageService:
     ) -> GeneratedImageListResponse:
         """获取用户的生成图片列表"""
         try:
-            images, total = await self.repository.get_generated_images_by_user(
+            images, total = await self.repository.get_user_generated_images(
                 user_id, skip, limit
             )
             
@@ -90,7 +91,7 @@ class GeneratedImageService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"获取图片列表失败: {str(e)}"
-            )
+            ) from e
     
     async def delete_generated_image(
         self, 
@@ -118,7 +119,7 @@ class GeneratedImageService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"删除图片失败: {str(e)}"
-            )
+            ) from e
     
     async def generate_image(
         self, 
@@ -138,61 +139,86 @@ class GeneratedImageService:
             )
             
             # 调用AI生成器生成图片
-            generation_result = await self.image_generator.generate_image(
-                prompt=request.prompt,
+            image_url = await self.image_generator.generate_image(
+                image_prompt=request.prompt,
                 model_name=request.model_name,
                 **request.model_dump(exclude={"prompt", "model_name"})
             )
             
-            if not generation_result.get("success"):
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=generation_result.get("error", "图片生成失败")
-                )
-            
-            image_url = generation_result.get("image_url")
             if not image_url:
+                logger.error(
+                    message="图片生成失败，未获得有效的图片URL",
+                    extra_data={
+                        "prompt": request.prompt[:100],
+                        "model": request.model_name
+                    },
+                    user_id=user_id,
+                    operation="generate_image_no_url"
+                )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="未获得有效的图片URL"
+                    detail="图片生成失败，未获得有效的图片URL"
                 )
             
             # 创建数据库记录
-            create_data = GeneratedImageCreate(
-                prompt=request.prompt,
-                image_url=image_url,
-                model_name=request.model_name
-            )
-            
-            # 保存到数据库（先保存原始URL）
-            saved_image = await self.create_generated_image(create_data, user_id)
-            
-            # 异步下载并存储图片到本地
-            asyncio.create_task(
-                self._store_image_locally(saved_image.id, image_url)
-            )
-            
-            # 返回标准格式的结果
-            result = {
-                "success": True,
-                "image": {
-                    "url": image_url,
-                    "id": saved_image.id,
-                    "prompt": request.prompt
+            try:
+                create_data = GeneratedImageCreate(
+                    prompt=request.prompt,
+                    image_url=image_url,
+                    model_name=request.model_name
+                )
+                
+                # 保存到数据库（先保存原始URL）
+                saved_image = await self.create_generated_image(create_data, user_id)
+                
+                # 异步下载并存储图片到本地
+                asyncio.create_task(
+                    self._store_image_locally(saved_image.id, image_url)
+                )
+                
+                # 返回标准格式的结果
+                result = {
+                    "success": True,
+                    "image": {
+                        "url": image_url,
+                        "id": saved_image.id,
+                        "prompt": request.prompt
+                    }
                 }
-            }
-            
-            logger.info(
-                message="图像生成成功",
-                extra_data={
-                    "image_id": saved_image.id,
-                    "url": image_url[:100] if image_url else ""
-                },
-                user_id=user_id,
-                operation="generate_image_success"
-            )
-            
-            return result
+                
+                logger.info(
+                    message="图像生成成功",
+                    extra_data={
+                        "image_id": saved_image.id,
+                        "url": image_url[:100] if image_url else ""
+                    },
+                    user_id=user_id,
+                    operation="generate_image_success"
+                )
+                
+                return result
+            except Exception as db_error:
+                # 数据库操作失败，但图片生成成功
+                logger.error(
+                    message="图片生成成功但数据库保存失败",
+                    extra_data={
+                        "error": str(db_error),
+                        "url": image_url[:100]
+                    },
+                    user_id=user_id,
+                    operation="generate_image_db_error",
+                    exception=db_error
+                )
+                
+                # 返回部分成功结果
+                return {
+                    "success": True,
+                    "image": {
+                        "url": image_url,
+                        "prompt": request.prompt
+                    },
+                    "warning": "图片已生成但未能保存到数据库"
+                }
             
         except Exception as e:
             logger.error(
@@ -201,7 +227,9 @@ class GeneratedImageService:
                 exception=e,
                 extra_data={
                     "prompt": request.prompt[:100],
-                    "model": request.model_name
+                    "model": request.model_name,
+                    "exception_type": type(e).__name__,
+                    "exception_message": str(e)
                 },
                 user_id=user_id
             )
@@ -214,7 +242,7 @@ class GeneratedImageService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"生成图片失败: {str(e)}"
-            )
+            ) from e
     
     async def _store_image_locally(self, image_id: str, image_url: str):
         """异步存储图片到本地"""
@@ -252,8 +280,4 @@ class GeneratedImageService:
                 logger.warning(f"图片本地存储失败: {image_id}")
                 
         except Exception as e:
-            logger.error(f"异步存储图片失败: {e}")
-
-
-# 导入asyncio用于异步任务
-import asyncio 
+            logger.error(f"异步存储图片失败: {e}") 

@@ -87,7 +87,7 @@ def export_presentation_to_pptx(
             
             # 生成PPTX文件
             # 使用主题配置服务构建完整的theme配置
-            from app.services.theme_config_service import theme_config_service
+            from app.services.theme import theme_config_service
             
             # 从主题配置服务获取正确的主题配置
             theme_config = theme_config_service.convert_theme_for_export(
