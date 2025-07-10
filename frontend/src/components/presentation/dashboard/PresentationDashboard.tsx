@@ -3,7 +3,7 @@
 import { createEmptyPresentation } from "@/app/_actions/presentation/presentationActions";
 import { Button } from "@/components/ui/button";
 import { SharedLayout } from "@/components/ui/shared-layout";
-import { useRouter } from "@/i18n/routing";
+import { useRouter } from "@/i18n/navigation";
 import { usePresentationState } from "@/states/presentation-state";
 import { Plus, Wand2 } from "lucide-react";
 import { useTranslations } from "next-intl";

@@ -1,7 +1,15 @@
-"use client";
-
 import { PresentationDashboard } from "@/components/presentation/dashboard/PresentationDashboard";
+import { setRequestLocale } from "next-intl/server";
 
-export default function PresentationPage() {
+interface PageProps {
+  params: {
+    locale: string;
+  };
+}
+
+export default function PresentationPage({ params: { locale } }: PageProps) {
+  // 启用静态渲染
+  setRequestLocale(locale);
+
   return <PresentationDashboard />;
 }

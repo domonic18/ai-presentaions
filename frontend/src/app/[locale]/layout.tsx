@@ -1,40 +1,45 @@
-import { locales, type Locale } from "@/i18n/config";
+import { Toaster } from "@/components/ui/sonner";
+import { routing } from "@/i18n/routing";
+import TanstackProvider from "@/provider/TanstackProvider";
+import { ThemeProvider } from "@/provider/theme-provider";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
-import { notFound } from "next/navigation";
-import { ReactNode } from "react";
+import { getMessages, setRequestLocale } from "next-intl/server";
 
-interface LocaleLayoutProps {
-  children: ReactNode;
-  params: { locale: string };
+interface RootLayoutProps {
+  children: React.ReactNode;
+  params: {
+    locale: string;
+  };
 }
 
 export function generateStaticParams() {
-  return locales.map((locale) => ({ locale }));
+  return routing.locales.map((locale) => ({ locale }));
 }
 
-export default async function LocaleLayout({
+export default async function RootLayout({
   children,
   params: { locale },
-}: LocaleLayoutProps) {
-  // 验证locale是否有效
-  if (!locales.includes(locale as Locale)) {
-    notFound();
-  }
+}: RootLayoutProps) {
+  // 启用静态渲染
+  setRequestLocale(locale);
 
-  // 获取翻译文件
-  let messages;
-  try {
-    messages = await getMessages();
-  } catch (error) {
-    console.error("Failed to load messages:", error);
-    // 如果翻译文件加载失败，提供一个空的消息对象
-    messages = {};
-  }
+  const messages = await getMessages();
 
   return (
-    <NextIntlClientProvider locale={locale} messages={messages}>
-      {children}
-    </NextIntlClientProvider>
+    <html lang={locale} suppressHydrationWarning>
+      <body>
+        <NextIntlClientProvider messages={messages}>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem={false}
+            disableTransitionOnChange
+          >
+            <TanstackProvider>{children}</TanstackProvider>
+            <Toaster />
+          </ThemeProvider>
+        </NextIntlClientProvider>
+      </body>
+    </html>
   );
 }
