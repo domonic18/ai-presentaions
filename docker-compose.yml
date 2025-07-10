@@ -1,4 +1,19 @@
 services:
+  nginx:
+    image: nginx:stable
+    container_name: ai_ppt_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./workspace/log/nginx:/var/log/nginx
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    networks:
+      - default
+
   frontend:
     build:
       context: ./frontend
@@ -9,7 +24,7 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3005
-      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+      - NEXT_PUBLIC_API_URL=http://nginx/api/v1
     env_file:
       - ./.env
     depends_on:
@@ -42,10 +57,14 @@ services:
       - ./config:/app/config:ro
       - ./.env:/app/.env:ro
     depends_on:
-      - postgres
-      - redis
-      - chroma
-      - mlflow
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+      mlflow:
+        condition: service_healthy
     networks:
       - default
     restart: unless-stopped
@@ -72,8 +91,14 @@ services:
       - ./config:/app/config:ro
       - ./.env:/app/.env:ro
     depends_on:
-      - backend
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+      mlflow:
+        condition: service_healthy
     networks:
       - default
     restart: unless-stopped
@@ -133,29 +158,25 @@ services:
     environment:
       - CHROMA_SERVER_HOST=0.0.0.0
       - CHROMA_SERVER_HTTP_PORT=8000
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
     restart: unless-stopped
     networks:
       - default
 
   mlflow:
-    image: python:3.10-slim
+    build:
+      context: ./docker/mlflow
+      dockerfile: Dockerfile
     container_name: ai_ppt_mlflow
     ports:
       - "5001:5001"
     volumes:
       - mlflow_data:/mlflow
-    command: >
-      bash -c "pip install mlflow && mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
     networks:
       - default

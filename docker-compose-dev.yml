@@ -54,29 +54,25 @@ services:
     environment:
       - CHROMA_SERVER_HOST=0.0.0.0
       - CHROMA_SERVER_HTTP_PORT=8000
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
     restart: unless-stopped
     networks:
       - default
 
   mlflow:
-    image: python:3.10-slim
+    build:
+      context: ./docker/mlflow
+      dockerfile: Dockerfile
     container_name: ai_ppt_mlflow
     ports:
       - "5001:5001"
     volumes:
       - mlflow_data:/mlflow
-    command: >
-      bash -c "pip install mlflow && mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
     networks:
       - default
