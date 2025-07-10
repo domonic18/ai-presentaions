@@ -1,4 +1,5 @@
 import { ClientAuthInitializer } from "@/components/auth/ClientAuthInitializer";
+import { Toaster } from "@/components/ui/sonner";
 import TanStackQueryProvider from "@/provider/TanstackProvider";
 import { ThemeProvider } from "@/provider/theme-provider";
 import type { Metadata } from "next";
@@ -23,8 +24,10 @@ export default function RootLayout({
             attribute="class"
             defaultTheme="dark"
             enableSystem={false}
+            disableTransitionOnChange
           >
             <ClientAuthInitializer>{children}</ClientAuthInitializer>
+            <Toaster />
           </ThemeProvider>
         </TanStackQueryProvider>
       </body>

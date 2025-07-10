@@ -1,9 +1,9 @@
-import { Shuffle } from "lucide-react";
+import { type fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
 import { Button } from "@/components/ui/button";
 import { usePresentationState } from "@/states/presentation-state";
-import { useState } from "react";
 import { type InfiniteData, useQuery } from "@tanstack/react-query";
-import { type fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
+import { Shuffle } from "lucide-react";
+import { useState } from "react";
 
 type Presentation = Awaited<ReturnType<typeof fetchPresentations>>;
 const EXAMPLE_PROMPTS = [
@@ -167,7 +167,6 @@ export function PresentationExamples() {
     enabled: true,
   });
 
-  console.log(presentationsData);
   if (
     (presentationsData as InfiniteData<Presentation>)?.pages[0]?.items?.length
   )
