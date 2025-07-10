@@ -30,6 +30,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -91,6 +92,9 @@ export function PresentationItem({
   const setCurrentPresentation = usePresentationState(
     (state) => state.setCurrentPresentation
   );
+  const t = useTranslations("presentation.menu");
+  const dialogT = useTranslations("presentation.dialog.delete");
+  const commonT = useTranslations("common");
 
   const { mutate: deletePresentationMutation, isPending: isDeleting } =
     useMutation({
@@ -290,11 +294,13 @@ export function PresentationItem({
           )}
           <div>
             <h3 className="font-medium text-foreground">
-              {isLoading ? "Loading..." : presentation.title || "Untitled"}
+              {isLoading
+                ? commonT("loading")
+                : presentation.title || "Untitled"}
             </h3>
             <p className="text-sm text-muted-foreground">
               {isLoading
-                ? "Loading..."
+                ? commonT("loading")
                 : new Date(presentation.updated_at).toLocaleDateString()}
             </p>
           </div>
@@ -314,18 +320,18 @@ export function PresentationItem({
                   disabled={isRenaming}
                 >
                   <Pencil className="mr-2 h-4 w-4" />
-                  Rename
+                  {t("rename")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => duplicateMutation()}
                   disabled={isDuplicating}
                 >
                   <Copy className="mr-2 h-4 w-4" />
-                  Duplicate
+                  {t("duplicate")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setIsShareDialogOpen(true)}>
                   <Share2 className="mr-2 h-4 w-4" />
-                  {presentation.is_public ? "Manage sharing" : "Share"}
+                  {presentation.is_public ? t("manageSharing") : t("share")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => favoriteMutation()}
@@ -337,7 +343,7 @@ export function PresentationItem({
                       isFavorited && "fill-primary"
                     )}
                   />
-                  {isFavorited ? "Remove from favorites" : "Add to favorites"}
+                  {isFavorited ? t("removeFromFavorites") : t("addToFavorites")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setIsDeleteDialogOpen(true)}
@@ -345,7 +351,7 @@ export function PresentationItem({
                   className="text-destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Delete
+                  {t("delete")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -359,19 +365,18 @@ export function PresentationItem({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>{dialogT("title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete your
-              presentation.
+              {dialogT("description")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{dialogT("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deletePresentationMutation()}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isDeleting ? "Deleting..." : "Delete"}
+              {isDeleting ? dialogT("deleting") : dialogT("confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -19,6 +19,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { FileX, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { useInView } from "react-intersection-observer";
 import { PresentationItem } from "../PresentationItem";
@@ -51,6 +52,7 @@ export function PresentationsSidebar() {
   const { ref: loadMoreRef, inView } = useInView();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const t = useTranslations("dashboard.sidebar");
   const {
     isSelecting,
     selectedPresentations,
@@ -144,7 +146,7 @@ export function PresentationsSidebar() {
         <div className="flex flex-col items-center justify-center gap-4 p-8">
           <FileX className="h-12 w-12 text-muted-foreground" />
           <p className="text-center text-sm text-muted-foreground">
-            Failed to load presentations
+            {t("loadFailed")}
           </p>
         </div>
       );
@@ -155,7 +157,7 @@ export function PresentationsSidebar() {
         <div className="flex flex-col items-center justify-center gap-4 p-8">
           <FileX className="h-12 w-12 text-muted-foreground" />
           <p className="text-center text-sm text-muted-foreground">
-            No presentations found
+            {t("noPresentation")}
           </p>
         </div>
       );
@@ -201,13 +203,13 @@ export function PresentationsSidebar() {
         <div className="p-6">
           <SheetHeader className="space-y-4">
             <SheetTitle className="flex items-center justify-between">
-              <span>Your Presentations</span>
+              <span>{t("title")}</span>
             </SheetTitle>
 
             {!isSelecting && (
               <Button onClick={handleCreateNew} className="w-full">
                 <Plus className="mr-2 h-4 w-4" />
-                Create New Presentation
+                {t("createNew")}
               </Button>
             )}
             <div className="flex items-center justify-end">

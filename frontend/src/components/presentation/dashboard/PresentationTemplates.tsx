@@ -1,15 +1,17 @@
-import { Zap, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePresentationState } from "@/states/presentation-state";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { usePresentationState } from "@/states/presentation-state";
+import { Sparkles, Zap } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export function PresentationTemplates() {
   const { showTemplates, setShowTemplates } = usePresentationState();
+  const t = useTranslations("presentation.dialog.templates");
 
   return (
     <Dialog open={showTemplates} onOpenChange={setShowTemplates}>
@@ -17,7 +19,9 @@ export function PresentationTemplates() {
         <DialogHeader>
           <div className="flex items-center gap-3">
             <Zap className="h-6 w-6 text-primary" />
-            <DialogTitle className="text-2xl font-bold">Templates</DialogTitle>
+            <DialogTitle className="text-2xl font-bold">
+              {t("title")}
+            </DialogTitle>
           </div>
         </DialogHeader>
 
@@ -26,14 +30,13 @@ export function PresentationTemplates() {
             <Sparkles className="h-8 w-8 text-primary" />
           </div>
           <h3 className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">
-            Coming Soon
+            {t("comingSoon")}
           </h3>
           <p className="mb-6 max-w-md text-gray-600 dark:text-gray-400">
-            We&apos;re working on bringing you a collection of beautiful,
-            professionally designed templates. Stay tuned!
+            {t("description")}
           </p>
           <Button variant="outline" onClick={() => setShowTemplates(false)}>
-            Got it
+            {t("gotIt")}
           </Button>
         </div>
       </DialogContent>

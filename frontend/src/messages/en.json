@@ -106,6 +106,16 @@
       "generate": "Generate Presentation",
       "createBlank": "Create Blank",
       "generating": "Generating..."
+    },
+    "sidebar": {
+      "title": "Your Presentations",
+      "createNew": "Create New Presentation",
+      "noPresentation": "No presentations found",
+      "loadFailed": "Failed to load presentations"
+    },
+    "recent": {
+      "title": "Recent Presentations",
+      "viewAll": "View all"
     }
   },
   "theme": {
@@ -131,6 +141,32 @@
       "generating": "Generating...",
       "generateNew": "Generate New",
       "regenerate": "Regenerate"
+    }
+  },
+  "presentation": {
+    "menu": {
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "share": "Share",
+      "manageSharing": "Manage sharing",
+      "addToFavorites": "Add to favorites",
+      "removeFromFavorites": "Remove from favorites",
+      "delete": "Delete"
+    },
+    "dialog": {
+      "delete": {
+        "title": "Are you sure?",
+        "description": "This action cannot be undone. This will permanently delete your presentation.",
+        "cancel": "Cancel",
+        "confirm": "Delete",
+        "deleting": "Deleting..."
+      },
+      "templates": {
+        "title": "Templates",
+        "comingSoon": "Coming Soon",
+        "description": "We're working on bringing you a collection of beautiful, professionally designed templates. Stay tuned!",
+        "gotIt": "Got it"
+      }
     }
   }
 } 

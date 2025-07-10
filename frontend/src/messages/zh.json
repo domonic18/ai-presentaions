@@ -106,6 +106,16 @@
       "generate": "生成演示文稿",
       "createBlank": "创建空白",
       "generating": "生成中..."
+    },
+    "sidebar": {
+      "title": "您的演示文稿",
+      "createNew": "创建新演示文稿",
+      "noPresentation": "未找到演示文稿",
+      "loadFailed": "加载演示文稿失败"
+    },
+    "recent": {
+      "title": "最近的演示文稿",
+      "viewAll": "查看全部"
     }
   },
   "theme": {
@@ -131,6 +141,32 @@
       "generating": "生成中...",
       "generateNew": "生成新图片",
       "regenerate": "重新生成"
+    }
+  },
+  "presentation": {
+    "menu": {
+      "rename": "重命名",
+      "duplicate": "复制",
+      "share": "分享",
+      "manageSharing": "管理分享",
+      "addToFavorites": "添加到收藏",
+      "removeFromFavorites": "从收藏中移除",
+      "delete": "删除"
+    },
+    "dialog": {
+      "delete": {
+        "title": "确定要删除吗？",
+        "description": "此操作无法撤消。这将永久删除您的演示文稿。",
+        "cancel": "取消",
+        "confirm": "删除",
+        "deleting": "删除中..."
+      },
+      "templates": {
+        "title": "模板",
+        "comingSoon": "即将推出",
+        "description": "我们正在为您准备一系列精美的专业设计模板。敬请期待！",
+        "gotIt": "知道了"
+      }
     }
   }
 } 
