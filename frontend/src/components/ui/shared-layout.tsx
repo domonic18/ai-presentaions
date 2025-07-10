@@ -3,6 +3,7 @@
 import { Brain } from "@/components/ui/icons";
 import { useTheme } from "next-themes";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 interface SharedLayoutProps {
@@ -19,6 +20,15 @@ export function SharedLayout({
   showFooter = false,
 }: SharedLayoutProps) {
   const { setTheme } = useTheme();
+  const pathname = usePathname();
+
+  // 获取当前语言
+  const getLocale = () => {
+    const segments = pathname.split("/");
+    return segments[1] && ["en", "zh"].includes(segments[1])
+      ? segments[1]
+      : "en";
+  };
 
   // 强制使用暗色主题
   useEffect(() => {
@@ -31,7 +41,7 @@ export function SharedLayout({
         <header className="flex h-12 w-full items-center justify-between border-b border-accent bg-background px-4">
           <div className="flex items-center gap-2">
             <Link
-              href="/"
+              href={`/${getLocale()}`}
               className="text-muted-foreground hover:text-foreground"
             >
               <Brain className="h-5 w-5"></Brain>

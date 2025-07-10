@@ -1,0 +1,132 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "upload": "Upload",
+    "search": "Search",
+    "filter": "Filter",
+    "sort": "Sort",
+    "back": "Back",
+    "next": "Next",
+    "previous": "Previous",
+    "close": "Close",
+    "open": "Open",
+    "select": "Select",
+    "confirm": "Confirm",
+    "submit": "Submit",
+    "reset": "Reset",
+    "clear": "Clear",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in to your account",
+      "subtitle": "Don't have an account?",
+      "registerLink": "Sign up now",
+      "email": "Email address",
+      "emailPlaceholder": "Enter your email address",
+      "password": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "rememberMe": "Remember me",
+      "forgotPassword": "Forgot password?",
+      "loginButton": "Sign in",
+      "loggingIn": "Signing in..."
+    },
+    "register": {
+      "title": "Create your account",
+      "subtitle": "Already have an account?",
+      "loginLink": "Sign in",
+      "name": "Full name",
+      "namePlaceholder": "Enter your full name",
+      "email": "Email address",
+      "emailPlaceholder": "Enter your email address",
+      "password": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "confirmPassword": "Confirm password",
+      "confirmPasswordPlaceholder": "Confirm your password",
+      "registerButton": "Create account",
+      "registering": "Creating account..."
+    },
+    "validation": {
+      "emailInvalid": "Please enter a valid email address",
+      "passwordMinLength": "Password must be at least 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "nameRequired": "Full name is required"
+    }
+  },
+  "dashboard": {
+    "header": {
+      "title": "Create stunning presentations",
+      "subtitle": "in seconds with AI"
+    },
+    "input": {
+      "label": "What would you like to present about?",
+      "placeholder": "Describe your topic or paste your content here. Our AI will structure it into a compelling presentation.",
+      "templatesButton": "Templates"
+    },
+    "controls": {
+      "numSlides": "Number of slides",
+      "numSlidesPlaceholder": "Select number of slides",
+      "slidesCount": "{count} slides",
+      "language": "Language",
+      "languagePlaceholder": "Select language",
+      "pageStyle": "Page style",
+      "pageStylePlaceholder": "Select page style"
+    },
+    "languages": {
+      "en-US": "English (US)",
+      "pt": "Portuguese",
+      "es": "Spanish",
+      "fr": "French",
+      "de": "German",
+      "it": "Italian",
+      "ja": "Japanese",
+      "ko": "Korean",
+      "zh": "Chinese",
+      "ru": "Russian",
+      "hi": "Hindi",
+      "ar": "Arabic"
+    },
+    "pageStyles": {
+      "default": "Default",
+      "minimal": "Minimal",
+      "professional": "Professional",
+      "creative": "Creative",
+      "modern": "Modern",
+      "classic": "Classic"
+    },
+    "buttons": {
+      "generate": "Generate Presentation",
+      "createBlank": "Create Blank"
+    }
+  },
+  "selection": {
+    "select": "Select",
+    "cancel": "Cancel",
+    "selectAll": "Select All ({count})",
+    "deselectAll": "Deselect All ({count})",
+    "deleteSelected": "{count} selected - Delete"
+  },
+  "fileUpload": {
+    "clickToUpload": "Click to upload or drag and drop",
+    "fileTypes": "{types} (MAX {size} MB)",
+    "filesToUpload": "Files to upload"
+  },
+  "editor": {
+    "image": {
+      "noImageGenerated": "No image generated yet",
+      "imagePrompt": "Image Prompt",
+      "imagePromptPlaceholder": "Describe the image you want to generate...",
+      "generating": "Generating...",
+      "generateNew": "Generate New",
+      "regenerate": "Regenerate"
+    }
+  }
+} 

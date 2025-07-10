@@ -5,7 +5,7 @@
 "use client";
 
 import { useAuthStore } from "@/lib/auth/auth-store";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 interface AuthGuardProps {
@@ -15,8 +15,17 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children, fallback }: AuthGuardProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { isAuthenticated, isLoading, getCurrentUser } = useAuthStore();
   const [isInitialized, setIsInitialized] = useState(false);
+
+  // 获取当前语言
+  const getLocale = () => {
+    const segments = pathname.split("/");
+    return segments[1] && ["en", "zh"].includes(segments[1])
+      ? segments[1]
+      : "en";
+  };
 
   useEffect(() => {
     const initAuth = async () => {
@@ -26,19 +35,20 @@ export function AuthGuard({ children, fallback }: AuthGuardProps) {
         }
       } catch (error) {
         // 认证失败，重定向到登录页
-        router.push("/login");
+        const locale = getLocale();
+        router.push(`/${locale}/login`);
       } finally {
         setIsInitialized(true);
       }
     };
 
-    initAuth();
-  }, [isAuthenticated, getCurrentUser, router]);
+    void initAuth();
+  }, [isAuthenticated, getCurrentUser, router, pathname]);
 
   // 显示加载状态
   if (!isInitialized || isLoading) {
     return (
-      fallback || (
+      fallback ?? (
         <div className="min-h-screen flex items-center justify-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
@@ -48,7 +58,8 @@ export function AuthGuard({ children, fallback }: AuthGuardProps) {
 
   // 未认证时重定向到登录页
   if (!isAuthenticated) {
-    router.push("/login");
+    const locale = getLocale();
+    router.push(`/${locale}/login`);
     return null;
   }
 

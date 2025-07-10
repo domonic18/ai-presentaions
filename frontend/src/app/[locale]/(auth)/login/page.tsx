@@ -5,24 +5,28 @@ import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-// 表单验证架构
-const loginSchema = z.object({
-  email: z.string().email("请输入有效的邮箱地址"),
-  password: z.string().min(8, "密码至少需要8个字符"),
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
-
 const LoginPage: React.FC = () => {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations();
   const { login, isLoading, error, clearError, isAuthenticated } =
     useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
+
+  // 表单验证架构
+  const loginSchema = z.object({
+    email: z.string().email(t("auth.validation.emailInvalid")),
+    password: z.string().min(8, t("auth.validation.passwordMinLength")),
+  });
+
+  type LoginFormData = z.infer<typeof loginSchema>;
 
   const {
     register,
@@ -42,9 +46,9 @@ const LoginPage: React.FC = () => {
     // 只有当用户明确已认证时才重定向
     // 避免在初始化状态下尝试重定向
     if (isAuthenticated && !isLoading) {
-      router.push("/presentation");
+      router.push(`/${locale}/presentation`);
     }
-  }, [isAuthenticated, router, isLoading]);
+  }, [isAuthenticated, router, isLoading, locale]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -59,15 +63,17 @@ const LoginPage: React.FC = () => {
   return (
     <div>
       <div>
-        <h2 className="text-center text-2xl font-bold">登录您的账户</h2>
+        <h2 className="text-center text-2xl font-bold">
+          {t("auth.login.title")}
+        </h2>
         <p className="mt-2 text-center text-sm text-muted-foreground">
-          还没有账户？{" "}
-          <a
-            href="/register"
+          {t("auth.login.subtitle")}{" "}
+          <Link
+            href={`/${locale}/register`}
             className="font-medium text-blue-500 hover:text-blue-400"
           >
-            立即注册
-          </a>
+            {t("auth.login.registerLink")}
+          </Link>
         </p>
       </div>
 
@@ -75,7 +81,7 @@ const LoginPage: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium">
-              邮箱地址
+              {t("auth.login.email")}
             </label>
             <div className="mt-1 relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -85,7 +91,7 @@ const LoginPage: React.FC = () => {
                 id="email"
                 type="email"
                 className="pl-10 block w-full bg-background text-foreground border-input"
-                placeholder="输入您的邮箱地址"
+                placeholder={t("auth.login.emailPlaceholder")}
                 {...register("email")}
               />
               {errors.email && (
@@ -98,7 +104,7 @@ const LoginPage: React.FC = () => {
 
           <div>
             <label htmlFor="password" className="block text-sm font-medium">
-              密码
+              {t("auth.login.password")}
             </label>
             <div className="mt-1 relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -108,7 +114,7 @@ const LoginPage: React.FC = () => {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 className="pl-10 pr-10 block w-full bg-background text-foreground border-input"
-                placeholder="输入您的密码"
+                placeholder={t("auth.login.passwordPlaceholder")}
                 {...register("password")}
               />
               <button
@@ -140,7 +146,7 @@ const LoginPage: React.FC = () => {
               className="h-4 w-4 rounded border-accent text-primary focus:ring-primary"
             />
             <label htmlFor="remember-me" className="ml-2 block text-sm">
-              记住我
+              {t("auth.login.rememberMe")}
             </label>
           </div>
 
@@ -149,7 +155,7 @@ const LoginPage: React.FC = () => {
               href="#"
               className="font-medium text-blue-500 hover:text-blue-400"
             >
-              忘记密码？
+              {t("auth.login.forgotPassword")}
             </a>
           </div>
         </div>
@@ -161,7 +167,7 @@ const LoginPage: React.FC = () => {
         )}
 
         <Button type="submit" disabled={isLoading} className="w-full">
-          {isLoading ? "登录中..." : "登录"}
+          {isLoading ? t("auth.login.loggingIn") : t("auth.login.loginButton")}
         </Button>
       </form>
     </div>

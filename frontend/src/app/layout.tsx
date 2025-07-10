@@ -15,10 +15,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <TanStackQueryProvider>
-      <html lang="zh-CN" suppressHydrationWarning>
-        <head />
-        <body className="font-sans antialiased bg-background text-foreground">
+    <html suppressHydrationWarning>
+      <head />
+      <body className="font-sans antialiased bg-background text-foreground">
+        <TanStackQueryProvider>
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"
@@ -26,8 +26,8 @@ export default function RootLayout({
           >
             <ClientAuthInitializer>{children}</ClientAuthInitializer>
           </ThemeProvider>
-        </body>
-      </html>
-    </TanStackQueryProvider>
+        </TanStackQueryProvider>
+      </body>
+    </html>
   );
 }

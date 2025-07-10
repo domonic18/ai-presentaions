@@ -7,12 +7,17 @@ import {
 } from "@/components/ui/select";
 import { usePresentationState } from "@/states/presentation-state";
 import { Layout } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export function PresentationControls({
   shouldShowLabel = true,
 }: {
   shouldShowLabel?: boolean;
 }) {
+  const t = useTranslations("dashboard.controls");
+  const tLanguages = useTranslations("dashboard.languages");
+  const tPageStyles = useTranslations("dashboard.pageStyles");
+
   const {
     numSlides,
     setNumSlides,
@@ -28,7 +33,7 @@ export function PresentationControls({
       <div>
         {shouldShowLabel && (
           <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Number of slides
+            {t("numSlides")}
           </label>
         )}
         <Select
@@ -36,12 +41,12 @@ export function PresentationControls({
           onValueChange={(v) => setNumSlides(Number(v))}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select number of slides" />
+            <SelectValue placeholder={t("numSlidesPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
             {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30].map((num) => (
               <SelectItem key={num} value={String(num)}>
-                {num} slides
+                {t("slidesCount", { count: num })}
               </SelectItem>
             ))}
           </SelectContent>
@@ -52,26 +57,26 @@ export function PresentationControls({
       <div>
         {shouldShowLabel && (
           <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Language
+            {t("language")}
           </label>
         )}
         <Select value={language} onValueChange={setLanguage}>
           <SelectTrigger>
-            <SelectValue placeholder="Select language" />
+            <SelectValue placeholder={t("languagePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="en-US">English (US)</SelectItem>
-            <SelectItem value="pt">Portuguese</SelectItem>
-            <SelectItem value="es">Spanish</SelectItem>
-            <SelectItem value="fr">French</SelectItem>
-            <SelectItem value="de">German</SelectItem>
-            <SelectItem value="it">Italian</SelectItem>
-            <SelectItem value="ja">Japanese</SelectItem>
-            <SelectItem value="ko">Korean</SelectItem>
-            <SelectItem value="zh">Chinese</SelectItem>
-            <SelectItem value="ru">Russian</SelectItem>
-            <SelectItem value="hi">Hindi</SelectItem>
-            <SelectItem value="ar">Arabic</SelectItem>
+            <SelectItem value="en-US">{tLanguages("en-US")}</SelectItem>
+            <SelectItem value="pt">{tLanguages("pt")}</SelectItem>
+            <SelectItem value="es">{tLanguages("es")}</SelectItem>
+            <SelectItem value="fr">{tLanguages("fr")}</SelectItem>
+            <SelectItem value="de">{tLanguages("de")}</SelectItem>
+            <SelectItem value="it">{tLanguages("it")}</SelectItem>
+            <SelectItem value="ja">{tLanguages("ja")}</SelectItem>
+            <SelectItem value="ko">{tLanguages("ko")}</SelectItem>
+            <SelectItem value="zh">{tLanguages("zh")}</SelectItem>
+            <SelectItem value="ru">{tLanguages("ru")}</SelectItem>
+            <SelectItem value="hi">{tLanguages("hi")}</SelectItem>
+            <SelectItem value="ar">{tLanguages("ar")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -80,30 +85,48 @@ export function PresentationControls({
       <div>
         {shouldShowLabel && (
           <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Page style
+            {t("pageStyle")}
           </label>
         )}
         <Select value={pageStyle} onValueChange={setPageStyle}>
           <SelectTrigger>
-            <div className="flex items-center gap-2">
-              <Layout className="h-4 w-4" />
-              <SelectValue placeholder="Select page style" />
-            </div>
+            <SelectValue placeholder={t("pageStylePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="default">
-              <div className="flex items-center gap-3">
-                <span>Default</span>
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("default")}
               </div>
             </SelectItem>
-            <SelectItem value="traditional">
-              <div className="flex items-center gap-3">
-                <span>Traditional</span>
+            <SelectItem value="minimal">
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("minimal")}
               </div>
             </SelectItem>
-            <SelectItem value="tall">
-              <div className="flex items-center gap-3">
-                <span>Tall</span>
+            <SelectItem value="professional">
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("professional")}
+              </div>
+            </SelectItem>
+            <SelectItem value="creative">
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("creative")}
+              </div>
+            </SelectItem>
+            <SelectItem value="modern">
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("modern")}
+              </div>
+            </SelectItem>
+            <SelectItem value="classic">
+              <div className="flex items-center gap-2">
+                <Layout className="h-4 w-4" />
+                {tPageStyles("classic")}
               </div>
             </SelectItem>
           </SelectContent>

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
+import { useRouter } from "@/i18n/routing";
 import { usePresentationState } from "@/states/presentation-state";
 import {
   useInfiniteQuery,
@@ -35,7 +36,6 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";

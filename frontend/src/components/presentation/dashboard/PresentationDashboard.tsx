@@ -2,11 +2,14 @@
 
 import { createEmptyPresentation } from "@/app/_actions/presentation/presentationActions";
 import { Button } from "@/components/ui/button";
+import { SharedLayout } from "@/components/ui/shared-layout";
+import { useRouter } from "@/i18n/routing";
 import { usePresentationState } from "@/states/presentation-state";
 import { Plus, Wand2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { toast } from "sonner";
+
 import { ModelSelector } from "../outline/ModelSelector";
 import { PresentationControls } from "./PresentationControls";
 import { PresentationExamples } from "./PresentationExamples";
@@ -18,6 +21,7 @@ import { RecentPresentations } from "./RecentPresentations";
 
 export function PresentationDashboard() {
   const router = useRouter();
+  const t = useTranslations("dashboard.buttons");
   const {
     presentationInput,
     isGeneratingOutline,
@@ -25,6 +29,7 @@ export function PresentationDashboard() {
     setIsGeneratingOutline,
     // We'll use these instead of directly calling startOutlineGeneration
     setShouldStartOutlineGeneration,
+    setIsSheetOpen,
   } = usePresentationState();
 
   useEffect(() => {
@@ -88,49 +93,51 @@ export function PresentationDashboard() {
   };
 
   return (
-    <div className="notebook-section relative w-full">
-      <PresentationsSidebar />
-      <div className="mx-auto w-full max-w-4xl space-y-12 px-6 py-12">
-        <PresentationHeader />
+    <SharedLayout showHeader={true} title="AI幻灯片助手">
+      <div className="notebook-section relative w-full">
+        <PresentationsSidebar />
+        <div className="mx-auto w-full max-w-4xl space-y-12 px-6 py-12">
+          <PresentationHeader />
 
-        <div className="space-y-8">
-          <PresentationInput />
+          <div className="space-y-8">
+            <PresentationInput />
 
-          {/* 模型选择器和控件组 */}
-          <div className="flex items-center gap-4">
-            <ModelSelector shouldShowLabel={false} />
+            {/* 模型选择器和控件组 */}
             <div className="flex items-center gap-4">
-              <PresentationControls shouldShowLabel={false} />
+              <ModelSelector shouldShowLabel={false} />
+              <div className="flex items-center gap-4">
+                <PresentationControls shouldShowLabel={false} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end">
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={handleGenerate}
+                  disabled={!presentationInput.trim() || isGeneratingOutline}
+                  variant={isGeneratingOutline ? "loading" : "default"}
+                  className="gap-2"
+                >
+                  <Wand2 className="h-4 w-4" />
+                  {t("generate")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleCreateBlank}
+                  className="gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  {t("createBlank")}
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end">
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={handleGenerate}
-                disabled={!presentationInput.trim() || isGeneratingOutline}
-                variant={isGeneratingOutline ? "loading" : "default"}
-                className="gap-2"
-              >
-                <Wand2 className="h-4 w-4" />
-                Generate Presentation
-              </Button>
-              <Button
-                variant="outline"
-                onClick={handleCreateBlank}
-                className="gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Create Blank
-              </Button>
-            </div>
-          </div>
+          <PresentationExamples />
+          <RecentPresentations />
+          <PresentationTemplates />
         </div>
-
-        <PresentationExamples />
-        <RecentPresentations />
-        <PresentationTemplates />
       </div>
-    </div>
+    </SharedLayout>
   );
 }

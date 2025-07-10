@@ -1,0 +1,132 @@
+{
+  "common": {
+    "loading": "加载中...",
+    "error": "错误",
+    "success": "成功",
+    "cancel": "取消",
+    "save": "保存",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "创建",
+    "upload": "上传",
+    "search": "搜索",
+    "filter": "过滤",
+    "sort": "排序",
+    "back": "返回",
+    "next": "下一步",
+    "previous": "上一步",
+    "close": "关闭",
+    "open": "打开",
+    "select": "选择",
+    "confirm": "确认",
+    "submit": "提交",
+    "reset": "重置",
+    "clear": "清除",
+    "yes": "是",
+    "no": "否"
+  },
+  "auth": {
+    "login": {
+      "title": "登录您的账户",
+      "subtitle": "还没有账户？",
+      "registerLink": "立即注册",
+      "email": "邮箱地址",
+      "emailPlaceholder": "输入您的邮箱地址",
+      "password": "密码",
+      "passwordPlaceholder": "输入您的密码",
+      "rememberMe": "记住我",
+      "forgotPassword": "忘记密码？",
+      "loginButton": "登录",
+      "loggingIn": "登录中..."
+    },
+    "register": {
+      "title": "创建您的账户",
+      "subtitle": "已有账户？",
+      "loginLink": "立即登录",
+      "name": "姓名",
+      "namePlaceholder": "输入您的姓名",
+      "email": "邮箱地址",
+      "emailPlaceholder": "输入您的邮箱地址",
+      "password": "密码",
+      "passwordPlaceholder": "输入您的密码",
+      "confirmPassword": "确认密码",
+      "confirmPasswordPlaceholder": "确认您的密码",
+      "registerButton": "创建账户",
+      "registering": "创建中..."
+    },
+    "validation": {
+      "emailInvalid": "请输入有效的邮箱地址",
+      "passwordMinLength": "密码至少需要8个字符",
+      "passwordMismatch": "密码不匹配",
+      "nameRequired": "姓名是必填项"
+    }
+  },
+  "dashboard": {
+    "header": {
+      "title": "创建精美演示文稿",
+      "subtitle": "借助AI，秒速完成"
+    },
+    "input": {
+      "label": "您想要演示什么内容？",
+      "placeholder": "描述您的主题或在此粘贴内容。我们的AI将为您构建引人入胜的演示文稿。",
+      "templatesButton": "模板"
+    },
+    "controls": {
+      "numSlides": "幻灯片数量",
+      "numSlidesPlaceholder": "选择幻灯片数量",
+      "slidesCount": "{count} 张幻灯片",
+      "language": "语言",
+      "languagePlaceholder": "选择语言",
+      "pageStyle": "页面样式",
+      "pageStylePlaceholder": "选择页面样式"
+    },
+    "languages": {
+      "en-US": "英语（美国）",
+      "pt": "葡萄牙语",
+      "es": "西班牙语",
+      "fr": "法语",
+      "de": "德语",
+      "it": "意大利语",
+      "ja": "日语",
+      "ko": "韩语",
+      "zh": "中文",
+      "ru": "俄语",
+      "hi": "印地语",
+      "ar": "阿拉伯语"
+    },
+    "pageStyles": {
+      "default": "默认",
+      "minimal": "简约",
+      "professional": "专业",
+      "creative": "创意",
+      "modern": "现代",
+      "classic": "经典"
+    },
+    "buttons": {
+      "generate": "生成演示文稿",
+      "createBlank": "创建空白"
+    }
+  },
+  "selection": {
+    "select": "选择",
+    "cancel": "取消",
+    "selectAll": "全选 ({count})",
+    "deselectAll": "取消全选 ({count})",
+    "deleteSelected": "已选择 {count} 项 - 删除"
+  },
+  "fileUpload": {
+    "clickToUpload": "点击上传或拖拽文件",
+    "fileTypes": "{types} (最大 {size} MB)",
+    "filesToUpload": "待上传文件"
+  },
+  "editor": {
+    "image": {
+      "noImageGenerated": "尚未生成图片",
+      "imagePrompt": "图片提示词",
+      "imagePromptPlaceholder": "描述您想要生成的图片...",
+      "generating": "生成中...",
+      "generateNew": "生成新图片",
+      "regenerate": "重新生成"
+    }
+  }
+} 

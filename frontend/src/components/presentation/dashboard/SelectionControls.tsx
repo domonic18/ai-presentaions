@@ -1,16 +1,6 @@
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Check, Trash2, X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface SelectionControlsProps {
   isSelecting: boolean;
@@ -31,6 +21,8 @@ export function SelectionControls({
   onDeselectAll,
   onDelete,
 }: SelectionControlsProps) {
+  const t = useTranslations("selection");
+
   if (!isSelecting) {
     return (
       <Button
@@ -40,7 +32,7 @@ export function SelectionControls({
         className="gap-2"
       >
         <Check className="h-4 w-4" />
-        Select
+        {t("select")}
       </Button>
     );
   }
@@ -54,7 +46,7 @@ export function SelectionControls({
         className="gap-2"
       >
         <X className="h-4 w-4" />
-        Cancel
+        {t("cancel")}
       </Button>
 
       {selectedCount > 0 ? (
@@ -64,7 +56,7 @@ export function SelectionControls({
           onClick={onDeselectAll}
           className="gap-2"
         >
-          Deselect All ({selectedCount})
+          {t("deselectAll", { count: selectedCount })}
         </Button>
       ) : (
         <Button
@@ -73,38 +65,19 @@ export function SelectionControls({
           onClick={onSelectAll}
           className="gap-2"
         >
-          Select All ({totalCount})
+          {t("selectAll", { count: totalCount })}
         </Button>
       )}
 
       {selectedCount > 0 && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="destructive" size="sm" className="gap-2">
-              <Trash2 className="h-4 w-4" />
-              Delete ({selectedCount})
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete{" "}
-                {selectedCount} selected{" "}
-                {selectedCount === 1 ? "item" : "items"}.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={onDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={onDelete}
+          className="gap-2"
+        >
+          {selectedCount} 项已选择 - 删除
+        </Button>
       )}
     </div>
   );

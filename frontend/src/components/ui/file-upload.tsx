@@ -1,52 +1,59 @@
 "use client";
 
-import {
-  AudioWaveform,
-  File,
-  FileImage,
-  FolderArchive,
-  UploadCloud,
-  Video,
-  X,
-} from "lucide-react";
-import { useCallback } from "react";
-import { type FileRejection, useDropzone } from "react-dropzone";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "./button";
-import { useToast } from "./use-toast";
+import {
+  File,
+  FileCode,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useDropzone } from "react-dropzone";
 
-enum FileTypes {
-  Image = "image",
-  Pdf = "pdf",
-  Audio = "audio",
-  Video = "video",
-  Other = "other",
-}
+// 根据文件类型获取图标和颜色
+const getFileIconAndColor = (file: File) => {
+  const extension = file.name.split(".").pop()?.toLowerCase();
 
-const ImageColor = {
-  bgColor: "bg-purple-600",
-  fillColor: "fill-purple-600",
-};
-
-const PdfColor = {
-  bgColor: "bg-blue-400",
-  fillColor: "fill-blue-400",
-};
-
-const AudioColor = {
-  bgColor: "bg-yellow-400",
-  fillColor: "fill-yellow-400",
-};
-
-const VideoColor = {
-  bgColor: "bg-green-400",
-  fillColor: "fill-green-400",
-};
-
-const OtherColor = {
-  bgColor: "bg-gray-400",
-  fillColor: "fill-gray-400",
+  switch (extension) {
+    case "pdf":
+      return { icon: <FileText className="h-6 w-6" />, color: "text-red-500" };
+    case "doc":
+    case "docx":
+      return { icon: <FileText className="h-6 w-6" />, color: "text-blue-500" };
+    case "txt":
+      return { icon: <FileText className="h-6 w-6" />, color: "text-gray-500" };
+    case "jpg":
+    case "jpeg":
+    case "png":
+    case "gif":
+    case "webp":
+      return {
+        icon: <FileImage className="h-6 w-6" />,
+        color: "text-green-500",
+      };
+    case "js":
+    case "ts":
+    case "jsx":
+    case "tsx":
+      return {
+        icon: <FileCode className="h-6 w-6" />,
+        color: "text-yellow-500",
+      };
+    case "csv":
+    case "xlsx":
+    case "xls":
+      return {
+        icon: <FileSpreadsheet className="h-6 w-6" />,
+        color: "text-green-600",
+      };
+    default:
+      return { icon: <File className="h-6 w-6" />, color: "text-gray-500" };
+  }
 };
 
 export default function FileUpload({
@@ -72,106 +79,37 @@ export default function FileUpload({
   info?: string;
   showUploadButton?: boolean;
 }) {
-  const { toast } = useToast();
-  const getFileIconAndColor = (file: File) => {
-    if (file.type.includes(FileTypes.Image)) {
-      return {
-        icon: <FileImage size={40} className={ImageColor.fillColor} />,
-        color: ImageColor.bgColor,
-      };
-    }
+  const t = useTranslations("fileUpload");
 
-    if (file.type.includes(FileTypes.Pdf)) {
-      return {
-        icon: <File size={40} className={PdfColor.fillColor} />,
-        color: PdfColor.bgColor,
-      };
-    }
-
-    if (file.type.includes(FileTypes.Audio)) {
-      return {
-        icon: <AudioWaveform size={40} className={AudioColor.fillColor} />,
-        color: AudioColor.bgColor,
-      };
-    }
-
-    if (file.type.includes(FileTypes.Video)) {
-      return {
-        icon: <Video size={40} className={VideoColor.fillColor} />,
-        color: VideoColor.bgColor,
-      };
-    }
-
-    return {
-      icon: <FolderArchive size={40} className={OtherColor.fillColor} />,
-      color: OtherColor.bgColor,
-    };
-  };
-
-  // feel free to mode all these functions to separate utils
-  // here is just for simplicity
-
-  const removeFile = (file: File) => {
-    setFiles((prevUploadProgress) => {
-      return prevUploadProgress.filter((item) => item !== file);
-    });
-  };
-
-  const onDrop = useCallback(
-    (acceptedFiles: File[], fileRejected: FileRejection[]) => {
-      setFiles((prevUploadProgress) => {
-        return [
-          ...prevUploadProgress,
-          ...acceptedFiles.map((file) => {
-            return file;
-          }),
-        ];
+  const onDrop = (acceptedFiles: File[]) => {
+    if (multiple) {
+      setFiles((prevFiles) => {
+        const newFiles = [...prevFiles, ...acceptedFiles];
+        return newFiles.slice(0, maxFiles);
       });
-      if (fileRejected.length > 0) {
-        toast({
-          title: "File type not allowed",
-          description: "Please upload a valid file type",
-        });
-      }
-    },
-    []
-  );
+    } else {
+      setFiles(acceptedFiles.slice(0, 1));
+    }
+  };
 
-  const { getRootProps, getInputProps } = useDropzone({
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: acceptedTypes.reduce((acc, type) => {
-      switch (type) {
-        case "pdf":
-          acc["application/pdf"] = [".pdf"];
-          break;
-        case "doc":
-          acc["application/msword"] = [".doc"];
-          break;
-        case "docx":
-          acc[
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          ] = [".docx"];
-          break;
-        case "txt":
-          acc["text/plain"] = [".txt"];
-          break;
-        case "webm":
-          acc["video/webm"] = [".webm"];
-          break;
-        case "mp4":
-          acc["video/mp4"] = [".mp4"];
-          break;
-        case "mov":
-          acc["video/quicktime"] = [".mov"];
-          break;
-        // Add more cases for other file types as needed
-      }
-      return acc;
-    }, {} as Record<string, string[]>),
-    maxFiles,
+    accept: acceptedTypes.reduce(
+      (acc, type) => {
+        acc[`application/${type}`] = [`.${type}`];
+        acc[`text/${type}`] = [`.${type}`];
+        return acc;
+      },
+      {} as Record<string, string[]>
+    ),
     maxSize,
     multiple,
+    maxFiles,
   });
+
+  const removeFile = (fileToRemove: File) => {
+    setFiles((prevFiles) => prevFiles.filter((file) => file !== fileToRemove));
+  };
 
   return (
     <div className="min-h-full w-full">
@@ -186,13 +124,13 @@ export default function FileUpload({
             </div>
 
             <p className="mt-2 text-sm text-gray-600">
-              <span className="font-semibold">
-                Click to upload or drag and drop
-              </span>
+              <span className="font-semibold">{t("clickToUpload")}</span>
             </p>
             <p className="text-xs text-gray-500">
-              {acceptedTypes.join(", ").toUpperCase()} (MAX{" "}
-              {maxSize / 1024 / 1024} MB)
+              {t("fileTypes", {
+                types: acceptedTypes.join(", ").toUpperCase(),
+                size: maxSize / 1024 / 1024,
+              })}
             </p>
             {info && (
               <p className="whitespace-pre-line text-xs text-gray-500">
@@ -215,7 +153,7 @@ export default function FileUpload({
         <div>
           <ScrollArea className="max-h-52">
             <p className="my-2 mt-6 text-sm font-medium text-muted-foreground">
-              Files to upload
+              {t("filesToUpload")}
             </p>
             <div className="space-y-2 pr-3">
               {files.map((file) => {
@@ -257,7 +195,7 @@ export default function FileUpload({
             variant={isLoading ? "loading" : "default"}
             onClick={async () => onUpload?.(files)}
           >
-            Upload
+            {t("upload", { ns: "common" })}
           </Button>
         </div>
       )}

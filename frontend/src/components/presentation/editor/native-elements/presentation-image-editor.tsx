@@ -1,122 +1,102 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { generateImageAction } from "@/app/_actions/image/generate";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { usePresentationState } from "@/states/presentation-state";
-import {
-  AlertCircle,
-  Download,
-  ImageIcon,
-  RefreshCw,
-  Trash2,
-  Wand2,
-} from "lucide-react";
+import { ImageIcon, RefreshCw, Wand2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { useState } from "react";
+import { toast } from "sonner";
+
 import { ImageModelSelector } from "../../theme/ImageModelSelector";
 
-export interface PresentationImageEditorProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+interface PresentationImageEditorProps {
+  children: React.ReactNode;
   imageUrl?: string;
   prompt?: string;
-  isGenerating?: boolean;
-  error?: string;
-  onRegenerateWithSamePrompt: () => void;
-  onGenerateWithNewPrompt: (prompt: string) => void;
+  onImageGenerated: (imageUrl: string, prompt: string) => void;
+  onRegenerateWithSamePrompt?: () => void;
 }
 
 export const PresentationImageEditor = ({
-  open,
-  onOpenChange,
+  children,
   imageUrl,
-  prompt,
-  isGenerating = false,
-  error,
+  prompt: initialPrompt = "",
+  onImageGenerated,
   onRegenerateWithSamePrompt,
-  onGenerateWithNewPrompt,
 }: PresentationImageEditorProps) => {
-  const { imageModel, setImageModel } = usePresentationState();
-  const [newPrompt, setNewPrompt] = useState(prompt ?? "");
+  const t = useTranslations("editor.image");
+  const [newPrompt, setNewPrompt] = useState(initialPrompt);
+  const [isGenerating, setIsGenerating] = useState(false);
 
-  // Local error state for UI validation
-  const [localError, setLocalError] = useState<string | null>(null);
+  const { imageModel } = usePresentationState();
 
-  const handleGenerateClick = () => {
+  const handleGenerateClick = async () => {
     if (!newPrompt.trim()) {
-      setLocalError("Please enter a prompt first");
+      toast.error("Please provide a prompt for image generation");
       return;
     }
 
-    setLocalError(null);
-    onGenerateWithNewPrompt(newPrompt);
+    setIsGenerating(true);
+
+    try {
+      const result = await generateImageAction(newPrompt, imageModel);
+
+      if (result.success && result.image?.url) {
+        onImageGenerated(result.image.url, newPrompt);
+        toast.success("Image generated successfully!");
+      } else {
+        const errorMessage = result.success
+          ? "Failed to generate image"
+          : result.error;
+        throw new Error(errorMessage || "Failed to generate image");
+      }
+    } catch (error) {
+      console.error("Image generation failed:", error);
+      toast.error("Failed to generate image. Please try again.");
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full max-w-xl overflow-y-auto sm:max-w-xl">
+    <Sheet>
+      <SheetTrigger asChild>{children}</SheetTrigger>
+      <SheetContent side="right" className="w-[400px] sm:w-[540px]">
         <SheetHeader>
           <SheetTitle>Image Generator</SheetTitle>
+          <SheetDescription>
+            Generate or edit images for your presentation
+          </SheetDescription>
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
-          {/* Error Display */}
-          {(error ?? localError) && (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Error</AlertTitle>
-              <AlertDescription>{error ?? localError}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* Loading State */}
-          {isGenerating && (
-            <div className="space-y-4">
-              <div className="h-60 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-              <div className="text-center text-sm text-gray-500">
-                Generating your image...
-              </div>
-            </div>
-          )}
-
-          {/* Image Display */}
-          <div className="space-y-4">
+          {/* Image Preview */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Current Image</label>
             {imageUrl ? (
-              <div className="relative">
-                {/* 
-                eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="relative h-60 w-full overflow-hidden rounded-lg border">
+                <Image
                   src={imageUrl}
-                  alt={prompt ?? "Presentation image"}
-                  className="h-auto max-h-[300px] w-full object-contain"
+                  alt="Generated image"
+                  fill
+                  className="object-cover"
                 />
-                <div className="absolute bottom-2 right-2 flex gap-1">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-8 w-8 rounded-full bg-background/80"
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-8 w-8 rounded-full bg-background/80"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
               </div>
             ) : (
               <div className="flex h-60 items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2">
                   <ImageIcon className="h-10 w-10 opacity-50" />
-                  <span>No image generated yet</span>
+                  <span>{t("noImageGenerated")}</span>
                 </div>
               </div>
             )}
@@ -124,9 +104,9 @@ export const PresentationImageEditor = ({
 
           {/* Prompt Input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">Image Prompt</label>
+            <label className="text-sm font-medium">{t("imagePrompt")}</label>
             <Textarea
-              placeholder="Describe the image you want to generate..."
+              placeholder={t("imagePromptPlaceholder")}
               className="min-h-[100px]"
               value={newPrompt}
               onChange={(e) => setNewPrompt(e.target.value)}
@@ -149,11 +129,11 @@ export const PresentationImageEditor = ({
             >
               {isGenerating ? (
                 <>
-                  <Spinner className="mr-2 h-4 w-4" /> Generating...
+                  <Spinner className="mr-2 h-4 w-4" /> {t("generating")}
                 </>
               ) : (
                 <>
-                  <Wand2 className="mr-2 h-4 w-4" /> Generate New
+                  <Wand2 className="mr-2 h-4 w-4" /> {t("generateNew")}
                 </>
               )}
             </Button>
@@ -165,7 +145,7 @@ export const PresentationImageEditor = ({
                 disabled={isGenerating}
               >
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Regenerate
+                {t("regenerate")}
               </Button>
             )}
           </div>
