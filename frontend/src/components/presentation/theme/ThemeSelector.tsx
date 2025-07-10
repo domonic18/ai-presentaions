@@ -107,6 +107,8 @@ function ThemeCardSkeleton() {
   );
 }
 
+// 修改 ThemeSelector 组件，添加国际化支持
+// 在组件内部添加 useTranslations 钩子，使用 theme.selector 命名空间
 export function ThemeSelector() {
   const { theme: systemTheme } = useTheme();
   const { theme: presentationTheme, setTheme: setPresentationTheme } =
@@ -116,6 +118,7 @@ export function ThemeSelector() {
   const isDark = systemTheme === "dark";
   // 修改翻译命名空间，使用正确的命名空间
   const t = useTranslations("presentation.buttons");
+  const tTheme = useTranslations("theme.selector");
 
   // Fetch user themes with React Query
   const { data: userThemes = [], isLoading: isLoadingUserThemes } = useQuery({
@@ -274,13 +277,11 @@ export function ThemeSelector() {
         }
       >
         <SheetHeader className="mb-5">
-          <SheetTitle>Presentation Theme</SheetTitle>
-          <SheetDescription>
-            Choose a theme for your presentation
-          </SheetDescription>
+          <SheetTitle>{tTheme("title")}</SheetTitle>
+          <SheetDescription>{tTheme("description")}</SheetDescription>
           <div>
             <ThemeCreator>
-              <Button>Create New Theme</Button>
+              <Button>{tTheme("createNew")}</Button>
             </ThemeCreator>
           </div>
         </SheetHeader>
@@ -292,8 +293,10 @@ export function ThemeSelector() {
         >
           <div className="mb-4">
             <TabsList>
-              <TabsTrigger value="my-themes">My Themes</TabsTrigger>
-              <TabsTrigger value="public-themes">Public Themes</TabsTrigger>
+              <TabsTrigger value="my-themes">{tTheme("myThemes")}</TabsTrigger>
+              <TabsTrigger value="public-themes">
+                {tTheme("publicThemes")}
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -311,10 +314,10 @@ export function ThemeSelector() {
             ) : (
               <div className="flex h-64 flex-col items-center justify-center">
                 <p className="mb-4 text-muted-foreground">
-                  You haven&apos;t created any themes yet
+                  {tTheme("noThemes")}
                 </p>
                 <ThemeCreator>
-                  <Button>Create Your First Theme</Button>
+                  <Button>{tTheme("createFirst")}</Button>
                 </ThemeCreator>
               </div>
             )}
@@ -429,7 +432,9 @@ export function ThemeSelector() {
         </Tabs>
 
         <div className="mt-8">
-          <h3 className="mb-4 text-lg font-semibold">Built-in Themes</h3>
+          <h3 className="mb-4 text-lg font-semibold">
+            {tTheme("builtInThemes")}
+          </h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {Object.entries(themes).map(([key, themeOption]) => {
               const modeColors = isDark

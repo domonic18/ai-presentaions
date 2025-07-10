@@ -120,7 +120,49 @@
     }
   },
   "theme": {
-    "customize": "Customize Theme"
+    "customize": "Customize Theme",
+    "selector": {
+      "title": "Presentation Theme",
+      "description": "Choose a theme for your presentation",
+      "createNew": "Create New Theme",
+      "myThemes": "My Themes",
+      "publicThemes": "Public Themes",
+      "builtInThemes": "Built-in Themes",
+      "noThemes": "You haven't created any themes yet",
+      "createFirst": "Create Your First Theme"
+    },
+    "creator": {
+      "title": "Create Theme",
+      "nameLabel": "Theme Name",
+      "namePlaceholder": "Enter theme name",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "Enter theme description",
+      "isPublicLabel": "Make this theme public",
+      "baseThemeLabel": "Base Theme",
+      "colorsLabel": "Colors",
+      "typographyLabel": "Typography",
+      "logoLabel": "Logo",
+      "previewLabel": "Preview",
+      "lightMode": "Light Mode",
+      "darkMode": "Dark Mode",
+      "primaryColor": "Primary Color",
+      "secondaryColor": "Secondary Color",
+      "accentColor": "Accent Color",
+      "backgroundColor": "Background Color",
+      "textColor": "Text Color",
+      "headingColor": "Heading Color",
+      "mutedColor": "Muted Color",
+      "headingFontLabel": "Heading Font",
+      "bodyFontLabel": "Body Font",
+      "borderRadiusLabel": "Border Radius",
+      "logoUploadLabel": "Upload Logo",
+      "logoRemoveLabel": "Remove Logo",
+      "createButton": "Create Theme",
+      "cancelButton": "Cancel",
+      "nextButton": "Next",
+      "backButton": "Back",
+      "finishButton": "Finish"
+    }
   },
   "selection": {
     "select": "Select",

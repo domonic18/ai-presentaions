@@ -31,6 +31,9 @@ import { LogoUploader } from "./LogoUploader";
 import { ThemePreview } from "./ThemePreview";
 import { type ColorKey, type ThemeFormValues } from "./types";
 
+// 在文件顶部导入 useTranslations 钩子
+import { useTranslations } from "next-intl";
+
 // 定义表单验证schema
 const themeFormSchema = z.object({
   name: z.string().min(1, { message: "主题名称不能为空" }),
@@ -75,6 +78,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const t = useTranslations("theme.creator");
 
   const form = useForm<ThemeFormValues>({
     resolver: zodResolver(themeFormSchema),

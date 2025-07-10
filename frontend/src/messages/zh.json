@@ -120,7 +120,49 @@
     }
   },
   "theme": {
-    "customize": "自定义主题"
+    "customize": "自定义主题",
+    "selector": {
+      "title": "演示文稿主题",
+      "description": "为您的演示文稿选择一个主题",
+      "createNew": "创建新主题",
+      "myThemes": "我的主题",
+      "publicThemes": "公共主题",
+      "builtInThemes": "内置主题",
+      "noThemes": "您还没有创建任何主题",
+      "createFirst": "创建您的第一个主题"
+    },
+    "creator": {
+      "title": "创建主题",
+      "nameLabel": "主题名称",
+      "namePlaceholder": "输入主题名称",
+      "descriptionLabel": "描述",
+      "descriptionPlaceholder": "输入主题描述",
+      "isPublicLabel": "将此主题设为公开",
+      "baseThemeLabel": "基础主题",
+      "colorsLabel": "颜色",
+      "typographyLabel": "排版",
+      "logoLabel": "标志",
+      "previewLabel": "预览",
+      "lightMode": "浅色模式",
+      "darkMode": "深色模式",
+      "primaryColor": "主要颜色",
+      "secondaryColor": "次要颜色",
+      "accentColor": "强调色",
+      "backgroundColor": "背景色",
+      "textColor": "文本颜色",
+      "headingColor": "标题颜色",
+      "mutedColor": "柔和色",
+      "headingFontLabel": "标题字体",
+      "bodyFontLabel": "正文字体",
+      "borderRadiusLabel": "边框圆角",
+      "logoUploadLabel": "上传标志",
+      "logoRemoveLabel": "移除标志",
+      "createButton": "创建主题",
+      "cancelButton": "取消",
+      "nextButton": "下一步",
+      "backButton": "返回",
+      "finishButton": "完成"
+    }
   },
   "selection": {
     "select": "选择",

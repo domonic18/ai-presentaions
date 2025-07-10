@@ -2,6 +2,7 @@ import { Label } from "@/components/ui/label";
 import { type Themes, themes } from "@/lib/presentation/themes";
 import { cn } from "@/lib/utils";
 import { usePresentationState } from "@/states/presentation-state";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { ImageModelSelector } from "./ImageModelSelector";
 import { ThemeModal } from "./ThemeModal";
@@ -23,11 +24,12 @@ export function ThemeSettings() {
     isThemeCreatorOpen,
     setIsThemeCreatorOpen,
   } = usePresentationState();
+  const t = useTranslations("theme.selector");
 
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <Label className="text-sm font-medium">演示主题</Label>
+        <Label className="text-sm font-medium">{t("title")}</Label>
         <div
           className="grid !grid-cols-3 gap-4"
           style={{
