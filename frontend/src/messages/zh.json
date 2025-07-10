@@ -117,6 +117,10 @@
     "recent": {
       "title": "最近的演示文稿",
       "viewAll": "查看全部"
+    },
+    "examples": {
+      "title": "尝试这些示例",
+      "shuffle": "随机显示"
     }
   },
   "theme": {
@@ -241,6 +245,10 @@
       "exporting": "导出中...",
       "exportSuccess": "导出成功",
       "exportFailed": "导出失败"
+    },
+    "loading": {
+      "title": "加载演示文稿",
+      "description": "正在准备您的幻灯片..."
     }
   }
 } 

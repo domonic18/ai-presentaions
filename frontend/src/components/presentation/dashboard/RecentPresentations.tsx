@@ -41,27 +41,16 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 // 移除Prisma依赖，使用本地类型定义
-import { fetchPresentations } from "@/app/_actions/presentation/fetchPresentations";
+import {
+  fetchPresentations,
+  type PresentationDocument,
+} from "@/app/_actions/presentation/fetchPresentations";
 import {
   deletePresentations,
   getPresentationContent,
   updatePresentationTitle,
 } from "@/app/_actions/presentation/presentationActions";
 import { addToFavorites } from "@/app/_actions/presentation/toggleFavorite";
-
-interface PresentationDocument {
-  id: string;
-  title: string;
-  description: string;
-  created_at: string;
-  updated_at: string;
-  thumbnail_url?: string;
-  presentation: {
-    id: string;
-    content: unknown;
-    theme: string;
-  } | null;
-}
 
 export function RecentPresentations() {
   const router = useRouter();

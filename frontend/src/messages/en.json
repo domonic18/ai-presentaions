@@ -117,6 +117,10 @@
     "recent": {
       "title": "Recent Presentations",
       "viewAll": "View all"
+    },
+    "examples": {
+      "title": "Try these examples",
+      "shuffle": "Shuffle"
     }
   },
   "theme": {
@@ -241,6 +245,10 @@
       "exporting": "Exporting...",
       "exportSuccess": "Export successful",
       "exportFailed": "Export failed"
+    },
+    "loading": {
+      "title": "Loading Presentation",
+      "description": "Getting your slides ready..."
     }
   }
 } 

@@ -65,18 +65,12 @@ export function PresentationControls({
             <SelectValue placeholder={t("languagePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="zh">{tLanguages("zh")}</SelectItem>
             <SelectItem value="en-US">{tLanguages("en-US")}</SelectItem>
-            <SelectItem value="pt">{tLanguages("pt")}</SelectItem>
             <SelectItem value="es">{tLanguages("es")}</SelectItem>
             <SelectItem value="fr">{tLanguages("fr")}</SelectItem>
             <SelectItem value="de">{tLanguages("de")}</SelectItem>
-            <SelectItem value="it">{tLanguages("it")}</SelectItem>
             <SelectItem value="ja">{tLanguages("ja")}</SelectItem>
-            <SelectItem value="ko">{tLanguages("ko")}</SelectItem>
-            <SelectItem value="zh">{tLanguages("zh")}</SelectItem>
-            <SelectItem value="ru">{tLanguages("ru")}</SelectItem>
-            <SelectItem value="hi">{tLanguages("hi")}</SelectItem>
-            <SelectItem value="ar">{tLanguages("ar")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
