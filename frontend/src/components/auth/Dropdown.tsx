@@ -1,9 +1,8 @@
 "use client";
 
+import { Link, useRouter } from "@/i18n/routing";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { LogOut, Settings, User } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
 
