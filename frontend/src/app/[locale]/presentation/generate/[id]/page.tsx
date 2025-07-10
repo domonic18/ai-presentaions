@@ -3,6 +3,7 @@
 import { type ImageModelList } from "@/app/_actions/image/generate";
 import { getPresentation } from "@/app/_actions/presentation/presentationActions";
 import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
+import { PresentationGenerationManager } from "@/components/presentation/dashboard/PresentationGenerationManager";
 import { Header } from "@/components/presentation/outline/Header";
 import { OutlineList } from "@/components/presentation/outline/OutlineList";
 import { PromptInput } from "@/components/presentation/outline/PromptInput";
@@ -167,41 +168,49 @@ export default function PresentationGenerateWithIdPage() {
       </ThemeBackground>
     );
   }
+
   return (
-    <ThemeBackground>
-      <Button
-        variant="ghost"
-        className="absolute left-4 top-4 flex items-center gap-2 text-muted-foreground hover:text-foreground"
-        onClick={() => router.back()}
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <>
+      {/* 添加 PresentationGenerationManager 组件 */}
+      <PresentationGenerationManager />
 
-      <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6">
-        <div className="space-y-8">
-          <Header />
-          <PromptInput />
-          <OutlineList />
+      <ThemeBackground>
+        <Button
+          variant="ghost"
+          className="absolute left-4 top-4 flex items-center gap-2 text-muted-foreground hover:text-foreground"
+          onClick={() => router.back()}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
 
-          <div className="!mb-32 space-y-4 rounded-lg border bg-muted/30 p-6">
-            <h2 className="text-lg font-semibold">Customize Theme</h2>
-            <ThemeSettings />
+        <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6">
+          <div className="space-y-8">
+            <Header />
+            <PromptInput />
+            <OutlineList />
+
+            <div className="!mb-32 space-y-4 rounded-lg border bg-muted/30 p-6">
+              <h2 className="text-lg font-semibold">Customize Theme</h2>
+              <ThemeSettings />
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="absolute bottom-0 left-0 right-0 flex justify-center border-t bg-background/80 p-4 backdrop-blur-sm">
-        <Button
-          size="lg"
-          className="gap-2 px-8"
-          onClick={handleGenerate}
-          disabled={isGeneratingPresentation}
-        >
-          <Wand2 className="h-5 w-5" />
-          {isGeneratingPresentation ? "Generating..." : "Generate Presentation"}
-        </Button>
-      </div>
-    </ThemeBackground>
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center border-t bg-background/80 p-4 backdrop-blur-sm">
+          <Button
+            size="lg"
+            className="gap-2 px-8"
+            onClick={handleGenerate}
+            disabled={isGeneratingPresentation}
+          >
+            <Wand2 className="h-5 w-5" />
+            {isGeneratingPresentation
+              ? "Generating..."
+              : "Generate Presentation"}
+          </Button>
+        </div>
+      </ThemeBackground>
+    </>
   );
 }
