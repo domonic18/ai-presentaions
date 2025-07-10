@@ -1,5 +1,6 @@
 import { usePresentationState } from "@/states/presentation-state";
 import { RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 export function PromptInput() {
@@ -9,6 +10,7 @@ export function PromptInput() {
     startOutlineGeneration,
     isGeneratingOutline,
   } = usePresentationState();
+  const t = useTranslations("editor.outline");
 
   const handleGenerateOutline = () => {
     if (!presentationInput.trim()) {

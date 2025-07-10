@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { usePresentationState } from "@/states/presentation-state";
 import { useQuery } from "@tanstack/react-query";
 import { Palette } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useState } from "react";
 import { ThemeCreator } from "./ThemeCreator";
@@ -113,6 +114,8 @@ export function ThemeSelector() {
   const [isThemeSheetOpen, setIsThemeSheetOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("my-themes");
   const isDark = systemTheme === "dark";
+  // 修改翻译命名空间，使用正确的命名空间
+  const t = useTranslations("presentation.buttons");
 
   // Fetch user themes with React Query
   const { data: userThemes = [], isLoading: isLoadingUserThemes } = useQuery({
@@ -254,7 +257,7 @@ export function ThemeSelector() {
           className="text-muted-foreground hover:text-foreground"
         >
           <Palette className="mr-1 h-4 w-4" />
-          Theme
+          {t("theme")}
         </Button>
       </SheetTrigger>
       <SheetContent

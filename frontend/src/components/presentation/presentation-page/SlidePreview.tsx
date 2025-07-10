@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
-import { usePresentationState } from "@/states/presentation-state";
 import { cn } from "@/lib/utils";
+import { usePresentationState } from "@/states/presentation-state";
+import { useTranslations } from "next-intl";
 
 interface SlidePreviewProps {
   onSlideClick: (index: number) => void;
@@ -14,10 +14,11 @@ export function SlidePreview({
   currentSlideIndex,
 }: SlidePreviewProps) {
   const { slides } = usePresentationState();
+  const t = useTranslations("editor.slides");
 
   return (
     <div className="flex flex-col space-y-4 p-4">
-      <h2 className="mb-2 text-sm font-semibold">Slides</h2>
+      <h2 className="mb-2 text-sm font-semibold">{t("title")}</h2>
       <div className="flex flex-col space-y-4">
         {slides.map((slide, index) => (
           <div
@@ -26,7 +27,7 @@ export function SlidePreview({
               "group relative cursor-pointer overflow-hidden rounded-md border transition-all hover:border-primary",
               currentSlideIndex === index
                 ? "border-primary ring-1 ring-primary"
-                : "border-muted",
+                : "border-muted"
             )}
             onClick={() => {
               console.log("clicked", index);

@@ -185,7 +185,7 @@ export default function PresentationGenerateWithIdPage() {
           onClick={() => router.back()}
         >
           <ArrowLeft className="h-4 w-4" />
-          {t("back") || "返回"}
+          {tCommon("back")}
         </Button>
 
         <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6 pb-24">
@@ -195,9 +195,7 @@ export default function PresentationGenerateWithIdPage() {
             <OutlineList />
 
             <div className="!mb-32 space-y-4 rounded-lg border bg-muted/30 p-6">
-              <h2 className="text-lg font-semibold">
-                {tTheme("customize") || "自定义主题"}
-              </h2>
+              <h2 className="text-lg font-semibold">{tTheme("customize")}</h2>
               <ThemeSettings />
             </div>
           </div>
@@ -211,9 +209,7 @@ export default function PresentationGenerateWithIdPage() {
             disabled={isGeneratingPresentation}
           >
             <Wand2 className="h-5 w-5" />
-            {isGeneratingPresentation
-              ? t("generating") || "生成中..."
-              : t("generate") || "生成演示文稿"}
+            {isGeneratingPresentation ? t("generating") : t("generate")}
           </Button>
         </div>
       </ThemeBackground>

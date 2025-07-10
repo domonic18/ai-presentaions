@@ -1,8 +1,9 @@
 "use client";
-import { Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePresentationState } from "@/states/presentation-state";
 import { cn } from "@/lib/utils";
+import { usePresentationState } from "@/states/presentation-state";
+import { Play, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export function PresentButton() {
   const {
@@ -11,6 +12,7 @@ export function PresentButton() {
     isGeneratingPresentation,
     isGeneratingOutline,
   } = usePresentationState();
+  const t = useTranslations("presentation.buttons");
 
   // Check if generation is in progress
   const isGenerating = isGeneratingPresentation || isGeneratingOutline;
@@ -30,12 +32,12 @@ export function PresentButton() {
       {isPresenting ? (
         <>
           <X className="mr-1 h-4 w-4" />
-          Exit
+          {t("exit")}
         </>
       ) : (
         <>
           <Play className="mr-1 h-4 w-4" />
-          Present
+          {t("present")}
         </>
       )}
     </Button>

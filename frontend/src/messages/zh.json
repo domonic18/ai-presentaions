@@ -105,7 +105,8 @@
     "buttons": {
       "generate": "生成演示文稿",
       "createBlank": "创建空白",
-      "generating": "生成中..."
+      "generating": "生成中...",
+      "back": "返回"
     },
     "sidebar": {
       "title": "您的演示文稿",
@@ -141,6 +142,16 @@
       "generating": "生成中...",
       "generateNew": "生成新图片",
       "regenerate": "重新生成"
+    },
+    "outline": {
+      "title": "大纲",
+      "prompt": "提示词",
+      "addCard": "添加卡片",
+      "cardsTotal": "共 {count} 张卡片",
+      "generatingOutline": "正在生成大纲..."
+    },
+    "slides": {
+      "title": "幻灯片"
     }
   },
   "presentation": {
@@ -167,6 +178,16 @@
         "description": "我们正在为您准备一系列精美的专业设计模板。敬请期待！",
         "gotIt": "知道了"
       }
+    },
+    "buttons": {
+      "theme": "主题",
+      "share": "分享",
+      "export": "导出PPTX",
+      "present": "演示",
+      "exit": "退出演示",
+      "exporting": "导出中...",
+      "exportSuccess": "导出成功",
+      "exportFailed": "导出失败"
     }
   }
 } 

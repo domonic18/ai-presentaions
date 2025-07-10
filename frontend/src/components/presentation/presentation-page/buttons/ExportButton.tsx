@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth/auth-client";
 import { cn } from "@/lib/utils";
 import { usePresentationState } from "@/states/presentation-state";
 import { AlertCircle, CheckCircle, Download, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
 type ExportStatus = "idle" | "exporting" | "success" | "error";
@@ -44,6 +45,7 @@ export function ExportButton() {
     isGeneratingOutline,
   } = usePresentationState();
   const { toast } = useToast();
+  const t = useTranslations("presentation.buttons");
 
   const [exportStatus, setExportStatus] = useState<ExportStatus>("idle");
   const [exportProgress, setExportProgress] = useState<ExportProgress>({
@@ -281,28 +283,28 @@ export function ExportButton() {
         return (
           <>
             <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-            {exportProgress.step || "导出中..."}
+            {exportProgress.step || t("exporting")}
           </>
         );
       case "success":
         return (
           <>
             <CheckCircle className="mr-1 h-4 w-4" />
-            导出成功
+            {t("exportSuccess")}
           </>
         );
       case "error":
         return (
           <>
             <AlertCircle className="mr-1 h-4 w-4" />
-            导出失败
+            {t("exportFailed")}
           </>
         );
       default:
         return (
           <>
             <Download className="mr-1 h-4 w-4" />
-            导出PPTX
+            {t("export")}
           </>
         );
     }

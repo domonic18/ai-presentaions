@@ -105,7 +105,8 @@
     "buttons": {
       "generate": "Generate Presentation",
       "createBlank": "Create Blank",
-      "generating": "Generating..."
+      "generating": "Generating...",
+      "back": "Back"
     },
     "sidebar": {
       "title": "Your Presentations",
@@ -141,6 +142,16 @@
       "generating": "Generating...",
       "generateNew": "Generate New",
       "regenerate": "Regenerate"
+    },
+    "outline": {
+      "title": "Outline",
+      "prompt": "Prompt",
+      "addCard": "Add card",
+      "cardsTotal": "{count} cards total",
+      "generatingOutline": "Generating outline..."
+    },
+    "slides": {
+      "title": "Slides"
     }
   },
   "presentation": {
@@ -167,6 +178,16 @@
         "description": "We're working on bringing you a collection of beautiful, professionally designed templates. Stay tuned!",
         "gotIt": "Got it"
       }
+    },
+    "buttons": {
+      "theme": "Theme",
+      "share": "Share",
+      "export": "Export PPTX",
+      "present": "Present",
+      "exit": "Exit Presentation",
+      "exporting": "Exporting...",
+      "exportSuccess": "Export successful",
+      "exportFailed": "Export failed"
     }
   }
 } 

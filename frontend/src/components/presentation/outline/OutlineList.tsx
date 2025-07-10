@@ -1,7 +1,8 @@
-import { useEffect, useState, useMemo } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usePresentationState } from "@/states/presentation-state";
 import {
-  DndContext,
   closestCenter,
+  DndContext,
   KeyboardSensor,
   PointerSensor,
   useSensor,
@@ -14,10 +15,10 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { OutlineItem } from "./OutlineItem";
 import { Plus } from "lucide-react";
-import { usePresentationState } from "@/states/presentation-state";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { OutlineItem } from "./OutlineItem";
 
 interface OutlineItemType {
   id: string;
@@ -25,6 +26,7 @@ interface OutlineItemType {
 }
 
 export function OutlineList() {
+  const t = useTranslations("editor.outline");
   const {
     outline: initialItems,
     setOutline,
@@ -36,7 +38,7 @@ export function OutlineList() {
     initialItems.map((title, index) => ({
       id: (index + 1).toString(),
       title,
-    })),
+    }))
   );
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function OutlineList() {
       initialItems.map((title, index) => ({
         id: (index + 1).toString(),
         title,
-      })),
+      }))
     );
   }, [initialItems]);
 
@@ -52,7 +54,7 @@ export function OutlineList() {
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
-    }),
+    })
   );
 
   function handleDragEnd(event: DragEndEvent) {
@@ -73,7 +75,7 @@ export function OutlineList() {
   const handleTitleChange = (id: string, newTitle: string) => {
     setItems((items) => {
       const newItems = items.map((item) =>
-        item.id === id ? { ...item, title: newTitle } : item,
+        item.id === id ? { ...item, title: newTitle } : item
       );
       // Update the outline in the store
       setOutline(newItems.map((item) => item.title));
@@ -145,10 +147,10 @@ export function OutlineList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm text-foreground">Outline</h2>
+        <h2 className="text-sm text-foreground">{t("title")}</h2>
         {isGeneratingOutline && (
           <span className="animate-pulse text-xs text-muted-foreground">
-            Generating outline...
+            {t("generatingOutline")}
           </span>
         )}
       </div>
@@ -161,11 +163,11 @@ export function OutlineList() {
         className="flex w-full items-center justify-center gap-2 rounded-md bg-muted/50 py-3 text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
       >
         <Plus size={20} />
-        Add card
+        {t("addCard")}
       </button>
 
       <div className="flex justify-between text-sm text-muted-foreground">
-        <span>{items.length} cards total</span>
+        <span>{t("cardsTotal", { count: items.length })}</span>
         <span>
           {items.reduce((acc, item) => acc + item.title.length, 0)}/20000
         </span>

@@ -2,8 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { usePresentationState } from "@/states/presentation-state";
+import { useTranslations } from "next-intl";
 
 export function PresentModeHeader({ showHeader, presentationTitle }) {
+  const t = useTranslations("presentation.buttons");
+
   return (
     <div
       className={`fixed left-0 right-0 top-0 z-[1000] transition-all duration-300 ${
@@ -23,7 +26,7 @@ export function PresentModeHeader({ showHeader, presentationTitle }) {
                 usePresentationState.getState().setIsPresenting(false)
               }
             >
-              Exit Presentation
+              {t("exit")}
             </Button>
           </div>
         </div>

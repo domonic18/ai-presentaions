@@ -2,6 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Share } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
@@ -12,6 +13,7 @@ export function ShareButton() {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const params = useParams();
   const presentationId = params.id as string;
+  const t = useTranslations("presentation.buttons");
 
   // 获取演示文稿数据以获取标题和公开状态
   const { data: presentationData } = useQuery({
@@ -35,7 +37,7 @@ export function ShareButton() {
         onClick={() => setIsShareDialogOpen(true)}
       >
         <Share className="mr-1 h-4 w-4" />
-        Share
+        {t("share")}
       </Button>
 
       {presentationData && (
