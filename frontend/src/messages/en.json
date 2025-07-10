@@ -104,8 +104,12 @@
     },
     "buttons": {
       "generate": "Generate Presentation",
-      "createBlank": "Create Blank"
+      "createBlank": "Create Blank",
+      "generating": "Generating..."
     }
+  },
+  "theme": {
+    "customize": "Customize Theme"
   },
   "selection": {
     "select": "Select",

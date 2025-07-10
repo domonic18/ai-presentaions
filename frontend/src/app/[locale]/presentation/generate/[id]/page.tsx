@@ -19,6 +19,7 @@ import {
 import { usePresentationState } from "@/states/presentation-state";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Wand2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -26,6 +27,9 @@ export default function PresentationGenerateWithIdPage() {
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
+  const t = useTranslations("dashboard.buttons");
+  const tCommon = useTranslations("common");
+  const tTheme = useTranslations("theme");
   const {
     setCurrentPresentation,
     setPresentationInput,
@@ -181,23 +185,25 @@ export default function PresentationGenerateWithIdPage() {
           onClick={() => router.back()}
         >
           <ArrowLeft className="h-4 w-4" />
-          Back
+          {t("back") || "返回"}
         </Button>
 
-        <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6">
+        <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6 pb-24">
           <div className="space-y-8">
             <Header />
             <PromptInput />
             <OutlineList />
 
             <div className="!mb-32 space-y-4 rounded-lg border bg-muted/30 p-6">
-              <h2 className="text-lg font-semibold">Customize Theme</h2>
+              <h2 className="text-lg font-semibold">
+                {tTheme("customize") || "自定义主题"}
+              </h2>
               <ThemeSettings />
             </div>
           </div>
         </div>
 
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center border-t bg-background/80 p-4 backdrop-blur-sm">
+        <div className="fixed bottom-0 left-0 right-0 flex justify-center border-t bg-background/80 p-4 backdrop-blur-sm z-10">
           <Button
             size="lg"
             className="gap-2 px-8"
@@ -206,8 +212,8 @@ export default function PresentationGenerateWithIdPage() {
           >
             <Wand2 className="h-5 w-5" />
             {isGeneratingPresentation
-              ? "Generating..."
-              : "Generate Presentation"}
+              ? t("generating") || "生成中..."
+              : t("generate") || "生成演示文稿"}
           </Button>
         </div>
       </ThemeBackground>

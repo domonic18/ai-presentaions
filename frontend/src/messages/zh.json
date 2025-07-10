@@ -104,8 +104,12 @@
     },
     "buttons": {
       "generate": "生成演示文稿",
-      "createBlank": "创建空白"
+      "createBlank": "创建空白",
+      "generating": "生成中..."
     }
+  },
+  "theme": {
+    "customize": "自定义主题"
   },
   "selection": {
     "select": "选择",
