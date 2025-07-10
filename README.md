@@ -2,23 +2,32 @@
 
 基于AI的在线幻灯片编辑和生成系统，为教育工作者提供智能化的课件制作工具。
 
+## 功能演示
+
+![功能演示](assets/demo.gif)
+
+> 注：请将实际的功能演示GIF文件放置在assets目录下
+
 ## 项目特点
 
 - 🤖 **AI驱动**: 智能内容生成与布局优化
-- 🎨 **多主题支持**: 5+专业主题模板
-- 📝 **富文本编辑**: 基于Tiptap的现代编辑器
+- 🎨 **多主题支持**: 可自定义主题模板，支持中英文切换
+- 📝 **富文本编辑**: 基于Plate的现代编辑器，支持AI辅助写作
+- 🖼️ **AI图片生成**: 通过提示词生成相关图片
 - 🔍 **智能图标**: 语义搜索匹配图标
-- 📊 **实时协作**: 支持多人实时编辑
+- 📊 **数据可视化**: 支持图表和数据展示
 - 📱 **响应式设计**: 跨设备访问体验
+- 📤 **导出功能**: 支持PPTX格式导出
 
 ## 技术架构
 
 ### 前端技术栈
 - **框架**: Next.js 14 + React 18 + TypeScript
-- **UI**: Tailwind CSS + Ant Design
-- **状态管理**: Redux Toolkit
-- **富文本编辑**: Tiptap
-- **图表**: ECharts
+- **UI**: Tailwind CSS + Shadcn UI
+- **状态管理**: Zustand
+- **富文本编辑**: Plate
+- **国际化**: next-intl
+- **数据请求**: TanStack Query
 
 ### 后端技术栈
 - **框架**: FastAPI + Python 3.10+
@@ -36,12 +45,12 @@
 - Node.js 18+
 - VSCode (推荐)
 
-### 开发环境设置
+### 使用Docker快速部署
 
 1. **克隆项目**
    ```bash
-   git clone https://github.com/your-username/ai_ppt_assistant.git
-   cd ai_ppt_assistant
+   git clone https://git.code.tencent.com/bjss/aigc/ai_presentation.git
+   cd ai_presentation
    ```
 
 2. **配置环境变量**
@@ -49,36 +58,61 @@
    # 复制环境变量文件
    cp .env.example .env
    
-   # 编辑配置文件，添加OpenAI API Key等
+   # 编辑配置文件，添加API Key等
    vim .env
    ```
 
-3. **启动开发环境**
+3. **启动服务**
    ```bash
-   # 使用新的部署脚本一键启动（推荐）
+   # 使用部署脚本一键启动
    ./scripts/deploy.sh start
-   
-   # 或手动启动（传统方式）
-   # 启动辅助服务
-   docker-compose -f docker-compose-dev.yml up -d
-   
-   # 初始化数据库（首次运行）
-   ./scripts/database.sh init
-   ./scripts/database.sh init-test
    ```
 
-4. **启动后端应用**
-   - 在VSCode中打开项目
-   - 按F5或使用菜单启动后端调试
-   - 访问 http://localhost:8080/api/v1/docs 查看API文档
+4. **访问应用**
+   - 前端: http://localhost:3005
+   - API文档: http://localhost:8080/api/v1/docs
 
-5. **安装后端依赖** (如果需要本地开发)
+### 开发环境设置
+
+#### 后端开发
+
+1. **启动辅助服务**
+   ```bash
+   # 启动数据库、Redis等服务
+   docker-compose -f docker-compose-dev.yml up -d
+   
+   ```
+
+2. **安装后端依赖**
    ```bash
    cd backend
    python -m venv venv
    source venv/bin/activate  # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
+
+3. **运行后端服务**
+   ```bash
+   cd backend
+   uvicorn app.main:app --reload --port 8080
+   ```
+
+#### 前端开发
+
+1. **安装前端依赖**
+   ```bash
+   cd frontend
+   npm install
+   ```
+
+2. **运行前端服务**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+3. **访问开发服务器**
+   - 前端: http://localhost:3005
 
 ### 服务端口
 
@@ -115,216 +149,22 @@ ai_ppt_assistant/
 └── workspace/         # 数据持久化
 ```
 
-## 开发指南
-
-### API开发
-- 遵循RESTful设计原则
-- 使用Pydantic进行数据验证
-- 实现完整的错误处理
-- 添加适当的文档注释
-
-### 脚本工具
-
-#### 部署脚本 (deploy.sh)
-```bash
-# 启动所有服务
-./scripts/deploy.sh start
-
-# 停止所有服务
-./scripts/deploy.sh stop
-
-# 重启所有服务
-./scripts/deploy.sh restart
-
-# 构建Docker镜像
-./scripts/deploy.sh build
-
-# 查看服务状态
-./scripts/deploy.sh status
-
-# 查看服务日志
-./scripts/deploy.sh logs [服务名]
-
-# 健康检查
-./scripts/deploy.sh health
-
-# 清理所有数据（危险操作）
-./scripts/deploy.sh clean
-
-# 查看帮助
-./scripts/deploy.sh help
-```
-
-#### 数据库脚本 (database.sh)
-```bash
-# 初始化生产数据库
-./scripts/database.sh init
-
-# 初始化测试数据库
-./scripts/database.sh init-test
-
-# 重置数据库（删除后重新创建）
-./scripts/database.sh reset
-./scripts/database.sh reset-test
-
-# 删除数据库（危险操作）
-./scripts/database.sh drop
-./scripts/database.sh drop-test
-
-# 导入/导出数据
-./scripts/database.sh import data.sql
-./scripts/database.sh export backup.sql
-./scripts/database.sh import-test test_data.sql
-
-# 备份所有数据库
-./scripts/database.sh backup
-
-# 查看数据库状态
-./scripts/database.sh status
-
-# 查看帮助
-./scripts/database.sh help
-```
-
-### 数据库迁移
-```bash
-cd backend
-alembic revision --autogenerate -m "描述变更"
-alembic upgrade head
-```
-
-### 测试
-```bash
-# 后端测试
-cd backend
-pytest tests/ -v
-
-# 代码格式化
-black app/
-isort app/
-
-# 类型检查
-mypy app/
-```
-
-## 部署
-
-### Docker部署
-
-#### 使用部署脚本（推荐）
-```bash
-# 一键启动所有服务
-./scripts/deploy.sh start
-
-# 查看服务状态
-./scripts/deploy.sh status
-
-# 查看日志
-./scripts/deploy.sh logs backend
-```
-
-#### 手动Docker部署
-```bash
-# 构建并启动所有服务
-docker-compose -f docker-compose-dev.yml up -d
-
-# 查看服务状态
-docker-compose -f docker-compose-dev.yml ps
-
-# 查看日志
-docker-compose -f docker-compose-dev.yml logs -f
-```
-
-## 常见问题
-
-### 数据持久化问题
-如果PostgreSQL数据没有正确持久化到workspace目录：
-
-1. **检查权限**：
-   ```bash
-   ls -la workspace/
-   ./scripts/fix-workspace-permissions.sh
-   ```
-
-2. **重新创建容器**：
-   ```bash
-   # 使用部署脚本
-   ./scripts/deploy.sh stop
-   ./scripts/deploy.sh start
-   
-   # 或手动操作
-   docker-compose -f docker-compose-dev.yml down -v
-   docker-compose -f docker-compose-dev.yml up -d
-   ```
-
-3. **手动设置权限**：
-   ```bash
-   sudo chown -R 999:999 workspace/db_data
-   sudo chown -R 999:999 workspace/redis_data
-   ```
-
-### 容器启动失败
-1. **检查端口占用**：
-   ```bash
-   lsof -i :5432  # PostgreSQL
-   lsof -i :6379  # Redis
-   ```
-
-2. **查看容器日志**：
-   ```bash
-   docker logs ai_ppt_postgres
-   docker logs ai_ppt_redis
-   ```
-
-3. **重启服务**：
-   ```bash
-   docker-compose -f docker-compose-dev.yml restart
-   ```
-
-### 数据库连接问题
-1. **等待服务完全启动**：
-   ```bash
-   # 检查数据库是否就绪
-   docker exec ai_ppt_postgres pg_isready -U ai_ppt_user -d ai_ppt_db
-   ```
-
-2. **重新初始化数据库**：
-   ```bash
-   # 使用数据库脚本重新初始化
-   ./scripts/database.sh reset
-   ./scripts/database.sh reset-test
-   ```
-
-### 生产环境配置
-1. 复制生产环境配置：`cp config/production.env .env`
-2. 修改配置文件中的敏感信息
-3. 使用HTTPS和安全的密钥
-4. 配置备份和监控
-
 ## 文档
 
 - [API文档](docs/api/) - 接口设计规范
 - [架构设计](docs/arch/) - 系统架构说明
 - [需求文档](docs/prd/) - 产品需求
 - [开发计划](docs/plan/) - 项目开发计划
-
-## 贡献指南
-
-1. Fork 项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-## 许可证
-
-本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
-
-## 联系方式
-
-- 项目链接: [https://github.com/your-username/ai_ppt_assistant](https://github.com/your-username/ai_ppt_assistant)
-- 问题反馈: [Issues](https://github.com/your-username/ai_ppt_assistant/issues)
+- [脚本工具](scripts/README.md) - 部署和维护脚本说明
+- [测试文档](backend/tests/README.md) - 测试用例和方法
 
 ---
+
+## 主要问题
+- **PPT编辑功能**：基于plate的PPT编辑器，只是完成了雏形，对于更细粒度的排版、富媒体的编辑、图表的编辑、动画的编辑、交互的编辑等，还需要进一步的开发。
+- **PPT导出功能**：在线PPT导出为PPTX文件，只是完成了基本功能流程，导出的内容与在线PPT还是有非常大的差别，这需要不断地细节打磨。
+- **PPT生成功能**：
+  - 目前只是实现基础的大纲生成，不支持更加复杂的生成需求(例如：Gamma的完整模式、压缩模式等)；
+  - PPT还没有加入Agent+MCP的能力，因此在生成PPT内容时，还无法使用RAG、Web搜索等工具。
 
 > 本项目正在积极开发中，欢迎提出建议和贡献代码！ 
