@@ -2,7 +2,11 @@
  * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially useful
  * for Docker builds.
  */
-await import("./src/env.js");
+const skipEnvValidation = process.env.SKIP_ENV_VALIDATION === '1';
+
+if (!skipEnvValidation) {
+  await import("./src/env.js");
+}
 
 /** @type {import("next").NextConfig} */
 const config = {
@@ -25,6 +29,15 @@ const config = {
   // 禁用TypeScript类型检查
   typescript: {
     ignoreBuildErrors: true,
+  },
+  // 确保CSS正确处理
+  swcMinify: true,
+  // 优化构建过程
+  poweredByHeader: false,
+  reactStrictMode: true,
+  // 解决Docker环境中的网络问题
+  experimental: {
+    serverComponentsExternalPackages: [],
   },
 };
 

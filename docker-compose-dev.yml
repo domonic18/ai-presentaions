@@ -8,16 +8,24 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init_data/sql:/docker-entrypoint-initdb.d:ro
     environment:
-      - POSTGRES_USER=ai_ppt_user
-      - POSTGRES_PASSWORD=ai_ppt_dev_password
-      - POSTGRES_DB=ai_ppt_db
+      - POSTGRES_USER=${DB_USER:-ai_ppt_user}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-ai_ppt_dev_password}
+      - POSTGRES_DB=${DB_NAME:-ai_ppt_db}
       - PGDATA=/var/lib/postgresql/data/pgdata
+    env_file:
+      - ./.env
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ai_ppt_user -d ai_ppt_db"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-ai_ppt_user} -d ${DB_NAME:-ai_ppt_db}",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
     restart: unless-stopped
+    networks:
+      - default
 
   redis:
     image: redis:7
@@ -33,6 +41,8 @@ services:
       timeout: 10s
       retries: 3
     restart: unless-stopped
+    networks:
+      - default
 
   chroma:
     image: chromadb/chroma:latest
@@ -50,6 +60,8 @@ services:
       timeout: 10s
       retries: 3
     restart: unless-stopped
+    networks:
+      - default
 
   mlflow:
     image: python:3.10-slim
@@ -59,14 +71,15 @@ services:
     volumes:
       - mlflow_data:/mlflow
     command: >
-      bash -c "pip install mlflow &&
-               mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
+      bash -c "pip install mlflow && mlflow server --host 0.0.0.0 --port 5001 --backend-store-uri file:///mlflow"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001"]
       interval: 30s
       timeout: 10s
       retries: 3
     restart: unless-stopped
+    networks:
+      - default
 
 volumes:
   postgres_data:

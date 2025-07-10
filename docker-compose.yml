@@ -9,6 +9,9 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3005
+      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+    env_file:
+      - ./.env
     depends_on:
       - backend
     networks:
@@ -23,26 +26,21 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - ENV=development
-      - PORT=8080
       - PYTHONUNBUFFERED=1
       - TZ=Asia/Shanghai
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      # 容器环境特定配置
       - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=ai_ppt_user
-      - DB_PASSWORD=ai_ppt_dev_password
-      - DB_NAME=ai_ppt_db
       - REDIS_HOST=redis
-      - REDIS_PORT=6379
       - CHROMA_HOST=chroma
-      - CHROMA_PORT=8000
       - MLFLOW_TRACKING_URI=http://mlflow:5001
+      - FRONTEND_URL=http://frontend:3005
+    env_file:
+      - ./.env
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
       - ./config:/app/config:ro
+      - ./.env:/app/.env:ro
     depends_on:
       - postgres
       - redis
@@ -59,25 +57,20 @@ services:
     container_name: ai_ppt_celery
     command: ["/bin/bash", "/app/start_celery.sh"]
     environment:
-      - ENV=development
       - PYTHONUNBUFFERED=1
       - TZ=Asia/Shanghai
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      # 容器环境特定配置
       - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=ai_ppt_user
-      - DB_PASSWORD=ai_ppt_dev_password
-      - DB_NAME=ai_ppt_db
       - REDIS_HOST=redis
-      - REDIS_PORT=6379
       - CHROMA_HOST=chroma
-      - CHROMA_PORT=8000
       - MLFLOW_TRACKING_URI=http://mlflow:5001
+    env_file:
+      - ./.env
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
       - ./config:/app/config:ro
+      - ./.env:/app/.env:ro
     depends_on:
       - backend
       - redis
@@ -94,12 +87,18 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init_data/sql:/docker-entrypoint-initdb.d:ro
     environment:
-      - POSTGRES_USER=ai_ppt_user
-      - POSTGRES_PASSWORD=ai_ppt_dev_password
-      - POSTGRES_DB=ai_ppt_db
+      - POSTGRES_USER=${DB_USER:-ai_ppt_user}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-ai_ppt_dev_password}
+      - POSTGRES_DB=${DB_NAME:-ai_ppt_db}
       - PGDATA=/var/lib/postgresql/data/pgdata
+    env_file:
+      - ./.env
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ai_ppt_user -d ai_ppt_db"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER:-ai_ppt_user} -d ${DB_NAME:-ai_ppt_db}",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
