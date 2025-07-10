@@ -31,7 +31,7 @@ import { LogoUploader } from "./LogoUploader";
 import { ThemePreview } from "./ThemePreview";
 import { type ColorKey, type ThemeFormValues } from "./types";
 
-// 在文件顶部导入 useTranslations 钩子
+// 在导入部分添加 useTranslations
 import { useTranslations } from "next-intl";
 
 // 定义表单验证schema
@@ -59,12 +59,12 @@ const themeFormSchema = z.object({
 });
 
 // Define steps for the stepper
-const STEPS = [
-  { id: "base", label: "Base Theme", icon: "🎨" },
-  { id: "colors", label: "Colors", icon: "🎭" },
-  { id: "typography", label: "Typography", icon: "T" },
-  { id: "logo", label: "Logo", icon: "🖼️" },
-  { id: "preview", label: "Finish", icon: "👁️" },
+const getSteps = (t: any) => [
+  { id: "base", label: t("baseThemeLabel"), icon: "🎨" },
+  { id: "colors", label: t("colorsLabel"), icon: "🎭" },
+  { id: "typography", label: t("typographyLabel"), icon: "T" },
+  { id: "logo", label: t("logoLabel"), icon: "🖼️" },
+  { id: "preview", label: t("previewLabel"), icon: "👁️" },
 ];
 
 export function ThemeCreator({ children }: { children?: ReactNode }) {
@@ -79,6 +79,8 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const t = useTranslations("theme.creator");
+
+  const STEPS = getSteps(t);
 
   const form = useForm<ThemeFormValues>({
     resolver: zodResolver(themeFormSchema),
@@ -252,8 +254,8 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
     const themeName = form.getValues("name");
     if (!themeName || themeName.trim() === "") {
       toast({
-        title: "错误",
-        description: "主题名称不能为空",
+        title: t("error") || "错误",
+        description: t("nameRequired") || "主题名称不能为空",
         variant: "destructive",
       });
       return;
@@ -270,14 +272,14 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
         ) : (
           <Button>
             <Plus></Plus>
-            Create a new Theme
+            {t("createNew")}
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="h-[60vh] max-w-5xl overflow-auto p-0">
-        <DialogTitle className="sr-only">Create New Theme</DialogTitle>
+        <DialogTitle className="sr-only">{t("title")}</DialogTitle>
         <DialogDescription className="sr-only">
-          Create and customize a new presentation theme
+          {t("description") || "Create and customize a new presentation theme"}
         </DialogDescription>
         <div className="flex h-full flex-col">
           <div className="flex h-[calc(60vh-120px)]">
@@ -286,7 +288,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
               {currentStep === 0 && (
                 <div className="h-full space-y-4">
                   <h2 className="mb-4 text-xl font-semibold">
-                    Choose a Base Theme
+                    {t("baseThemeLabel")}
                   </h2>
                   <Controller
                     name="themeBase"
@@ -315,10 +317,11 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                             <div className="flex flex-col items-center">
                               <Plus className="mb-2 h-8 w-8 text-muted-foreground" />
                               <h3 className="text-lg font-medium">
-                                Start from scratch
+                                {t("startFromScratch") || "Start from scratch"}
                               </h3>
                               <p className="text-center text-sm text-muted-foreground">
-                                Create a blank theme with default settings
+                                {t("startFromScratchDesc") ||
+                                  "Create a blank theme with default settings"}
                               </p>
                             </div>
                           </Label>
@@ -403,7 +406,9 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                         )
                       }
                     >
-                      {activeColorTab === "light" ? "Dark Mode" : "Light Mode"}
+                      {activeColorTab === "light"
+                        ? t("darkMode")
+                        : t("lightMode")}
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -420,7 +425,10 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                           <ColorPicker
                             color={field.value}
                             onChange={field.onChange}
-                            label={`${key.charAt(0).toUpperCase() + key.slice(1)} Color`}
+                            label={
+                              t(`${key.toLowerCase()}Color`) ||
+                              `${key.charAt(0).toUpperCase() + key.slice(1)} Color`
+                            }
                           />
                         )}
                       />
@@ -438,7 +446,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                       <FontSelector
                         value={field.value}
                         onChange={field.onChange}
-                        label="Heading Font"
+                        label={t("headingFontLabel")}
                       />
                     )}
                   />
@@ -449,7 +457,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                       <FontSelector
                         value={field.value}
                         onChange={field.onChange}
-                        label="Body Font"
+                        label={t("bodyFontLabel")}
                       />
                     )}
                   />
@@ -458,9 +466,12 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
 
               {currentStep === 3 && (
                 <div className="h-full space-y-4">
-                  <h2 className="mb-4 text-xl font-semibold">Upload a Logo</h2>
+                  <h2 className="mb-4 text-xl font-semibold">
+                    {t("logoUploadLabel")}
+                  </h2>
                   <p className="mb-4 text-muted-foreground">
-                    Add a logo to customize your theme. This is optional.
+                    {t("logoUploadDesc") ||
+                      "Add a logo to customize your theme. This is optional."}
                   </p>
                   <LogoUploader
                     logoPreview={logoPreview}
@@ -472,12 +483,14 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
 
               {currentStep === 4 && (
                 <div className="h-full space-y-6">
-                  <h2 className="text-xl font-semibold">Finish Your Theme</h2>
+                  <h2 className="text-xl font-semibold">
+                    {t("finishTheme") || "Finish Your Theme"}
+                  </h2>
 
                   <div className="space-y-4">
                     <div>
                       <Label>
-                        Theme Name <span className="text-red-500">*</span>
+                        {t("nameLabel")} <span className="text-red-500">*</span>
                       </Label>
                       <Controller
                         name="name"
@@ -486,7 +499,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                           <div className="space-y-1">
                             <Input
                               {...field}
-                              placeholder="Enter theme name"
+                              placeholder={t("namePlaceholder")}
                               className={errors.name ? "border-red-500" : ""}
                             />
                             {errors.name && (
@@ -500,14 +513,14 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                     </div>
 
                     <div>
-                      <Label>Description</Label>
+                      <Label>{t("descriptionLabel")}</Label>
                       <Controller
                         name="description"
                         control={control}
                         render={({ field }) => (
                           <Textarea
                             {...field}
-                            placeholder="Enter theme description"
+                            placeholder={t("descriptionPlaceholder")}
                           />
                         )}
                       />
@@ -524,7 +537,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                           />
                         )}
                       />
-                      <Label>Make theme public</Label>
+                      <Label>{t("isPublicLabel")}</Label>
                     </div>
                   </div>
                 </div>
@@ -583,7 +596,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                   onClick={nextStep}
                   className="bg-indigo-600 text-white hover:bg-indigo-700"
                 >
-                  Continue
+                  {t("nextButton") || "Continue"}
                 </Button>
               ) : (
                 <Button
@@ -595,7 +608,7 @@ export function ThemeCreator({ children }: { children?: ReactNode }) {
                   {isSubmitting && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   )}
-                  Create Theme
+                  {t("createButton")}
                 </Button>
               )}
             </div>

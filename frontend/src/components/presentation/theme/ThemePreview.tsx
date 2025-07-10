@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useTranslations } from "next-intl";
 import { type ThemeFormValues } from "./types";
 
 interface ThemePreviewProps {
@@ -20,6 +21,7 @@ export function ThemePreview({
   activeColorTab,
 }: ThemePreviewProps) {
   const currentColors = activeColorTab === "light" ? colors.light : colors.dark;
+  const t = useTranslations("theme.creator");
 
   return (
     <Card
@@ -48,7 +50,7 @@ export function ThemePreview({
           fontFamily: fonts.heading,
         }}
       >
-        Your Theme Preview
+        {t("previewTitle") || "Your Theme Preview"}
       </h2>
       <p
         className="mb-4"
@@ -57,8 +59,8 @@ export function ThemePreview({
           fontFamily: fonts.body,
         }}
       >
-        This is how your theme will look. You can see the text, buttons, and
-        other elements styled according to your theme settings.
+        {t("previewDescription") ||
+          "This is how your theme will look. You can see the text, buttons, and other elements styled according to your theme settings."}
       </p>
       <div className="flex gap-2">
         <Button
@@ -67,7 +69,7 @@ export function ThemePreview({
             color: currentColors.background,
           }}
         >
-          Primary Button
+          {t("primaryButton") || "Primary Button"}
         </Button>
         <Button
           variant="secondary"
@@ -76,7 +78,7 @@ export function ThemePreview({
             color: currentColors.background,
           }}
         >
-          Secondary Button
+          {t("secondaryButton") || "Secondary Button"}
         </Button>
       </div>
     </Card>
