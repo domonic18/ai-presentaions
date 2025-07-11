@@ -94,7 +94,7 @@ export const usePresentationState = create<PresentationState>((set) => ({
   outline: [],
   theme: "mystique",
   customThemeData: null,
-  imageModel: "dall-e-3",
+  imageModel: "Kwai-Kolors/Kolors",
   presentationStyle: "professional",
   selectedTextModel: "qwen/qwen3-32b", // 默认文本模型
   slides: [], // Now holds the new slide object structure
