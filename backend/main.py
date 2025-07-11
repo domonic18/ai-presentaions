@@ -61,14 +61,14 @@ app = FastAPI(
 # 添加日志中间件
 app.add_middleware(LoggingMiddleware)
 
-# 配置CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# 配置CORS（已注释，临时关闭跨域检查）
+# app.add_middleware(
+#     CORSMiddleware,
+#     allow_origins=settings.cors_origins,
+#     allow_credentials=True,
+#     allow_methods=["*"],
+#     allow_headers=["*"],
+# )
 
 # 注册API路由
 app.include_router(api_router, prefix=settings.api_v1_str)
