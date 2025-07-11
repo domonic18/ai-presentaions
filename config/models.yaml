@@ -101,5 +101,5 @@ embedding_models:
 # 默认模型设置
 defaults:
   text_model: "qwen/qwen3-32b"
-  image_model: "dall-e-3"
+  image_model: "Kwai-Kolors/Kolors"
   embedding_model: "text-embedding-3-large"
