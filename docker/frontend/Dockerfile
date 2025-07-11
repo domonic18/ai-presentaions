@@ -16,6 +16,11 @@ WORKDIR /app
 # 使用国内npm镜像源
 RUN npm config set registry https://registry.npmmirror.com/
 
+# 设置环境变量 - 必须在复制文件之前设置
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
+ENV SKIP_ENV_VALIDATION=1
+
 # 复制依赖
 COPY --from=deps /app/node_modules ./node_modules
 
@@ -28,11 +33,6 @@ COPY frontend/postcss.config.mjs ./
 COPY frontend/components.json ./
 COPY frontend/src ./src
 COPY frontend/public ./public
-
-# 确保环境变量设置正确
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_ENV=production
-ENV SKIP_ENV_VALIDATION=1
 
 # 构建应用
 RUN npm run build
