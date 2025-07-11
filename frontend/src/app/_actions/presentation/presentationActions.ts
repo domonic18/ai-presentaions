@@ -500,3 +500,107 @@ export async function getSharedPresentation(
     };
   }
 }
+
+// 演示文稿生成请求类型
+export interface PresentationGenerationRequest {
+  title: string;
+  outline: string[];
+  language: string;
+  tone: string;
+  model: string;
+}
+
+// 演示文稿生成结果类型
+export interface PresentationGenerationResult {
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * 流式生成演示文稿幻灯片
+ */
+export async function generatePresentationStreamAction(
+  request: PresentationGenerationRequest,
+  onChunk: (chunk: string) => void
+): Promise<PresentationGenerationResult> {
+  try {
+    console.log(
+      "🔍 [DEBUG] generatePresentationStreamAction - 开始流式生成演示文稿"
+    );
+    console.log("🔍 [DEBUG] 请求参数:", request);
+
+    // 从authClient获取认证token
+    const token = authClient.getToken();
+
+    if (!token) {
+      console.error("❌ [ERROR] 未找到认证token");
+      throw new Error("请先登录");
+    }
+
+    // 构造发送给后端的请求体
+    const requestBody = {
+      title: request.title,
+      outline: request.outline,
+      language: request.language,
+      tone: request.tone,
+      model: request.model,
+    };
+
+    console.log("🔍 [DEBUG] 后端请求体:", JSON.stringify(requestBody));
+
+    // 调用后端演示文稿生成API
+    const response = await fetch(
+      `${API_ENDPOINTS.MODELS.replace("/models", "")}/generate/slides`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(requestBody),
+      }
+    );
+
+    console.log("🔍 [DEBUG] 后端API响应状态:", response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("❌ [ERROR] 流式演示文稿生成失败:", errorText);
+      throw new Error(`演示文稿生成失败: ${errorText}`);
+    }
+
+    // 处理流式响应
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error("无法读取响应数据");
+    }
+
+    const decoder = new TextDecoder();
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+
+        // 调用回调函数处理每个chunk
+        onChunk(chunk);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    console.log("🔍 [DEBUG] 流式演示文稿生成完成");
+
+    return {
+      success: true,
+    };
+  } catch (error) {
+    console.error("❌ [ERROR] 流式演示文稿生成错误:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "流式演示文稿生成失败",
+    };
+  }
+}

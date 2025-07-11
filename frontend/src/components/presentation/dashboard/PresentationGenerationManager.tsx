@@ -4,12 +4,15 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { generateOutlineStreamAction } from "@/app/_actions/presentation/outlineActions";
-import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
+import {
+  generatePresentationStreamAction,
+  updatePresentation,
+  type PresentationGenerationRequest,
+} from "@/app/_actions/presentation/presentationActions";
 import {
   SlideParser,
   type PlateSlide,
 } from "@/components/presentation/utils/parser";
-import { authClient } from "@/lib/auth/auth-client";
 import { usePresentationState } from "@/states/presentation-state";
 
 export function PresentationGenerationManager() {
@@ -199,7 +202,7 @@ export function PresentationGenerationManager() {
         streamingParserRef.current.reset();
         setIsGeneratingPresentation(true);
 
-        const requestBody = {
+        const requestData: PresentationGenerationRequest = {
           title: presentationInput ?? currentPresentationTitle ?? "",
           outline,
           language,
@@ -210,53 +213,29 @@ export function PresentationGenerationManager() {
         // 🔍 添加调试信息 - 检查发送到后端的请求体
         console.log(
           "🔍 [DEBUG] 发送到后端的请求体:",
-          JSON.stringify(requestBody, null, 2)
+          JSON.stringify(requestData, null, 2)
         );
 
-        const response = await fetch("/api/presentation/generate", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...authClient.getAuthHeaders(),
-          },
-          body: JSON.stringify(requestBody),
-        });
+        // 使用新的 _actions 方式进行流式生成
+        const result = await generatePresentationStreamAction(
+          requestData,
+          (chunk: string) => {
+            // Process the chunk for complete slides
+            const slides = streamingParserRef.current.parseChunk(chunk);
 
-        // 🔍 添加调试信息 - 检查API响应
-        console.log("🔍 [DEBUG] API响应状态:", response.status);
-        console.log(
-          "🔍 [DEBUG] API响应头:",
-          Object.fromEntries(response.headers.entries())
-        );
+            // Update slides in buffer
+            slidesBufferRef.current = streamingParserRef.current.getAllSlides();
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("No response body");
-        }
-
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-
-          // Process the buffer for complete slides
-          const slides = streamingParserRef.current.parseChunk(buffer);
-
-          // Update slides in buffer
-          slidesBufferRef.current = streamingParserRef.current.getAllSlides();
-
-          // Only schedule a new frame if one isn't already pending
-          if (slidesRafIdRef.current === null) {
-            slidesRafIdRef.current = requestAnimationFrame(updateSlidesWithRAF);
+            // Only schedule a new frame if one isn't already pending
+            if (slidesRafIdRef.current === null) {
+              slidesRafIdRef.current =
+                requestAnimationFrame(updateSlidesWithRAF);
+            }
           }
+        );
+
+        if (!result.success) {
+          throw new Error(result.error ?? "演示文稿生成失败");
         }
 
         // Final processing
