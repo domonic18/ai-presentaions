@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthGuard } from "@/components/auth/AuthGuard";
+import { AdminAuthGuard } from "@/components/auth/AuthGuard";
 import { SharedLayout } from "@/components/ui/shared-layout";
 import {
   ArrowLeft,
@@ -59,7 +59,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
 
   return (
-    <AuthGuard>
+    <AdminAuthGuard>
       <SharedLayout showHeader={false}>
         <div className="min-h-screen flex">
           {/* 侧边栏 */}
@@ -152,6 +152,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         </div>
       </SharedLayout>
-    </AuthGuard>
+    </AdminAuthGuard>
   );
 }
