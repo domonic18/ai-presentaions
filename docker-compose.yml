@@ -16,8 +16,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: ../docker/frontend/Dockerfile
+      context: .
+      dockerfile: ./docker/frontend/Dockerfile
     container_name: ai_ppt_frontend
     ports:
       - "3005:3005"
@@ -35,8 +35,8 @@ services:
 
   backend:
     build:
-      context: ./backend
-      dockerfile: ../docker/backend/Dockerfile
+      context: .
+      dockerfile: ./docker/backend/Dockerfile
     container_name: ai_ppt_backend
     ports:
       - "8080:8080"
@@ -73,8 +73,8 @@ services:
 
   celery:
     build:
-      context: ./backend
-      dockerfile: ../docker/celery/Dockerfile
+      context: .
+      dockerfile: ./docker/celery/Dockerfile
     container_name: ai_ppt_celery
     command: ["/bin/bash", "/app/start_celery.sh"]
     environment:

@@ -6,7 +6,7 @@ WORKDIR /app
 RUN npm config set registry https://registry.npmmirror.com/
 
 # 仅复制package.json文件以利用缓存层
-COPY package.json package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --prefer-offline --no-audit --legacy-peer-deps
 
 # ----------- 构建阶段 -----------
@@ -18,7 +18,8 @@ RUN npm config set registry https://registry.npmmirror.com/
 
 # 复制依赖
 COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+# 复制所有前端源代码
+COPY frontend/ .
 
 # 确保环境变量设置正确
 ENV NEXT_TELEMETRY_DISABLED 1
@@ -41,13 +42,19 @@ ENV NEXT_TELEMETRY_DISABLED 1
 ENV PORT 3005
 ENV HOSTNAME 0.0.0.0
 
+# 创建非root用户
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+
 # 复制必要文件
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/.next ./.next
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/src ./src
 COPY --from=builder /app/next.config.js ./next.config.js
+
+# 切换到非root用户
+USER nextjs
 
 # 暴露端口
 EXPOSE 3005

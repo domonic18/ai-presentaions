@@ -43,6 +43,7 @@ const config = {
   experimental: {
     serverComponentsExternalPackages: [],
   },
+
 };
 
 export default withNextIntl(config);
