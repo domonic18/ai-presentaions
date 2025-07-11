@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { generateOutlineStreamAction } from "@/app/_actions/presentation/outlineActions";
 import { updatePresentation } from "@/app/_actions/presentation/presentationActions";
 import {
   SlideParser,
@@ -66,72 +67,57 @@ export function PresentationGenerationManager() {
       try {
         setIsGeneratingOutline(true);
 
-        const requestBody = {
+        const requestData = {
           topic: presentationInput ?? currentPresentationTitle ?? "",
           language,
           selectedTextModel,
+          numberOfCards: 8,
         };
 
         // 🔍 添加调试信息 - 检查发送到大纲API的请求体
         console.log(
           "🔍 [DEBUG] 发送到大纲API的请求体:",
-          JSON.stringify(requestBody, null, 2)
+          JSON.stringify(requestData, null, 2)
         );
 
-        const response = await fetch("/api/presentation/outline", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...authClient.getAuthHeaders(),
-          },
-          body: JSON.stringify(requestBody),
-        });
+        // 使用新的 _actions 方式进行流式生成
+        const result = await generateOutlineStreamAction(
+          requestData,
+          (chunk: string) => {
+            // 处理每个chunk
+            const sections = chunk.split(/^# /gm).filter(Boolean);
+            const outlineItems: string[] =
+              sections.length > 0
+                ? sections.map((section) => `# ${section}`.trim())
+                : [chunk];
 
-        // 🔍 添加调试信息 - 检查大纲API响应
-        console.log("🔍 [DEBUG] 大纲API响应状态:", response.status);
+            // Store the latest outline in the buffer
+            outlineBufferRef.current = [
+              ...outlineBufferRef.current,
+              ...outlineItems,
+            ];
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("No response body");
-        }
-
-        let outlineContent = "";
-        const decoder = new TextDecoder();
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          outlineContent += chunk;
-
-          // Parse the outline into sections
-          const sections = outlineContent.split(/^# /gm).filter(Boolean);
-          const outlineItems: string[] =
-            sections.length > 0
-              ? sections.map((section) => `# ${section}`.trim())
-              : [outlineContent];
-
-          // Store the latest outline in the buffer
-          outlineBufferRef.current = outlineItems;
-
-          // Only schedule a new frame if one isn't already pending
-          if (outlineRafIdRef.current === null) {
-            outlineRafIdRef.current =
-              requestAnimationFrame(updateOutlineWithRAF);
+            // Only schedule a new frame if one isn't already pending
+            if (outlineRafIdRef.current === null) {
+              outlineRafIdRef.current =
+                requestAnimationFrame(updateOutlineWithRAF);
+            }
           }
+        );
+
+        if (!result.success) {
+          throw new Error(result.error ?? "大纲生成失败");
         }
 
-        // Final update
-        const finalSections = outlineContent.split(/^# /gm).filter(Boolean);
+        // Parse the final outline
+        const finalOutlineContent = result.outline ?? "";
+        const finalSections = finalOutlineContent
+          .split(/^# /gm)
+          .filter(Boolean);
         const finalOutlineItems: string[] =
           finalSections.length > 0
             ? finalSections.map((section) => `# ${section}`.trim())
-            : [outlineContent];
+            : [finalOutlineContent];
 
         setOutline(finalOutlineItems);
 
@@ -253,37 +239,33 @@ export function PresentationGenerationManager() {
         }
 
         const decoder = new TextDecoder();
+        let buffer = "";
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const chunk = decoder.decode(value, { stream: true });
+          buffer += decoder.decode(value, { stream: true });
 
-          try {
-            streamingParserRef.current.parseChunk(chunk);
-            const allSlides = streamingParserRef.current.getAllSlides();
+          // Process the buffer for complete slides
+          const slides = streamingParserRef.current.parseChunk(buffer);
 
-            // Store the latest slides in the buffer
-            slidesBufferRef.current = allSlides;
+          // Update slides in buffer
+          slidesBufferRef.current = streamingParserRef.current.getAllSlides();
 
-            // Only schedule a new frame if one isn't already pending
-            if (slidesRafIdRef.current === null) {
-              slidesRafIdRef.current =
-                requestAnimationFrame(updateSlidesWithRAF);
-            }
-          } catch (parseError) {
-            console.error("Error processing presentation XML:", parseError);
+          // Only schedule a new frame if one isn't already pending
+          if (slidesRafIdRef.current === null) {
+            slidesRafIdRef.current = requestAnimationFrame(updateSlidesWithRAF);
           }
         }
 
-        // Final update
+        // Final processing
         streamingParserRef.current.finalize();
         streamingParserRef.current.clearAllGeneratingMarks();
         const finalSlides = streamingParserRef.current.getAllSlides();
         setSlides(finalSlides);
 
-        // 🔍 添加调试信息 - 生成完成
+        // 🔍 添加调试信息 - 演示文稿生成完成
         console.log(
           "🔍 [DEBUG] 演示文稿生成完成，生成的幻灯片数量:",
           finalSlides.length
@@ -293,18 +275,6 @@ export function PresentationGenerationManager() {
         const { currentPresentationId } = usePresentationState.getState();
         if (currentPresentationId) {
           try {
-            // 🔍 添加调试信息 - 检查保存参数
-            console.log("🔍 [DEBUG] 准备保存生成的幻灯片");
-            console.log(
-              "🔍 [DEBUG] Current Presentation ID:",
-              currentPresentationId
-            );
-            console.log("🔍 [DEBUG] Final Slides Length:", finalSlides.length);
-            console.log(
-              "🔍 [DEBUG] Presentation ID Type:",
-              typeof currentPresentationId
-            );
-
             const updateResult = await updatePresentation(
               currentPresentationId,
               {
@@ -322,8 +292,6 @@ export function PresentationGenerationManager() {
             console.error("更新演示文稿时出错:", updateError);
             toast.error("保存幻灯片时出错");
           }
-        } else {
-          console.error("❌ [ERROR] 没有找到当前演示文稿ID");
         }
       } catch (error) {
         console.error("❌ [ERROR] Presentation generation error:", error);
@@ -331,12 +299,11 @@ export function PresentationGenerationManager() {
           "Failed to generate presentation: " + (error as Error).message
         );
         resetGeneration();
-        streamingParserRef.current.reset();
       } finally {
         setIsGeneratingPresentation(false);
         setShouldStartPresentationGeneration(false);
 
-        // Cancel any pending animation frame
+        // Cancel any pending slides animation frame
         if (slidesRafIdRef.current !== null) {
           cancelAnimationFrame(slidesRafIdRef.current);
           slidesRafIdRef.current = null;
@@ -347,17 +314,14 @@ export function PresentationGenerationManager() {
     void startPresentationGeneration();
   }, [shouldStartPresentationGeneration]);
 
-  // Clean up RAF on unmount
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (slidesRafIdRef.current !== null) {
         cancelAnimationFrame(slidesRafIdRef.current);
-        slidesRafIdRef.current = null;
       }
-
       if (outlineRafIdRef.current !== null) {
         cancelAnimationFrame(outlineRafIdRef.current);
-        outlineRafIdRef.current = null;
       }
     };
   }, []);

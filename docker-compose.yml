@@ -24,7 +24,7 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3005
-      - NEXT_PUBLIC_API_URL=http://nginx/api/v1
+      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
     env_file:
       - ./.env
     depends_on:
@@ -49,12 +49,14 @@ services:
       - CHROMA_HOST=chroma
       - MLFLOW_TRACKING_URI=http://mlflow:5001
       - FRONTEND_URL=http://frontend:3005
+      # CORS配置，允许来自localhost的请求
+      - CORS_ORIGINS=["http://localhost", "http://localhost:3005", "http://127.0.0.1:3005", "http://nginx", "http://frontend:3005"]
     env_file:
       - ./.env
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
-      - ./config:/app/config:ro
+      - ./config:/config:ro
       - ./.env:/app/.env:ro
     depends_on:
       postgres:
@@ -88,7 +90,7 @@ services:
     volumes:
       - ./workspace/uploads:/app/uploads
       - ./workspace/log:/app/log
-      - ./config:/app/config:ro
+      - ./config:/config:ro
       - ./.env:/app/.env:ro
     depends_on:
       postgres:
