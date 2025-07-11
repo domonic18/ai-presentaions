@@ -4,7 +4,7 @@
 
 ## 功能演示
 
-![功能演示](assets/demo.gif)
+![功能演示](docs/assets/demo.gif)
 
 > 注：请将实际的功能演示GIF文件放置在assets目录下
 
