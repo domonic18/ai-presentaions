@@ -24,6 +24,10 @@ const config = {
         protocol: "http",
         hostname: "localhost",
       },
+      {
+        protocol: "https",
+        hostname: "sc-maas.oss-cn-shanghai.aliyuncs.com",
+      },
     ],
   },
   // 禁用ESLint

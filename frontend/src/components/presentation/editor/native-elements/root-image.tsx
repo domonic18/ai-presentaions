@@ -2,11 +2,6 @@
 
 import { generateImageAction } from "@/app/_actions/image/generate";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
 import { usePresentationState } from "@/states/presentation-state";
@@ -14,10 +9,9 @@ import { cn } from "@udecode/cn";
 import { useEditorRef } from "@udecode/plate-core/react";
 import { DndPlugin, type DragItemNode } from "@udecode/plate-dnd";
 import { ImagePlugin } from "@udecode/plate-media/react";
-import { Trash2 } from "lucide-react";
+import { Edit2, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type DragSourceMonitor } from "react-dnd";
-import { type PlateSlide } from "../../utils/parser";
 import { useDraggable } from "../dnd/hooks/useDraggable";
 import { PresentationImageEditor } from "./presentation-image-editor";
 
@@ -45,7 +39,18 @@ export default function RootImage({
   const [error, setError] = useState<string | undefined>();
   // State for showing delete popover
   const [showDeletePopover, setShowDeletePopover] = useState(false);
+  // State for hover effect
+  const [isHovered, setIsHovered] = useState(false);
   const editor = useEditorRef();
+
+  // 检查是否为只读模式（分享页面）
+  const isReadOnlyMode = (() => {
+    if (typeof window !== "undefined") {
+      return window.location.pathname.includes("/shared/");
+    }
+    return false;
+  })();
+
   // Create a fake element for dragging - with a unique ID
   const element = {
     id: id, // Unique ID to differentiate from editor nodes
@@ -55,52 +60,45 @@ export default function RootImage({
     children: [{ text: "" }],
   };
 
-  // Generate image with the given prompt
   const generateImage = async (prompt: string) => {
-    if (!shouldGenerate) {
-      return;
-    }
     setIsGenerating(true);
     setError(undefined);
+
     try {
       const result = await generateImageAction(prompt, imageModel);
+
       if (result.success && result.image?.url) {
         const newImageUrl = result.image.url;
         setImageUrl(newImageUrl);
 
-        // Get current slides state
+        // Update the slide with the new image URL
         const { slides } = usePresentationState.getState();
-
-        // Create updated slides array
-        const updatedSlides = slides.map((slide: PlateSlide, index: number) => {
-          if (index === slideIndex) {
+        const updatedSlides = slides.map((slide, index) => {
+          if (index === slideIndex && slide.rootImage) {
             return {
               ...slide,
               rootImage: {
-                query: prompt,
+                ...slide.rootImage,
                 url: newImageUrl,
+                query: prompt,
               },
             };
           }
           return slide;
         });
 
-        // Update slides with new array - use a timeout to ensure state update happens
-        // This will trigger a re-render of both the editor and preview
+        setSlides(updatedSlides);
+
+        // Force an immediate save
         setTimeout(() => {
-          setSlides(updatedSlides);
-
-          // Force an immediate save to ensure the image URL is persisted
           void saveImmediately();
-        }, 100);
-
-        // Ensure the generating state is properly reset
-        setIsGenerating(false);
+        }, 500);
+      } else {
+        setError("Failed to generate image. Please try again.");
       }
     } catch (error) {
       console.error("Error generating image:", error);
       setError("Failed to generate image. Please try again.");
-      setIsGenerating(false);
     } finally {
       setIsGenerating(false);
     }
@@ -114,7 +112,8 @@ export default function RootImage({
       !image.query ||
       // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
       image.url ||
-      imageUrl
+      imageUrl ||
+      isReadOnlyMode
     ) {
       return;
     }
@@ -172,11 +171,6 @@ export default function RootImage({
   const handleImageDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
 
-    // 检查是否为只读模式（分享页面）
-    const isReadOnlyMode =
-      typeof window !== "undefined" &&
-      window.location.pathname.includes("/shared/");
-
     // 在只读模式下不打开图片编辑器
     if (isReadOnlyMode) {
       return;
@@ -185,13 +179,19 @@ export default function RootImage({
     setIsSheetOpen(true);
   };
 
-  // 检查是否为只读模式（分享页面）
-  const isReadOnlyMode = (() => {
-    if (typeof window !== "undefined") {
-      return window.location.pathname.includes("/shared/");
-    }
-    return false;
-  })();
+  // Edit button click handler
+  const handleEditButtonClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsSheetOpen(true);
+  };
+
+  // Delete button click handler
+  const handleDeleteButtonClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    removeRootImageFromSlide();
+  };
 
   return (
     <>
@@ -240,55 +240,54 @@ export default function RootImage({
                 />
               </div>
             ) : (
-              <Popover
-                open={showDeletePopover}
-                onOpenChange={setShowDeletePopover}
+              // 在编辑模式下，显示悬浮工具栏
+              <div
+                className="relative h-full"
+                onDoubleClick={handleImageDoubleClick}
+                onMouseEnter={() => setIsHovered(true)}
+                onMouseLeave={() => setIsHovered(false)}
               >
-                <PopoverTrigger asChild>
-                  <div
-                    className="relative h-full"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDeletePopover(true);
-                    }}
-                    onDoubleClick={handleImageDoubleClick}
-                  >
-                    {/*  eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imageUrl ?? image.url}
-                      alt={image.query}
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        console.error(
-                          "Image failed to load:",
-                          e,
-                          imageUrl ?? image.url
-                        );
-                        // Optionally set a fallback image or show an error state
-                      }}
-                    />
+                {/*  eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl ?? image.url}
+                  alt={image.query}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    console.error(
+                      "Image failed to load:",
+                      e,
+                      imageUrl ?? image.url
+                    );
+                    // Optionally set a fallback image or show an error state
+                  }}
+                />
+
+                {/* 悬浮工具栏 */}
+                {isHovered && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-sm transition-all duration-200">
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 px-3 text-xs shadow-lg"
+                        onClick={handleEditButtonClick}
+                      >
+                        <Edit2 className="mr-1 h-3 w-3" />
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-8 px-3 text-xs shadow-lg"
+                        onClick={handleDeleteButtonClick}
+                      >
+                        <Trash2 className="mr-1 h-3 w-3" />
+                        Delete
+                      </Button>
+                    </div>
                   </div>
-                </PopoverTrigger>
-                <PopoverContent
-                  className="w-auto p-0"
-                  side="top"
-                  align="center"
-                >
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    className="h-8"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeRootImageFromSlide();
-                    }}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
-                  </Button>
-                </PopoverContent>
-              </Popover>
+                )}
+              </div>
             )}
           </div>
         </div>

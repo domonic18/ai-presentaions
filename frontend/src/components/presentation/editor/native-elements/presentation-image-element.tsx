@@ -8,6 +8,7 @@ import {
   ResizeHandle,
   mediaResizeHandleVariants,
 } from "@/components/text-editor/plate-ui/resizable";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
 import { usePresentationState } from "@/states/presentation-state";
@@ -16,6 +17,7 @@ import { setNode, useEditorRef, withHOC } from "@udecode/plate-common/react";
 import { type TImageElement } from "@udecode/plate-media";
 import { Image, ImagePlugin, useMediaState } from "@udecode/plate-media/react";
 import { ResizableProvider } from "@udecode/plate-resizable";
+import { Edit2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useDraggable } from "../dnd/hooks/useDraggable";
 import { PresentationImageEditor } from "./presentation-image-editor";
@@ -46,15 +48,24 @@ export const PresentationImageElement = withHOC(
       const [imageUrl, setImageUrl] = useState<string | undefined>(
         props.element.url
       );
+      const [isHovered, setIsHovered] = useState(false);
       const { imageModel } = usePresentationState();
       const hasHandledGenerationRef = useRef(false);
+
+      // 检查是否为只读模式
+      const isReadOnlyMode = (() => {
+        if (typeof window !== "undefined") {
+          return window.location.pathname.includes("/shared/");
+        }
+        return false;
+      })();
 
       const generateImage = async (prompt: string) => {
         const container = document.querySelector(".presentation-slides");
         const isEditorReadOnly = !container?.contains(imageRef?.current);
         // Prevent image generation in read-only mode
         console.log(isEditorReadOnly, hasHandledGenerationRef.current);
-        if (isEditorReadOnly) {
+        if (isEditorReadOnly || isReadOnlyMode) {
           return;
         }
         setIsGenerating(true);
@@ -92,7 +103,8 @@ export const PresentationImageElement = withHOC(
           hasHandledGenerationRef.current ||
           !props.element.query ||
           props.element.url ||
-          imageUrl
+          imageUrl ||
+          isReadOnlyMode
         ) {
           return;
         }
@@ -108,11 +120,28 @@ export const PresentationImageElement = withHOC(
         props.element.setNodeValue,
       ]);
 
+      const handleImageDoubleClick = () => {
+        // 在编辑模式且非只读状态下才打开图片编辑器
+        if (!readOnly && !isReadOnlyMode) {
+          setIsSheetOpen(true);
+        }
+      };
+
+      const handleEditButtonClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        setIsSheetOpen(true);
+      };
+
       return (
         <>
           <MediaPopover plugin={ImagePlugin}>
-            <PlateElement ref={ref} className={cn(className)} {...props}>
-              <div ref={imageRef}>
+            <PlateElement
+              ref={ref}
+              className={cn(className, "py-2.5")}
+              {...props}
+            >
+              <div className="group relative m-0" contentEditable={false}>
                 <Resizable
                   align={align}
                   options={{
@@ -121,34 +150,26 @@ export const PresentationImageElement = withHOC(
                   }}
                 >
                   <ResizeHandle
-                    className={mediaResizeHandleVariants({ direction: "left" })}
+                    className={mediaResizeHandleVariants({
+                      direction: "left",
+                    })}
                     options={{ direction: "left" }}
                   />
                   {isGenerating ? (
-                    <div className="relative w-full">
-                      <div className="absolute inset-0 flex items-center justify-center rounded-sm bg-muted">
-                        <div className="flex flex-col items-center gap-2">
-                          <Spinner className="h-6 w-6" />
-                          <span className="text-sm text-muted-foreground">
-                            Generating image...
-                          </span>
-                        </div>
+                    <div className="flex h-60 items-center justify-center bg-muted/30 p-4">
+                      <div className="flex flex-col items-center gap-2">
+                        <Spinner className="h-8 w-8" />
+                        <p className="text-sm text-muted-foreground">
+                          Generating image...
+                        </p>
                       </div>
                     </div>
                   ) : (
                     <div
-                      className="presentation-image-container"
-                      onDoubleClick={() => {
-                        // 检查是否为只读模式（分享页面）
-                        const isReadOnlyMode =
-                          typeof window !== "undefined" &&
-                          window.location.pathname.includes("/shared/");
-
-                        // 在编辑模式且非只读状态下才打开图片编辑器
-                        if (!readOnly && !isReadOnlyMode) {
-                          setIsSheetOpen(true);
-                        }
-                      }}
+                      className="presentation-image-container relative"
+                      onDoubleClick={handleImageDoubleClick}
+                      onMouseEnter={() => setIsHovered(true)}
+                      onMouseLeave={() => setIsHovered(false)}
                     >
                       <Image
                         ref={handleRef}
@@ -171,6 +192,23 @@ export const PresentationImageElement = withHOC(
                         }}
                         {...nodeProps}
                       />
+
+                      {/* 悬浮工具栏 */}
+                      {!readOnly && !isReadOnlyMode && isHovered && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-sm transition-all duration-200">
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="h-8 px-3 text-xs shadow-lg"
+                              onClick={handleEditButtonClick}
+                            >
+                              <Edit2 className="mr-1 h-3 w-3" />
+                              Edit Image
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                   <ResizeHandle
@@ -186,22 +224,24 @@ export const PresentationImageElement = withHOC(
           </MediaPopover>
 
           {/* Image Editor Sheet */}
-          <PresentationImageEditor
-            open={isSheetOpen}
-            onOpenChange={setIsSheetOpen}
-            imageUrl={imageUrl}
-            prompt={props.element.query}
-            isGenerating={isGenerating}
-            error={error}
-            onRegenerateWithSamePrompt={() => {
-              if (props.element.query) {
-                void generateImage(props.element.query);
-              }
-            }}
-            onGenerateWithNewPrompt={(newPrompt) => {
-              void generateImage(newPrompt);
-            }}
-          />
+          {!isReadOnlyMode && (
+            <PresentationImageEditor
+              open={isSheetOpen}
+              onOpenChange={setIsSheetOpen}
+              imageUrl={imageUrl}
+              prompt={props.element.query}
+              isGenerating={isGenerating}
+              error={error}
+              onRegenerateWithSamePrompt={() => {
+                if (props.element.query) {
+                  void generateImage(props.element.query);
+                }
+              }}
+              onGenerateWithNewPrompt={(newPrompt) => {
+                void generateImage(newPrompt);
+              }}
+            />
+          )}
         </>
       );
     }

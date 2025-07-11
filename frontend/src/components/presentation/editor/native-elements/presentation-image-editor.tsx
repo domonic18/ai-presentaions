@@ -6,7 +6,6 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,31 +13,45 @@ import { usePresentationState } from "@/states/presentation-state";
 import { ImageIcon, RefreshCw, Wand2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ImageModelSelector } from "../../theme/ImageModelSelector";
 
 interface PresentationImageEditorProps {
-  children: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   imageUrl?: string;
   prompt?: string;
-  onImageGenerated: (imageUrl: string, prompt: string) => void;
+  isGenerating?: boolean;
+  error?: string;
   onRegenerateWithSamePrompt?: () => void;
+  onGenerateWithNewPrompt?: (newPrompt: string) => void;
 }
 
 export const PresentationImageEditor = ({
-  children,
+  open,
+  onOpenChange,
   imageUrl,
   prompt: initialPrompt = "",
-  onImageGenerated,
+  isGenerating: externalIsGenerating = false,
+  error,
   onRegenerateWithSamePrompt,
+  onGenerateWithNewPrompt,
 }: PresentationImageEditorProps) => {
   const t = useTranslations("editor.image");
   const [newPrompt, setNewPrompt] = useState(initialPrompt);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [internalIsGenerating, setInternalIsGenerating] = useState(false);
 
   const { imageModel } = usePresentationState();
+
+  // 使用外部传入的isGenerating状态或内部状态
+  const isGenerating = externalIsGenerating || internalIsGenerating;
+
+  // 同步外部prompt到内部状态
+  useEffect(() => {
+    setNewPrompt(initialPrompt);
+  }, [initialPrompt]);
 
   const handleGenerateClick = async () => {
     if (!newPrompt.trim()) {
@@ -46,14 +59,21 @@ export const PresentationImageEditor = ({
       return;
     }
 
-    setIsGenerating(true);
+    // 如果有外部的生成函数，使用它
+    if (onGenerateWithNewPrompt) {
+      onGenerateWithNewPrompt(newPrompt);
+      return;
+    }
+
+    // 否则使用内部的生成逻辑
+    setInternalIsGenerating(true);
 
     try {
       const result = await generateImageAction(newPrompt, imageModel);
 
       if (result.success && result.image?.url) {
-        onImageGenerated(result.image.url, newPrompt);
         toast.success("Image generated successfully!");
+        onOpenChange(false); // 生成成功后关闭对话框
       } else {
         const errorMessage = result.success
           ? "Failed to generate image"
@@ -64,13 +84,12 @@ export const PresentationImageEditor = ({
       console.error("Image generation failed:", error);
       toast.error("Failed to generate image. Please try again.");
     } finally {
-      setIsGenerating(false);
+      setInternalIsGenerating(false);
     }
   };
 
   return (
-    <Sheet>
-      <SheetTrigger asChild>{children}</SheetTrigger>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-[400px] sm:w-[540px]">
         <SheetHeader>
           <SheetTitle>Image Generator</SheetTitle>
@@ -96,17 +115,31 @@ export const PresentationImageEditor = ({
               <div className="flex h-60 items-center justify-center text-muted-foreground">
                 <div className="flex flex-col items-center gap-2">
                   <ImageIcon className="h-10 w-10 opacity-50" />
-                  <span>{t("noImageGenerated")}</span>
+                  <span>
+                    {t("noImageGenerated") || "No image generated yet"}
+                  </span>
                 </div>
               </div>
             )}
           </div>
 
+          {/* Error Display */}
+          {error && (
+            <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
           {/* Prompt Input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t("imagePrompt")}</label>
+            <label className="text-sm font-medium">
+              {t("imagePrompt") || "Image Prompt"}
+            </label>
             <Textarea
-              placeholder={t("imagePromptPlaceholder")}
+              placeholder={
+                t("imagePromptPlaceholder") ||
+                "Describe the image you want to generate..."
+              }
               className="min-h-[100px]"
               value={newPrompt}
               onChange={(e) => setNewPrompt(e.target.value)}
@@ -125,27 +158,29 @@ export const PresentationImageEditor = ({
               variant="default"
               className="flex-1"
               onClick={handleGenerateClick}
-              disabled={isGenerating}
+              disabled={isGenerating || !newPrompt.trim()}
             >
               {isGenerating ? (
                 <>
-                  <Spinner className="mr-2 h-4 w-4" /> {t("generating")}
+                  <Spinner className="mr-2 h-4 w-4" />{" "}
+                  {t("generating") || "Generating..."}
                 </>
               ) : (
                 <>
-                  <Wand2 className="mr-2 h-4 w-4" /> {t("generateNew")}
+                  <Wand2 className="mr-2 h-4 w-4" />{" "}
+                  {t("generateNew") || "Generate New"}
                 </>
               )}
             </Button>
 
-            {imageUrl && (
+            {imageUrl && onRegenerateWithSamePrompt && (
               <Button
                 variant="outline"
                 onClick={onRegenerateWithSamePrompt}
                 disabled={isGenerating}
               >
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {t("regenerate")}
+                {t("regenerate") || "Regenerate"}
               </Button>
             )}
           </div>
