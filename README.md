@@ -69,8 +69,7 @@
    ```
 
 4. **访问应用**
-   - 前端: http://localhost:3005
-   - API文档: http://localhost:8080/api/v1/docs
+   - 前端: http://localhost
 
 ### 开发环境设置
 
