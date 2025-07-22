@@ -2,8 +2,8 @@
  * API配置文件 - 统一管理后端服务地址
  */
 
-// 默认API基础URL
-const DEFAULT_API_URL = "http://localhost:8080";
+// 默认API基础URL - 使用相对路径以适应Docker部署
+const DEFAULT_API_URL = typeof window !== "undefined" ? "" : "http://localhost:8080";
 
 // 从环境变量或默认值获取API基础URL
 export const API_BASE_URL =
