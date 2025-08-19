@@ -44,8 +44,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/frontend/node_modules/.bin/next",
             "args": [
-                "dev",
-                "--turbopack"
+                "dev"
             ],
             "cwd": "${workspaceFolder}/frontend",
             "console": "integratedTerminal",
@@ -59,7 +58,7 @@
         },
         {
             "name": "Celery: 启动并调试Worker",
-            "type": "python",
+            "type": "debugpy",
             "request": "launch",
             "module": "celery",
             "args": [
