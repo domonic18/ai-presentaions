@@ -53,6 +53,13 @@ check_docker() {
     log_info "Docker 和 Docker Compose 检查通过"
 }
 
+# 清理docker缓存
+clean_docker_cache() {
+    log_info "清理Docker缓存..."
+    docker system prune -a -f
+    log_success "Docker缓存清理完成"
+}
+
 # 检查环境变量文件
 check_env() {
     if [[ ! -f "${PROJECT_ROOT}/.env" ]]; then
@@ -308,6 +315,7 @@ main() {
             restart_services
             ;;
         build)
+            clean_docker_cache
             check_docker
             build_images
             ;;
