@@ -5,6 +5,7 @@ docs/references/code-samples
 .env.local
 .env.*.local
 config/.env
+config/.env.develop
 
 # 环境变量备份文件
 .env.backup.*
