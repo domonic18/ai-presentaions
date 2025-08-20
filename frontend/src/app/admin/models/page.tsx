@@ -1,15 +1,10 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { API_BASE_URL } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
+import { Edit, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -30,11 +25,25 @@ interface AIModelOut {
   size?: string;
 }
 
+const MODEL_TYPE_LABELS: Record<ModelType, string> = {
+  text: "文本模型",
+  image: "图像模型",
+  embedding: "向量模型",
+};
+
+const MODEL_TYPE_COLORS: Record<ModelType, string> = {
+  text: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  image: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  embedding:
+    "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
+};
+
 export default function ModelsAdminPage() {
   const [models, setModels] = useState<AIModelOut[]>([]);
-  const [filterType, setFilterType] = useState<ModelType | "all">("all");
+  const [activeTab, setActiveTab] = useState<ModelType | "all">("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // 构造 Headers，避免联合类型导致的 TS 报错
   const buildAuthHeaders = (): HeadersInit => {
@@ -48,8 +57,7 @@ export default function ModelsAdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const qs = filterType === "all" ? "" : `?model_type=${filterType}`;
-      const res = await fetch(`${API_BASE_URL}/api/v1/models/admin${qs}`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/models/admin`, {
         headers: buildAuthHeaders(),
       });
       if (!res.ok) {
@@ -72,94 +80,207 @@ export default function ModelsAdminPage() {
     }
   };
 
+  const deleteModel = async (modelId: string, modelName: string) => {
+    if (!confirm(`确定要删除模型 "${modelName}" 吗？此操作不可恢复。`)) {
+      return;
+    }
+
+    setDeletingId(modelId);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(modelName)}`,
+        {
+          method: "DELETE",
+          headers: buildAuthHeaders(),
+        }
+      );
+
+      if (res.ok) {
+        await fetchModels(); // 重新加载列表
+      } else {
+        alert("删除失败，请重试");
+      }
+    } catch (e) {
+      alert("删除失败，请重试");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   useEffect(() => {
     void fetchModels();
-  }, [filterType]);
+  }, []);
+
+  const filteredModels =
+    activeTab === "all"
+      ? models
+      : models.filter((m) => m.model_type === activeTab);
+
+  const tabs = [
+    { id: "all", label: "全部", count: models.length },
+    {
+      id: "text",
+      label: "文本模型",
+      count: models.filter((m) => m.model_type === "text").length,
+    },
+    {
+      id: "image",
+      label: "图像模型",
+      count: models.filter((m) => m.model_type === "image").length,
+    },
+    {
+      id: "embedding",
+      label: "向量模型",
+      count: models.filter((m) => m.model_type === "embedding").length,
+    },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl p-6 space-y-6">
+    <div className="mx-auto max-w-6xl p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">模型配置管理</h1>
-        <Button
-          onClick={fetchModels}
-          variant={loading ? "outlineLoading" : "default"}
-          disabled={loading}
-        >
-          刷新
-        </Button>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          模型配置管理
+        </h1>
+        <div className="flex items-center gap-3">
+          <Button
+            onClick={fetchModels}
+            variant="outline"
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            刷新
+          </Button>
+          <Link
+            href="/admin/models/new"
+            className={buttonVariants({ variant: "default" })}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            新增模型
+          </Link>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20 p-4 text-sm text-red-800 dark:text-red-200">
           {error}
         </div>
       )}
 
-      <div className="flex items-center gap-4">
-        <Select
-          value={filterType}
-          onValueChange={(v: string) => {
-            if (
-              v === "all" ||
-              v === "text" ||
-              v === "image" ||
-              v === "embedding"
-            ) {
-              setFilterType(v);
-            }
-          }}
-        >
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="筛选类型" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部</SelectItem>
-            <SelectItem value="text">文本模型</SelectItem>
-            <SelectItem value="image">图像模型</SelectItem>
-            <SelectItem value="embedding">向量模型</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Link
-          href="/admin/models/new"
-          className={buttonVariants({ variant: "default" })}
-        >
-          新增模型
-        </Link>
+      {/* 标签页导航 */}
+      <div className="border-b border-gray-200 dark:border-gray-700">
+        <nav className="-mb-px flex space-x-8">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as ModelType | "all")}
+              className={`py-2 px-1 border-b-2 font-medium text-sm transition-colors ${
+                activeTab === tab.id
+                  ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300"
+              }`}
+            >
+              {tab.label}
+              <span className="ml-2 inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-200">
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </nav>
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
-        {Array.isArray(models) &&
-          models.map((m) => (
-            <div key={m.id} className="rounded-md border p-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <div className="text-sm text-gray-600">
-                    {m.model_type} / {m.provider}
-                  </div>
-                  <div className="text-base font-medium text-gray-900">
-                    {m.name}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/admin/models/${encodeURIComponent(m.name)}`}
-                    className={buttonVariants({ variant: "secondary" })}
+      {/* 模型列表 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {filteredModels.map((model) => (
+          <div
+            key={model.id}
+            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <Badge
+                    variant="secondary"
+                    className={`${MODEL_TYPE_COLORS[model.model_type]} border-0`}
                   >
-                    编辑
-                  </Link>
+                    {MODEL_TYPE_LABELS[model.model_type]}
+                  </Badge>
+                  {model.is_default && (
+                    <Badge variant="outline" className="text-xs">
+                      默认
+                    </Badge>
+                  )}
+                  {model.enabled ? (
+                    <Badge
+                      variant="default"
+                      className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 border-0"
+                    >
+                      启用
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-gray-500">
+                      禁用
+                    </Badge>
+                  )}
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+                  {model.name}
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                  {model.provider}
+                </p>
+                {model.description && (
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                    {model.description}
+                  </p>
+                )}
+                <div className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-50 dark:bg-gray-700 p-2 rounded">
+                  {model.base_url}
                 </div>
               </div>
-              <div className="mt-2 text-sm text-gray-600">{m.description}</div>
-              <div className="mt-2 text-xs text-gray-500">{m.base_url}</div>
             </div>
-          ))}
-        {!loading && !error && Array.isArray(models) && models.length === 0 && (
-          <div className="rounded-md border p-4 text-sm text-muted-foreground">
-            暂无数据
+
+            <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/admin/models/${encodeURIComponent(model.name)}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  编辑
+                </Link>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => deleteModel(model.id, model.name)}
+                  disabled={deletingId === model.id}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  {deletingId === model.id ? "删除中..." : "删除"}
+                </Button>
+              </div>
+            </div>
           </div>
-        )}
+        ))}
       </div>
+
+      {!loading && !error && filteredModels.length === 0 && (
+        <div className="text-center py-12">
+          <div className="text-gray-500 dark:text-gray-400 mb-4">
+            {activeTab === "all"
+              ? "暂无模型数据"
+              : `暂无${MODEL_TYPE_LABELS[activeTab as ModelType]}`}
+          </div>
+          <Link
+            href="/admin/models/new"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            添加第一个模型
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
