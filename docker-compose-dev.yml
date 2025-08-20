@@ -7,19 +7,10 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init_data/sql:/docker-entrypoint-initdb.d:ro
-    environment:
-      - POSTGRES_USER=${DB_USER:-ai_ppt_user}
-      - POSTGRES_PASSWORD=${DB_PASSWORD:-ai_ppt_dev_password}
-      - POSTGRES_DB=${DB_NAME:-ai_ppt_db}
-      - PGDATA=/var/lib/postgresql/data/pgdata
     env_file:
-      - ./.env
+      - ./config/.env
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U ${DB_USER:-ai_ppt_user} -d ${DB_NAME:-ai_ppt_db}",
-        ]
+      test: ["CMD-SHELL", "pg_isready -U ai_ppt_user -d ai_ppt_db"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -51,9 +42,8 @@ services:
       - "8001:8000" # 避免与后端端口冲突
     volumes:
       - chroma_data:/chroma/chroma
-    environment:
-      - CHROMA_SERVER_HOST=0.0.0.0
-      - CHROMA_SERVER_HTTP_PORT=8000
+    env_file:
+      - ./config/.env
     restart: unless-stopped
     networks:
       - default

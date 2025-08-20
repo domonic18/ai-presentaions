@@ -55,11 +55,11 @@
 
 2. **配置环境变量**
    ```bash
-   # 复制环境变量文件
-   cp .env.example .env
+   # 统一在 config 目录维护环境变量
+   cp config/.env.example config/.env
    
-   # 编辑配置文件，添加API Key等
-   vim .env
+   # 编辑配置文件，添加 API Key 等（如 OPENAI_API_KEY）
+   vim config/.env
    ```
 
 3. **启动服务**

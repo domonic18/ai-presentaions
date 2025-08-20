@@ -240,8 +240,8 @@ class Settings(BaseSettings):
             return ["http://localhost:3005"]
     
     model_config = ConfigDict(
-        # 统一从项目根目录的.env文件读取配置
-        env_file="../.env",  # 从backend目录向上查找项目根目录的.env文件
+        # 统一从 config/.env 文件读取配置（容器场景由 Compose 注入，无需此文件）
+        env_file="../../config/.env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         # 允许额外的字段（用于兼容性）
