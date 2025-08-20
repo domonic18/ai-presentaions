@@ -275,7 +275,19 @@ export class SlideParser {
     }
 
     const newSlides = this.completedSections.map(this.convertSectionToPlate);
-    this.parsedSlides = [...this.parsedSlides, ...newSlides];
+
+    // 合并去重：同一 SECTION 可能随着流式更新被再次解析
+    for (const newSlide of newSlides) {
+      const existingIndex = this.parsedSlides.findIndex(
+        (s) => s.id === newSlide.id
+      );
+      if (existingIndex >= 0) {
+        // 用更新后的内容替换旧内容，保持顺序不变
+        this.parsedSlides[existingIndex] = newSlide;
+      } else {
+        this.parsedSlides.push(newSlide);
+      }
+    }
     this.completedSections = [];
 
     return newSlides;
@@ -578,6 +590,9 @@ export class SlideParser {
 
     // Handle each possible top-level element type
     switch (tag) {
+      case "TITLE":
+        // 兼容上游可能输出的 TITLE 标签，按 H1 处理
+        return this.createHeading("h1", node);
       case "H1":
       case "H2":
       case "H3":

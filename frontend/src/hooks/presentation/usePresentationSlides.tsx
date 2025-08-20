@@ -1,17 +1,17 @@
 "use client";
 
-import { useMemo, useCallback } from "react";
-import { nanoid } from "nanoid";
+import { type PlateSlide } from "@/components/presentation/utils/parser";
 import { usePresentationState } from "@/states/presentation-state";
 import {
+  KeyboardSensor,
+  PointerSensor,
   useSensor,
   useSensors,
-  PointerSensor,
-  KeyboardSensor,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { sortableKeyboardCoordinates, arrayMove } from "@dnd-kit/sortable";
-import { type PlateSlide } from "@/components/presentation/utils/parser";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { nanoid } from "nanoid";
+import { useCallback, useMemo } from "react";
 
 interface SlideWithId extends PlateSlide {
   id: string;
@@ -33,10 +33,22 @@ export function usePresentationSlides() {
   );
 
   // Ensure all slides have IDs
-  const items = useMemo(
-    () => slides.map((slide) => ({ ...slide, id: slide?.id ?? nanoid() })),
-    [slides]
-  );
+  const items = useMemo(() => {
+    // 确保每个 slide 都有稳定且唯一的 id
+    const seen = new Set<string>();
+    return slides.map((slide, idx) => {
+      let id = slide?.id || "";
+      if (!id) {
+        id = nanoid();
+      }
+      // 如果发生重复，附加索引后缀保证唯一
+      if (seen.has(id)) {
+        id = `${id}-${idx}`;
+      }
+      seen.add(id);
+      return { ...slide, id };
+    });
+  }, [slides]);
 
   // Handle drag end
   const handleDragEnd = useCallback(
