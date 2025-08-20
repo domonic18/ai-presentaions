@@ -3,7 +3,7 @@ AI 模型配置表
 """
 
 from datetime import datetime
-from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text
+from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text, Float
 
 from app.db.database import Base
 
@@ -22,7 +22,7 @@ class AIModel(Base):
     encrypted_api_key = Column(Text, nullable=True)
 
     # 参数
-    temperature = Column(Integer, nullable=True)
+    temperature = Column(Float, nullable=True)
     max_tokens = Column(Integer, nullable=True)
     quality = Column(String(32), nullable=True)
     size = Column(String(32), nullable=True)
