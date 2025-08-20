@@ -7,9 +7,10 @@ from app.core.config import settings
 from app.core.mlflow_integration import get_mlflow_tracker
 from app.core.logging import get_logger
 from .models import ModelConfig
-from app.db.database import AsyncSessionLocal
+from app.db.database import AsyncSessionLocal, SessionLocal
 from app.repositories.ai_model import AIModelRepository
 from app.utils.crypto import decrypt_string
+from app.models.ai_model import AIModel
 
 logger = get_logger(__name__)
 
@@ -75,51 +76,69 @@ class BaseAIClient:
             },
             operation="ai_models_config_loaded"
         )
-        # 从数据库读取配置（唯一数据源）
+        # 从数据库读取配置（唯一数据源）: 在有事件循环时用同步查询回退
         try:
             import asyncio
+            running_loop = None
+            try:
+                running_loop = asyncio.get_running_loop()
+            except RuntimeError:
+                running_loop = None
 
-            async def load_from_db():
-                async with AsyncSessionLocal() as session:
-                    repo = AIModelRepository(session)
-                    db_models = await repo.list()
-                    if not db_models:
-                        return
-                    text_models: List[ModelConfig] = []
-                    image_models: List[ModelConfig] = []
-                    for m in db_models:
-                        cfg = ModelConfig({
-                            "name": m.name,
-                            "api_key": "",  # 先置空，下面解密注入
-                            "base_url": m.base_url,
-                            "enabled": m.enabled,
-                            "provider": m.provider,
-                            "description": m.description or "",
-                            "temperature": m.temperature,
-                            "max_tokens": m.max_tokens,
-                            "quality": m.quality,
-                            "size": m.size,
-                        })
-                        # 注入解密后的 api_key（如存在）
-                        if m.encrypted_api_key and settings.models_encryption_key:
-                            try:
-                                cfg.api_key = decrypt_string(m.encrypted_api_key, settings.models_encryption_key)
-                            except Exception as _:  # 解密失败忽略
-                                cfg.api_key = ""
-                        if m.model_type == "text":
-                            text_models.append(cfg)
-                        elif m.model_type == "image":
-                            image_models.append(cfg)
-                    if text_models:
-                        self.text_models = text_models
-                        self.default_text_model = text_models[0]
-                    if image_models:
-                        self.image_models = image_models
-                        self.default_image_model = image_models[0]
+            if running_loop is None:
+                # 无事件循环，使用异步方式
+                async def load_from_db_async():
+                    async with AsyncSessionLocal() as session:
+                        repo = AIModelRepository(session)
+                        return await repo.list()
 
-            asyncio.get_event_loop().run_until_complete(load_from_db())
+                db_models = asyncio.run(load_from_db_async())
+            else:
+                # 有事件循环，使用同步会话读取
+                with SessionLocal() as session:
+                    db_models = session.query(AIModel).all()
+
+            if not db_models:
+                return
+
+            text_models: List[ModelConfig] = []
+            image_models: List[ModelConfig] = []
+            for m in db_models:
+                cfg = ModelConfig({
+                    "name": m.name,
+                    "api_key": "",  # 先置空，下面解密注入
+                    "base_url": m.base_url,
+                    "enabled": m.enabled,
+                    "provider": m.provider,
+                    "description": m.description or "",
+                    "temperature": m.temperature,
+                    "max_tokens": m.max_tokens,
+                    "quality": m.quality,
+                    "size": m.size,
+                })
+                # 注入解密后的 api_key（如存在）
+                if getattr(m, "encrypted_api_key", None) and settings.models_encryption_key:
+                    try:
+                        cfg.api_key = decrypt_string(m.encrypted_api_key, settings.models_encryption_key)
+                    except Exception:
+                        cfg.api_key = ""
+                if m.model_type == "text":
+                    text_models.append(cfg)
+                elif m.model_type == "image":
+                    image_models.append(cfg)
+            if text_models:
+                self.text_models = text_models
+                self.default_text_model = text_models[0]
+            if image_models:
+                self.image_models = image_models
+                self.default_image_model = image_models[0]
         except Exception as e:
-            logger.warning(message="从数据库加载模型配置失败，无可用模型", exception=e)
+            logger.error(
+                message="从数据库加载模型配置失败，无可用模型",
+                extra_data={"error": str(e)},
+                operation="ai_models_db_load_failed",
+                exception=e,
+            )
     
     def get_text_model_by_name(self, model_name: str) -> Optional[ModelConfig]:
         """根据名称获取文本模型"""
