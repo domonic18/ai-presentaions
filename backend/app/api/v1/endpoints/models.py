@@ -3,8 +3,9 @@ AI模型配置相关的API路由
 """
 
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, Query, Depends, HTTPException
+from fastapi import APIRouter, Query, Depends, HTTPException, Path, Body
 from sqlalchemy.ext.asyncio import AsyncSession
+from urllib.parse import unquote
 
 from app.core.deps import get_current_user
 from app.core.logging import get_logger
@@ -206,15 +207,25 @@ async def create_model(
     return created
 
 
-@router.put("/admin/{name}", response_model=AIModelOut)
+@router.put("/admin/{name:path}", response_model=AIModelOut)
 async def update_model(
-    name: str,
-    payload: AIModelUpdate,
+    name: str = Path(..., description="模型名称（支持包含路径分隔符）"),
+    payload: AIModelUpdate = Body(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
+    
+    # 解码 URL 编码的模型名称
+    decoded_name = unquote(name)
+    logger.info(
+        message="更新模型",
+        extra_data={"original_name": name, "decoded_name": decoded_name},
+        user_id=str(current_user.id),
+        operation="update_model"
+    )
+    
     repo = AIModelRepository(db)
     update_dict = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None}
     # 单独处理 api_key 加密
@@ -222,20 +233,31 @@ async def update_model(
         api_key = update_dict.pop("api_key")
         if api_key:
             update_dict["encrypted_api_key"] = encrypt_string(api_key, settings.models_encryption_key)
-    updated = await repo.update(name, update_dict)
+    
+    updated = await repo.update(decoded_name, update_dict)
     if not updated:
-        raise HTTPException(status_code=404, detail="模型不存在")
+        raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
     return updated
 
 
-@router.delete("/admin/{name}")
+@router.delete("/admin/{name:path}")
 async def delete_model(
-    name: str,
+    name: str = Path(..., description="模型名称（支持包含路径分隔符）"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
+    
+    # 解码 URL 编码的模型名称
+    decoded_name = unquote(name)
+    logger.info(
+        message="删除模型",
+        extra_data={"original_name": name, "decoded_name": decoded_name},
+        user_id=str(current_user.id),
+        operation="delete_model"
+    )
+    
     repo = AIModelRepository(db)
-    await repo.delete(name)
+    await repo.delete(decoded_name)
     return {"success": True}
