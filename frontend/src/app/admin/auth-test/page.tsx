@@ -282,6 +282,7 @@ export default function AuthTestPage() {
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       required
+                      autoComplete="username"
                     />
                   </div>
 
@@ -294,6 +295,7 @@ export default function AuthTestPage() {
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       required
+                      autoComplete="current-password"
                     />
                   </div>
 
@@ -338,6 +340,7 @@ export default function AuthTestPage() {
                         value={registerName}
                         onChange={(e) => setRegisterName(e.target.value)}
                         required
+                        autoComplete="name"
                       />
                     </div>
 
@@ -350,6 +353,7 @@ export default function AuthTestPage() {
                         value={registerEmail}
                         onChange={(e) => setRegisterEmail(e.target.value)}
                         required
+                        autoComplete="email"
                       />
                     </div>
 
@@ -362,6 +366,7 @@ export default function AuthTestPage() {
                         value={registerPassword}
                         onChange={(e) => setRegisterPassword(e.target.value)}
                         required
+                        autoComplete="new-password"
                       />
                     </div>
 

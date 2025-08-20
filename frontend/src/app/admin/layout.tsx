@@ -5,6 +5,7 @@ import { SharedLayout } from "@/components/ui/shared-layout";
 import {
   ArrowLeft,
   Beaker,
+  Brain,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -50,7 +51,7 @@ const navigation = [
   {
     name: "模型配置",
     href: "/admin/models",
-    icon: Settings,
+    icon: Brain,
   },
   {
     name: "系统设置",
