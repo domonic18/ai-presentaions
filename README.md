@@ -77,6 +77,9 @@
 
 1. **启动辅助服务**
    ```bash
+   # 编辑config/.env.develop文件，添加API Key等
+   vim config/.env.develop
+
    # 启动数据库、Redis等服务
    docker-compose -f docker-compose-dev.yml up -d
    

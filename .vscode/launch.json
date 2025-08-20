@@ -16,7 +16,8 @@
             "justMyCode": false,
             "env": {
                 "PYTHONPATH": "${workspaceFolder}/backend"
-            }
+            },
+            "envFile": "${workspaceFolder}/config/.env.develop"
         },
         {
             "name": "Python: 启动FastAPI服务",
@@ -36,7 +37,8 @@
             "justMyCode": false,
             "env": {
                 "PYTHONPATH": "${workspaceFolder}/backend"
-            }
+            },
+            "envFile": "${workspaceFolder}/config/.env.develop"
         },
         {
             "name": "Next.js: 启动前端服务",
@@ -54,7 +56,8 @@
             "runtimeArgs": [],
             "skipFiles": [
                 "<node_internals>/**"
-            ]
+            ],
+            "envFile": "${workspaceFolder}/config/.env.develop"
         },
         {
             "name": "Celery: 启动并调试Worker",
@@ -73,7 +76,8 @@
             "justMyCode": false,
             "env": {
                 "PYTHONPATH": "${workspaceFolder}/backend"
-            }
+            },
+            "envFile": "${workspaceFolder}/config/.env.develop"
         }
     ]
 } 
