@@ -209,10 +209,8 @@ class Settings(BaseSettings):
     
     # MLflow配置
     enable_mlflow: bool = True  # 是否启用MLflow跟踪
-    mlflow_tracking_uri: str = "http://localhost:5001"  # 本地开发使用 localhost
+    mlflow_tracking_uri: str = "http://localhost:5001"
     mlflow_experiment_name: str = "ai_ppt_experiments"
-    mlflow_connection_timeout: int = 5  # MLflow连接超时时间（秒）
-    mlflow_max_retries: int = 3  # MLflow最大重试次数
     
     # 并行配置
     parallel_image_generation: bool = True

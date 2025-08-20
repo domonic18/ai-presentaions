@@ -10,8 +10,8 @@ from mlflow.entities import SpanType
 
 logger = get_logger(__name__)
 
-# 启用OpenAI自动追踪
-mlflow.openai.autolog()
+# 注意：不要在模块导入时全局启用 autolog，以免在 MLflow 不可用时阻塞启动。
+# autolog 的启用由 BaseAIClient -> MLflowTracker 在初始化成功后统一处理。
 
 
 class ImageGenerator(BaseAIClient):
