@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
-import { Edit, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Edit, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -98,13 +98,39 @@ export default function ModelsAdminPage() {
       if (res.ok) {
         await fetchModels(); // 重新加载列表
       } else {
-        alert("删除失败，请重试");
+        let detail = `删除失败: ${res.status}`;
+        try {
+          const j = (await res.json()) as { detail?: string };
+          if (j?.detail) detail = j.detail;
+        } catch {}
+        alert(detail);
       }
     } catch (e) {
-      alert("删除失败，请重试");
+      alert(`删除失败: ${e instanceof Error ? e.message : "未知错误"}`);
     } finally {
       setDeletingId(null);
     }
+  };
+
+  const copyModel = (model: AIModelOut) => {
+    // 将模型数据存储到localStorage，供新增页面使用
+    const modelData = {
+      model_type: model.model_type,
+      provider: model.provider,
+      base_url: model.base_url,
+      description: model.description,
+      enabled: model.enabled,
+      is_default: false, // 复制的模型不设为默认
+      temperature: model.temperature,
+      max_tokens: model.max_tokens,
+      quality: model.quality,
+      size: model.size,
+    };
+
+    localStorage.setItem("copiedModel", JSON.stringify(modelData));
+
+    // 跳转到新增页面
+    window.location.href = "/admin/models/new?copied=true";
   };
 
   useEffect(() => {
@@ -252,6 +278,15 @@ export default function ModelsAdminPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => copyModel(model)}
+                  className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20"
+                >
+                  <Copy className="h-4 w-4 mr-2" />
+                  复制
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => deleteModel(model.id, model.name)}
                   disabled={deletingId === model.id}
                   className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
@@ -270,7 +305,7 @@ export default function ModelsAdminPage() {
           <div className="text-gray-500 dark:text-gray-400 mb-4">
             {activeTab === "all"
               ? "暂无模型数据"
-              : `暂无${MODEL_TYPE_LABELS[activeTab as ModelType]}`}
+              : `暂无${MODEL_TYPE_LABELS[activeTab]}`}
           </div>
           <Link
             href="/admin/models/new"
