@@ -150,6 +150,16 @@ const PresentationEditor = React.memo(
         }, 0);
       }
     }, [initialContent, isGenerating]);
+    // Ensure incremental refresh during streaming or read-only/preview
+    useEffect(() => {
+      if (!initialContent) return;
+      if (isGenerating || readOnly || isPreview) {
+        const id = setTimeout(() => {
+          editor.tf.setValue(initialContent.content);
+        }, 0);
+        return () => clearTimeout(id);
+      }
+    }, [initialContent, isGenerating, readOnly, isPreview]);
 
     const debouncedOnChange = useRef(
       debounce(

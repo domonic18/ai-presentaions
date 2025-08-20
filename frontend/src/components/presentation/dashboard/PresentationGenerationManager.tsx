@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
@@ -28,9 +29,18 @@ export function PresentationGenerationManager() {
     resetGeneration,
   } = usePresentationState();
 
+  // 基于当前路由控制在哪个页面触发何种流式逻辑
+  const pathname = usePathname();
+  const isOnGeneratePage =
+    !!pathname && pathname.includes("/presentation/generate/");
+  const isOnPresentationPage =
+    !!pathname && pathname.includes("/presentation/") && !isOnGeneratePage;
+
   // Parser instance and RAF references
   const streamingParserRef = useRef(new SlideParser());
   const slidesBufferRef = useRef<PlateSlide[]>([]);
+  // 原始XML累加缓冲，确保解析器拿到“累积内容”，便于增量抽取完整SECTION
+  const slidesXmlBufferRef = useRef<string>("");
   const outlineBufferRef = useRef<string[]>([]);
   const slidesRafIdRef = useRef<number | null>(null);
   const outlineRafIdRef = useRef<number | null>(null);
@@ -49,7 +59,8 @@ export function PresentationGenerationManager() {
   // Watch for outline generation start
   useEffect(() => {
     const startOutlineGeneration = async (): Promise<void> => {
-      if (!shouldStartOutlineGeneration) return;
+      // 仅在大纲生成页面触发流式大纲
+      if (!shouldStartOutlineGeneration || !isOnGeneratePage) return;
 
       const {
         presentationInput,
@@ -170,12 +181,13 @@ export function PresentationGenerationManager() {
     };
 
     void startOutlineGeneration();
-  }, [shouldStartOutlineGeneration]);
+  }, [shouldStartOutlineGeneration, isOnGeneratePage]);
 
   // Watch for presentation generation start
   useEffect(() => {
     const startPresentationGeneration = async (): Promise<void> => {
-      if (!shouldStartPresentationGeneration) return;
+      // 仅在演示文稿页面触发流式生成
+      if (!shouldStartPresentationGeneration || !isOnPresentationPage) return;
 
       const {
         outline,
@@ -200,6 +212,7 @@ export function PresentationGenerationManager() {
       try {
         // Reset the parser before starting a new generation
         streamingParserRef.current.reset();
+        slidesXmlBufferRef.current = "";
         setIsGeneratingPresentation(true);
 
         const requestData: PresentationGenerationRequest = {
@@ -220,8 +233,9 @@ export function PresentationGenerationManager() {
         const result = await generatePresentationStreamAction(
           requestData,
           (chunk: string) => {
-            // Process the chunk for complete slides
-            const slides = streamingParserRef.current.parseChunk(chunk);
+            // 将本次chunk追加到XML累加缓冲，再交给解析器做“增量解析”
+            slidesXmlBufferRef.current += chunk;
+            streamingParserRef.current.parseChunk(slidesXmlBufferRef.current);
 
             // Update slides in buffer
             slidesBufferRef.current = streamingParserRef.current.getAllSlides();
@@ -291,7 +305,7 @@ export function PresentationGenerationManager() {
     };
 
     void startPresentationGeneration();
-  }, [shouldStartPresentationGeneration]);
+  }, [shouldStartPresentationGeneration, isOnPresentationPage]);
 
   // Cleanup on unmount
   useEffect(() => {

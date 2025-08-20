@@ -19,6 +19,7 @@ import {
   updatePresentationTheme,
 } from "@/app/_actions/presentation/presentationActions";
 import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
+import { PresentationGenerationManager } from "@/components/presentation/dashboard/PresentationGenerationManager";
 import { type Value } from "@udecode/plate-common";
 import debounce from "lodash.debounce";
 import { type PlateNode, type PlateSlide } from "../utils/parser";
@@ -151,7 +152,8 @@ export default function PresentationPage() {
             .then((result) => {
               if (result.success && result.theme) {
                 // Set the theme with the custom theme data
-                const themeData = result.theme.theme_data;
+                const themeData = result.theme
+                  .theme_data as unknown as ThemeProperties;
                 setTheme(themeId, themeData as unknown as ThemeProperties);
               } else {
                 // Fallback to default theme if custom theme not found
@@ -243,6 +245,9 @@ export default function PresentationPage() {
       isLoading={isLoading}
       themeData={currentThemeData ?? undefined}
     >
+      {/* 在展示页面挂载生成管理器，以便切页后继续流式生成与打字机渲染 */}
+      <PresentationGenerationManager />
+
       <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16">
         <div className="space-y-8">
           <PresentationSlidesView
