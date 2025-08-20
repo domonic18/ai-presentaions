@@ -6,6 +6,8 @@ MLflow集成模块
 
 import os
 import mlflow
+import time
+import requests
 from packaging.version import Version
 from typing import Optional, Dict, Any
 
@@ -22,7 +24,48 @@ class MLflowTracker:
         self.is_initialized = False
         self.autolog_enabled = False
         self.tracing_enabled = False
+        self.connection_attempts = 0
+        self.max_connection_attempts = getattr(settings, 'mlflow_max_retries', 3)  # 从配置读取最大重试次数
+        self.connection_timeout = getattr(settings, 'mlflow_connection_timeout', 5)  # 从配置读取连接超时时间
+        self.last_connection_attempt = 0
+        self.connection_cooldown = 60  # 连接失败后的冷却时间（秒）
         self._ensure_clean_state()
+        
+    def _test_mlflow_connection(self, tracking_uri: str) -> bool:
+        """测试MLflow连接是否可用"""
+        try:
+            # 使用requests测试连接，设置超时
+            response = requests.get(
+                f"{tracking_uri}/health", 
+                timeout=self.connection_timeout,
+                headers={"User-Agent": "AI-PPT-Backend/1.0"}
+            )
+            return response.status_code == 200
+        except Exception as e:
+            logger.debug(
+                message="MLflow连接测试失败",
+                extra_data={"tracking_uri": tracking_uri, "error": str(e)},
+                operation="mlflow_connection_test_failed"
+            )
+            return False
+    
+    def _should_attempt_connection(self) -> bool:
+        """判断是否应该尝试连接"""
+        current_time = time.time()
+        
+        # 如果超过最大尝试次数，进入冷却期
+        if self.connection_attempts >= self.max_connection_attempts:
+            if current_time - self.last_connection_attempt < self.connection_cooldown:
+                return False
+            else:
+                # 冷却期结束，重置计数器
+                self.connection_attempts = 0
+                logger.info(
+                    message="MLflow连接冷却期结束，重新尝试连接",
+                    operation="mlflow_connection_cooldown_reset"
+                )
+        
+        return True
         
     def initialize(self):
         """初始化MLflow"""
@@ -38,6 +81,21 @@ class MLflowTracker:
             )
             return
             
+        # 检查是否应该尝试连接
+        if not self._should_attempt_connection():
+            logger.info(
+                message="MLflow连接在冷却期内，跳过初始化",
+                extra_data={
+                    "connection_attempts": self.connection_attempts,
+                    "cooldown_remaining": self.connection_cooldown - (time.time() - self.last_connection_attempt)
+                },
+                operation="mlflow_connection_cooldown"
+            )
+            return
+            
+        self.connection_attempts += 1
+        self.last_connection_attempt = time.time()
+        
         try:
             # 检查MLflow版本
             if Version(mlflow.__version__) < Version("2.15.1"):
@@ -46,6 +104,19 @@ class MLflowTracker:
                     extra_data={"current_version": mlflow.__version__, "required_version": "2.15.1"},
                     operation="mlflow_version_check"
                 )
+            
+            # 测试MLflow连接
+            if not self._test_mlflow_connection(settings.mlflow_tracking_uri):
+                logger.warning(
+                    message="MLflow服务不可用，跳过初始化",
+                    extra_data={
+                        "tracking_uri": settings.mlflow_tracking_uri,
+                        "connection_attempts": self.connection_attempts,
+                        "max_attempts": self.max_connection_attempts
+                    },
+                    operation="mlflow_connection_unavailable"
+                )
+                return
             
             # 设置MLflow跟踪URI
             mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
@@ -82,6 +153,8 @@ class MLflowTracker:
             self._enable_tracing()
             
             self.is_initialized = True
+            # 连接成功，重置计数器
+            self.connection_attempts = 0
             logger.info(
                 message="MLflow初始化成功",
                 extra_data={
@@ -94,9 +167,27 @@ class MLflowTracker:
         except Exception as e:
             logger.error(
                 message="MLflow初始化失败",
+                extra_data={
+                    "connection_attempts": self.connection_attempts,
+                    "max_attempts": self.max_connection_attempts,
+                    "error": str(e)
+                },
                 operation="mlflow_init_error",
                 exception=e
             )
+            
+            # 如果达到最大尝试次数，记录警告并进入冷却期
+            if self.connection_attempts >= self.max_connection_attempts:
+                logger.warning(
+                    message="MLflow连接失败次数达到上限，进入冷却期",
+                    extra_data={
+                        "connection_attempts": self.connection_attempts,
+                        "max_attempts": self.max_connection_attempts,
+                        "cooldown_duration": self.connection_cooldown,
+                        "tracking_uri": settings.mlflow_tracking_uri
+                    },
+                    operation="mlflow_connection_max_attempts_reached"
+                )
     
     def _enable_tracing(self):
         """启用MLflow Tracing功能"""
