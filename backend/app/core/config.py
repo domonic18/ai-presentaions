@@ -4,10 +4,8 @@
 """
 
 import json
-import os
 from typing import Any, Dict, List, Optional
 from pathlib import Path
-import yaml
 
 from pydantic_settings import BaseSettings
 from pydantic import field_validator, ConfigDict
@@ -103,8 +101,10 @@ class Settings(BaseSettings):
         """将允许的文件扩展名字符串转换为列表"""
         return [ext.strip().lower() for ext in v.split(",")]
     
-    # AI模型配置文件路径  
+    # AI模型配置文件路径（已弃用，改为数据库配置）
     models_config_file: str = "config/models.yaml"
+    # 模型密钥加密主密钥（用于对API Key进行对称加密存储）
+    models_encryption_key: Optional[str] = None
     
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -116,8 +116,14 @@ class Settings(BaseSettings):
         self.export_dir = str(project_root / "workspace" / "exports")
         self.images_dir = str(project_root / "workspace" / "images")
         self.log_file = str(project_root / "workspace" / "log" / "backend.log")
+        # 如果未显式配置加密Key，则回退从 SECRET_KEY 派生（开发便捷）
+        if not self.models_encryption_key and self.SECRET_KEY:
+            # 取固定前缀拼接后再进行base64以兼容Fernet密钥长度要求（32字节）
+            import base64, hashlib
+            raw = hashlib.sha256(self.SECRET_KEY.encode("utf-8")).digest()
+            self.models_encryption_key = base64.urlsafe_b64encode(raw).decode("utf-8")
     
-    # 环境变量引用（用于在YAML中使用）
+    # 以下为旧的 YAML 方案相关环境变量（已弃用）
     openai_api_key: Optional[str] = None
     anthropic_api_key: Optional[str] = None
     openrouter_api_key: Optional[str] = None
@@ -125,77 +131,30 @@ class Settings(BaseSettings):
     silicon_api_key: Optional[str] = None
     
     def load_models_config(self) -> Dict[str, Any]:
-        """从YAML文件加载模型配置"""
-        config_path = Path(self.models_config_file)
-        
-        if not config_path.exists():
-            # 如果YAML文件不存在，返回空配置
-            return {
-                "text_models": [],
-                "image_models": [],
-                "embedding_models": [],
-                "defaults": {}
-            }
-        
-        try:
-            with open(config_path, 'r', encoding='utf-8') as f:
-                config_content = f.read()
-                
-            # 替换环境变量引用
-            env_mappings = {
-                "${OPENAI_API_KEY}": self.openai_api_key,
-                "${ANTHROPIC_API_KEY}": self.anthropic_api_key,
-                "${OPENROUTER_API_KEY}": self.openrouter_api_key,
-                "${HK33SMART_API_KEY}": self.hk33smart_api_key,
-                "${SILICON_API_KEY}": self.silicon_api_key,
-            }
-            
-            for placeholder, value in env_mappings.items():
-                if value:
-                    config_content = config_content.replace(placeholder, value)
-                
-            config = yaml.safe_load(config_content)
-            
-            # 只返回启用的模型
-            for model_type in ["text_models", "image_models", "embedding_models"]:
-                if model_type in config:
-                    config[model_type] = [
-                        model for model in config[model_type] 
-                        if model.get("enabled", True)
-                    ]
-            
-            return config
-            
-        except (yaml.YAMLError, IOError) as e:
-            # 使用标准logging而不是print，因为此时统一日志系统可能还未初始化
-            import logging
-            logging.warning(f"加载模型配置文件失败: {e}")
-            return {
-                "text_models": [],
-                "image_models": [],
-                "embedding_models": [],
-                "defaults": {}
-            }
+        """已弃用：为兼容旧引用保留，返回空配置"""
+        return {
+            "text_models": [],
+            "image_models": [],
+            "embedding_models": [],
+            "defaults": {},
+        }
     
     @property
     def text_models(self) -> List[Dict[str, Any]]:
-        """获取文本模型配置"""
-        return self.load_models_config().get("text_models", [])
+        """已弃用：改为数据库加载"""
+        return []
     
     @property
     def image_models(self) -> List[Dict[str, Any]]:
-        """获取图像模型配置"""
-        return self.load_models_config().get("image_models", [])
+        return []
     
     @property
     def embedding_models(self) -> List[Dict[str, Any]]:
-        """获取嵌入模型配置"""
-        return self.load_models_config().get("embedding_models", [])
+        return []
     
     @property
     def model_defaults(self) -> Dict[str, str]:
-        """获取默认模型配置"""
-        return self.load_models_config().get("defaults", {})
+        return {}
     
     # 向量数据库配置
     chroma_host: str = "localhost"

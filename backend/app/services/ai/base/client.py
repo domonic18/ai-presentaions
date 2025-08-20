@@ -7,6 +7,9 @@ from app.core.config import settings
 from app.core.mlflow_integration import get_mlflow_tracker
 from app.core.logging import get_logger
 from .models import ModelConfig
+from app.db.database import AsyncSessionLocal
+from app.repositories.ai_model import AIModelRepository
+from app.utils.crypto import decrypt_string
 
 logger = get_logger(__name__)
 
@@ -16,6 +19,11 @@ class BaseAIClient:
     
     def __init__(self):
         self.mlflow_tracker = get_mlflow_tracker()
+        # 初始化属性避免 linter 警告
+        self.text_models: List[ModelConfig] = []
+        self.image_models: List[ModelConfig] = []
+        self.default_text_model: Optional[ModelConfig] = None
+        self.default_image_model: Optional[ModelConfig] = None
         self._initialize_mlflow()
         self._load_model_configs()
         
@@ -48,15 +56,9 @@ class BaseAIClient:
             )
     
     def _load_model_configs(self):
-        """加载模型配置"""
-        self.text_models = [
-            ModelConfig(config) for config in settings.text_models 
-            if config.get("enabled", True)
-        ]
-        self.image_models = [
-            ModelConfig(config) for config in settings.image_models 
-            if config.get("enabled", True)
-        ]
+        """仅从数据库加载模型配置"""
+        self.text_models = []
+        self.image_models = []
         
         self.default_text_model = self.text_models[0] if self.text_models else None
         self.default_image_model = self.image_models[0] if self.image_models else None
@@ -73,6 +75,51 @@ class BaseAIClient:
             },
             operation="ai_models_config_loaded"
         )
+        # 从数据库读取配置（唯一数据源）
+        try:
+            import asyncio
+
+            async def load_from_db():
+                async with AsyncSessionLocal() as session:
+                    repo = AIModelRepository(session)
+                    db_models = await repo.list()
+                    if not db_models:
+                        return
+                    text_models: List[ModelConfig] = []
+                    image_models: List[ModelConfig] = []
+                    for m in db_models:
+                        cfg = ModelConfig({
+                            "name": m.name,
+                            "api_key": "",  # 先置空，下面解密注入
+                            "base_url": m.base_url,
+                            "enabled": m.enabled,
+                            "provider": m.provider,
+                            "description": m.description or "",
+                            "temperature": m.temperature,
+                            "max_tokens": m.max_tokens,
+                            "quality": m.quality,
+                            "size": m.size,
+                        })
+                        # 注入解密后的 api_key（如存在）
+                        if m.encrypted_api_key and settings.models_encryption_key:
+                            try:
+                                cfg.api_key = decrypt_string(m.encrypted_api_key, settings.models_encryption_key)
+                            except Exception as _:  # 解密失败忽略
+                                cfg.api_key = ""
+                        if m.model_type == "text":
+                            text_models.append(cfg)
+                        elif m.model_type == "image":
+                            image_models.append(cfg)
+                    if text_models:
+                        self.text_models = text_models
+                        self.default_text_model = text_models[0]
+                    if image_models:
+                        self.image_models = image_models
+                        self.default_image_model = image_models[0]
+
+            asyncio.get_event_loop().run_until_complete(load_from_db())
+        except Exception as e:
+            logger.warning(message="从数据库加载模型配置失败，无可用模型", exception=e)
     
     def get_text_model_by_name(self, model_name: str) -> Optional[ModelConfig]:
         """根据名称获取文本模型"""
@@ -92,13 +139,18 @@ class BaseAIClient:
 
     def get_available_models(self) -> Dict[str, Any]:
         """获取可用模型列表"""
+        defaults = {
+            "text_model": self.text_models[0].name if self.text_models else None,
+            "image_model": self.image_models[0].name if self.image_models else None,
+            "embedding_model": None,
+        }
         return {
             "text_models": [
                 {
                     "name": model.name,
                     "provider": model.provider,
                     "description": getattr(model, 'description', ''),
-                    "enabled": model.enabled
+                    "enabled": model.enabled,
                 }
                 for model in self.text_models
             ],
@@ -107,10 +159,10 @@ class BaseAIClient:
                     "name": model.name,
                     "provider": model.provider,
                     "description": getattr(model, 'description', ''),
-                    "enabled": model.enabled
+                    "enabled": model.enabled,
                 }
                 for model in self.image_models
             ],
             "embedding_models": [],
-            "defaults": getattr(settings, 'model_defaults', {})
-        } 
+            "defaults": defaults,
+        }

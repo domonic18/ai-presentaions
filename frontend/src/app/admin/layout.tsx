@@ -48,6 +48,11 @@ const navigation = [
     icon: ImageIcon,
   },
   {
+    name: "模型配置",
+    href: "/admin/models",
+    icon: Settings,
+  },
+  {
     name: "系统设置",
     href: "/admin/settings",
     icon: Settings,

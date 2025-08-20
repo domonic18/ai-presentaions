@@ -3,12 +3,20 @@ AI模型配置相关的API路由
 """
 
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, Query, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
 from app.core.logging import get_logger
 from app.models.user import User
 from app.services.ai.presentation_ai_service import PresentationAIService
+from app.db.database import get_db
+from app.repositories.ai_model import AIModelRepository
+from app.schemas.ai_model import AIModelCreate, AIModelUpdate, AIModelOut
+from app.models.ai_model import AIModel
+from app.utils.cuid import generate_cuid
+from app.core.config import settings
+from app.utils.crypto import encrypt_string
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -144,3 +152,90 @@ async def get_default_models(
         return {
             "defaults": {}
         } 
+
+
+# ==== Admin CRUD ==== #
+
+@router.get("/admin", response_model=list[AIModelOut])
+async def list_models(
+    model_type: str | None = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # 简单的管理员校验
+    if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    repo = AIModelRepository(db)
+    models = await repo.list(model_type)
+    return models
+
+
+@router.post("/admin", response_model=AIModelOut)
+async def create_model(
+    payload: AIModelCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    # 仅允许管理员（此处简化为USER也可，后续可加角色校验）
+    repo = AIModelRepository(db)
+    exists = await repo.get_by_name(payload.name)
+    if exists:
+        raise HTTPException(status_code=409, detail="模型名称已存在")
+
+    model = AIModel(
+        id=generate_cuid(),
+        model_type=payload.model_type,
+        name=payload.name,
+        provider=payload.provider,
+        base_url=payload.base_url,
+        description=payload.description,
+        enabled=payload.enabled,
+        is_default=payload.is_default,
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
+        quality=payload.quality,
+        size=payload.size,
+        encrypted_api_key=(
+            encrypt_string(payload.api_key, settings.models_encryption_key)
+            if payload.api_key and settings.models_encryption_key else None
+        ),
+    )
+    created = await repo.create(model)
+    return created
+
+
+@router.put("/admin/{name}", response_model=AIModelOut)
+async def update_model(
+    name: str,
+    payload: AIModelUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    repo = AIModelRepository(db)
+    update_dict = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None}
+    # 单独处理 api_key 加密
+    if "api_key" in update_dict:
+        api_key = update_dict.pop("api_key")
+        if api_key:
+            update_dict["encrypted_api_key"] = encrypt_string(api_key, settings.models_encryption_key)
+    updated = await repo.update(name, update_dict)
+    if not updated:
+        raise HTTPException(status_code=404, detail="模型不存在")
+    return updated
+
+
+@router.delete("/admin/{name}")
+async def delete_model(
+    name: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    repo = AIModelRepository(db)
+    await repo.delete(name)
+    return {"success": True}
