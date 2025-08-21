@@ -16,7 +16,7 @@ from app.schemas.image import (
     GeneratedImageListResponse,
     ImageGenerationRequest
 )
-from app.services.ai.generators.image_generator import ImageGenerator
+from app.services.image.ai.image_generator import ImageGenerator
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)

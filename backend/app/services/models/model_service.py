@@ -13,7 +13,7 @@ from app.core.logging import get_logger
 from app.models.ai_model import AIModel
 from app.repositories.ai_model import AIModelRepository
 from app.schemas.ai_model import AIModelCreate, AIModelUpdate
-from app.services.ai.presentation_ai_service import PresentationAIService
+from app.services.presentation.generator_service import PresentationGeneratorService
 from app.utils.cuid import generate_cuid
 from app.utils.crypto import encrypt_string
 
@@ -32,7 +32,7 @@ class ModelService:
     ) -> Dict[str, Any]:
         """获取可用AI模型列表，支持按类型过滤。"""
         try:
-            ai_service = PresentationAIService()
+            ai_service = PresentationGeneratorService()
             models = ai_service.get_available_models()
 
             if model_type:
@@ -86,7 +86,7 @@ class ModelService:
 
     async def get_default_models(self, *, current_user_id: str) -> Dict[str, Any]:
         try:
-            ai_service = PresentationAIService()
+            ai_service = PresentationGeneratorService()
             models = ai_service.get_available_models()
             defaults = models.get("defaults", {})
             logger.info(
