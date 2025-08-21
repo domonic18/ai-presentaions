@@ -1,5 +1,5 @@
 """
-基础生成器类
+基础生成器类（从 services/ai/generators/base_generator.py 迁移）
 """
 
 import json
@@ -7,7 +7,8 @@ import mlflow
 from typing import Any, Optional
 from app.core.logging import get_logger
 from app.prompts import get_prompt_manager
-from ..base import BaseAIClient, ModelConfig
+from .base import BaseAIClient
+from .models import ModelConfig
 
 logger = get_logger(__name__)
 
@@ -186,7 +187,7 @@ class BaseGenerator(BaseAIClient):
                 max_tokens=actual_max_tokens
             )
             return response.choices[0].message.content
-
+    
     def _parse_json_response(self, response_text: str) -> Any:
         """解析JSON响应，采用清晰的错误处理策略"""
         if not response_text or not response_text.strip():

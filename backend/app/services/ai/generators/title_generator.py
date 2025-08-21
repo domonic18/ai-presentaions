@@ -4,8 +4,8 @@
 
 from typing import Optional, List, Dict, Any
 from app.core.logging import get_logger
-from app.services.presentation import PresentationService
-from .base_generator import BaseGenerator
+from app.schemas.presentation import PresentationGenerationRequest
+from app.services.common import BaseGenerator
 
 logger = get_logger(__name__)
 
@@ -94,130 +94,69 @@ class TitleGenerator(BaseGenerator):
 
     async def generate_presentation_titles(
         self,
-        presentation_service: PresentationService,
+        presentation_service,
         presentation_id: str,
-        model_name: Optional[str] = None,
-        language: str = "zh-CN"
-    ) -> Dict[str, Any]:
-        """根据演示文稿内容生成主标题和子标题"""
-        logger.ai_operation(
-            operation="开始生成演示文稿标题",
-            model_name=model_name,
-            details={
-                "presentation_id": presentation_id,
-                "language": language
-            }
-        )
-
-        # 获取演示文稿详情
-        # 由于没有用户ID，我们直接使用get_by_id获取演示文稿，然后获取幻灯片
-        presentation = await presentation_service.get_by_id(presentation_id)
+        ai_model_name: Optional[str] = None
+    ) -> dict:
+        """生成演示文稿标题和幻灯片标题"""
+        # 获取演示文稿内容
+        presentation = await presentation_service.get_presentation_by_id(presentation_id)
         if not presentation:
-            raise ValueError("演示文稿不存在")
+            raise ValueError(f"演示文稿 {presentation_id} 不存在")
         
-        slides = await presentation_service.get_slides(presentation_id)
+        # 生成主标题
+        main_title = await self._generate_main_title(presentation.get("summary", ""), ai_model_name)
+        
+        # 生成每张幻灯片的标题
+        slide_titles = []
+        for slide in presentation.get("slides", []):
+            slide_content = slide.get("content", {})
+            slide_title = await self._generate_slide_title(slide_content.get("content", ""), ai_model_name)
+            slide_titles.append(slide_title)
+        
+        # 更新数据库
+        await presentation_service.update_titles(presentation_id, main_title, slide_titles)
+        
+        return {
+            "main_title": main_title,
+            "slide_titles": slide_titles
+        }
 
-        # 获取模型配置
+    async def _generate_main_title(self, summary: str, model_name: Optional[str] = None) -> str:
+        """生成演示文稿主标题"""
         model_config = (
             self.get_text_model_by_name(model_name)
             if model_name else self.default_text_model
         )
-
         if not model_config:
             raise ValueError("没有可用的文本生成模型配置")
-
-        # 渲染提示词
-        system_prompt = self.prompt_manager.render_system_prompt(
-            "presentation", "title_generation",
-            language=language
-        )
-
-        # 准备幻灯片数据
-        slides_data = []
-        for slide in slides:
-            slide_data = {}
-            if isinstance(slide.content, dict):
-                slide_data = {
-                    "title": slide.content.get("title", ""),
-                    "content": slide.content.get("content", ""),
-                    "items": slide.content.get("items", [])
-                }
-            slides_data.append(slide_data)
-
-        user_prompt = self.prompt_manager.render_user_prompt(
-            "presentation", "title_generation",
-            presentation_title=presentation.title,
-            slide_count=len(slides),
-            language=language,
-            slides=slides_data
-        )
-
-        # 获取模板配置
-        template_config = self.prompt_manager.get_template_config(
-            "presentation", "title_generation"
-        )
-        temperature = template_config.get('temperature', 0.7)
-        max_tokens = template_config.get('max_tokens', 1000)
-
-        # 调用AI模型
+        
+        system_prompt = self.prompt_manager.render_system_prompt("presentation", "title_generation")
+        user_prompt = self.prompt_manager.render_user_prompt("presentation", "title_generation", summary=summary)
+        
         response_text = await self._call_ai_model(
             model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
-            temperature=temperature,
-            max_tokens=max_tokens
         )
+        
+        # 简单处理返回文本作为标题
+        return response_text.strip().split("\n")[0][:60]
 
-        # 解析JSON响应
-        try:
-            result = self._parse_json_response(response_text)
-
-            # 验证结果格式
-            if not isinstance(result, dict) or "title" not in result or "slide_titles" not in result:
-                raise ValueError("AI返回格式不正确")
-
-            # 确保子标题数量与幻灯片数量一致
-            slide_count = len(slides)
-            slide_titles = result["slide_titles"]
-            if len(slide_titles) != slide_count:
-                # 调整子标题数量
-                if len(slide_titles) > slide_count:
-                    slide_titles = slide_titles[:slide_count]
-                else:
-                    # 补充不足的子标题
-                    for i in range(len(slide_titles), slide_count):
-                        slide_titles.append(f"第{i+1}页")
-
-            result["slide_titles"] = slide_titles
-
-            logger.ai_operation(
-                operation="生成演示文稿标题成功",
-                details={
-                    "main_title": result["title"][:50],
-                    "slide_count": len(result["slide_titles"]),
-                    "presentation_id": presentation_id
-                }
-            )
-
-            return result
-
-        except Exception as e:
-            # 如果解析失败，返回fallback结果
-            logger.warning(
-                message="标题生成解析失败，使用fallback",
-                operation="title_generation_fallback",
-                exception=e,
-                extra_data={
-                    "presentation_id": presentation_id,
-                    "response_preview": response_text[:200]
-                }
-            )
-
-            # 生成fallback标题
-            fallback_title = presentation.title or "演示文稿"
-            fallback_slide_titles = [f"第{i+1}页" for i in range(len(slides))]
-
-            return {
-                "title": fallback_title,
-                "slide_titles": fallback_slide_titles
-            }
+    async def _generate_slide_title(self, content: str, model_name: Optional[str] = None) -> str:
+        """生成单页幻灯片标题"""
+        model_config = (
+            self.get_text_model_by_name(model_name)
+            if model_name else self.default_text_model
+        )
+        if not model_config:
+            raise ValueError("没有可用的文本生成模型配置")
+        
+        system_prompt = self.prompt_manager.render_system_prompt("presentation", "slide_title_generation")
+        user_prompt = self.prompt_manager.render_user_prompt("presentation", "slide_title_generation", content=content)
+        response_text = await self._call_ai_model(
+            model_config=model_config,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+        return response_text.strip().split("\n")[0][:60]

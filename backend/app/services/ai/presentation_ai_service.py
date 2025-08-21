@@ -8,8 +8,8 @@ from typing import Dict, Any, List, Optional, AsyncGenerator
 
 from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
-from .base.client import BaseAIClient
-from .base.types import StatusEvent, SlideContentEvent, CompleteEvent, ErrorEvent
+from app.services.common.base import BaseAIClient
+from app.services.common.types import StatusEvent, SlideContentEvent, CompleteEvent, ErrorEvent
 from .generators import OutlineGenerator, SlideGenerator, ImageGenerator, TitleGenerator
 
 logger = get_logger(__name__)

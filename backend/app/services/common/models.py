@@ -1,5 +1,5 @@
 """
-AI模型配置类
+通用模型配置（从 services/ai/base/models.py 迁移）
 """
 
 import openai
@@ -36,4 +36,4 @@ class ModelConfig:
             base_url=self.base_url,
             timeout=self.timeout,
             max_retries=self.max_retries
-        ) 
+        )

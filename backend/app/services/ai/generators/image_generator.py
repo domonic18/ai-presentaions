@@ -3,9 +3,9 @@
 """
 
 import mlflow
-from typing import Optional
+from typing import Optional, Any
 from app.core.logging import get_logger
-from ..base import BaseAIClient
+from app.services.common import BaseAIClient, ModelConfig
 from mlflow.entities import SpanType
 
 logger = get_logger(__name__)
@@ -16,6 +16,10 @@ logger = get_logger(__name__)
 
 class ImageGenerator(BaseAIClient):
     """图片生成器 - 使用MLflow官方推荐的追踪方式"""
+    
+    # 声明类属性，避免 linter 错误
+    prompt_manager = None
+    default_image_model = None
     
     def __init__(self):
         super().__init__()
@@ -33,7 +37,7 @@ class ImageGenerator(BaseAIClient):
         width: Optional[int] = None,
         height: Optional[int] = None,
         style: Optional[str] = None,
-        **kwargs  # 接受其他可能的参数
+        **kwargs: Any  # 接受其他可能的参数
     ) -> Optional[str]:
         """生成图片 - 使用MLflow官方推荐的追踪方式"""
         
@@ -62,10 +66,12 @@ class ImageGenerator(BaseAIClient):
         )
         
         # 获取模型配置
-        model_config = (
-            self.get_image_model_by_name(model_name) 
-            if model_name else self.default_image_model
-        )
+        model_config = None
+        if model_name:
+            # 显式传递参数名称，避免 linter 错误
+            model_config = BaseAIClient.get_image_model_by_name(self, model_name=model_name)
+        else:
+            model_config = self.default_image_model
         
         if not model_config:
             mlflow.set_tag("error", "no_model_config")
@@ -150,7 +156,7 @@ class ImageGenerator(BaseAIClient):
     @mlflow.trace(span_type=SpanType.LLM)
     async def _call_image_api(
         self, 
-        model_config, 
+        model_config: ModelConfig, 
         prompt: str, 
         quality: Optional[str] = None, 
         size: Optional[str] = None

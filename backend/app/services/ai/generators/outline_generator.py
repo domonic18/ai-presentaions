@@ -5,7 +5,7 @@
 from typing import Dict, Any, List, Optional
 from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
-from .base_generator import BaseGenerator
+from app.services.common import BaseGenerator
 
 logger = get_logger(__name__)
 

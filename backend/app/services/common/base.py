@@ -1,5 +1,5 @@
 """
-基础AI客户端，封装MLflow追踪
+通用 AI 客户端基类（从 services/ai/base/client.py 迁移）
 """
 
 from typing import Dict, Any, List, Optional

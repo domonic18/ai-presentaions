@@ -1,5 +1,5 @@
 """
-AI服务数据类型定义
+通用类型定义（从 services/ai/base/types.py 迁移）
 """
 
 from typing import Dict, Any
@@ -39,7 +39,7 @@ class StatusUpdate:
         return {
             "type": "status",
             "status": self.status
-        } 
+        }
 
 
 class SSEEvent:
@@ -91,4 +91,4 @@ class ErrorEvent(SSEEvent):
     """错误事件"""
     
     def __init__(self, error: str):
-        super().__init__("error", {"error": error}) 
+        super().__init__("error", {"error": error})
