@@ -130,10 +130,10 @@ pipeline {
                   -e PYTHONDONTWRITEBYTECODE=1 \
                   -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
                   -e TEST_SERVER_URL=http://ai_ppt_test_backend:8080 \
-                  -e TEST_DB_HOST=localhost \
-                  -e TEST_DB_PORT=${POSTGRES_PORT} \
-                  -e TEST_REDIS_HOST=localhost \
-                  -e TEST_REDIS_PORT=${REDIS_PORT} \
+                  -e TEST_DB_HOST=ai_ppt_test_postgres \
+                  -e TEST_DB_PORT=5432 \
+                  -e TEST_REDIS_HOST=ai_ppt_test_redis \
+                  -e TEST_REDIS_PORT=6379 \
                   -v ${WORKSPACE}/backend:/app/backend \
                   -v ${WORKSPACE}/backend/reports:/app/backend/reports \
                   -w /app/backend \
