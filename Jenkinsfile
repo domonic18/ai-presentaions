@@ -27,26 +27,121 @@ pipeline {
             }
         }
 
+        stage('构建测试镜像') {
+            steps {
+                sh '''
+                set -eux
+                echo "构建 backend 测试镜像..."
+                docker build -t ai_presentation-backend:latest -f docker/backend/Dockerfile .
+                echo "✅ 镜像构建完成"
+                '''
+            }
+        }
+
         stage('启动测试环境') {
             steps {
                 sh '''
                 set -eux
                 # 先确保干净环境
-                docker compose -f ${COMPOSE_FILE} down -v --remove-orphans || true
-                # 启动所有服务（postgres/redis/backend/test-runner）
-                docker compose -f ${COMPOSE_FILE} up -d
-
-                echo "等待所有服务健康检查通过..."
-                for i in $(seq 1 120); do
-                  if docker compose -f ${COMPOSE_FILE} ps | grep -q "healthy.*ai_ppt_test_backend"; then
-                    echo "✅ 所有服务健康检查通过"
+                docker stop ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
+                docker rm ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
+                docker network rm ai_presentation_default 2>/dev/null || true
+                docker volume rm ai_presentation_ai_ppt_test_pgdata 2>/dev/null || true
+                
+                # 创建网络
+                docker network create ai_presentation_default
+                
+                # 启动 postgres
+                docker run -d --name ai_ppt_test_postgres \
+                  --network ai_presentation_default \
+                  -e POSTGRES_USER=ai_ppt_user \
+                  -e POSTGRES_PASSWORD=ai_ppt_dev_password \
+                  -e POSTGRES_DB=ai_ppt_test_db \
+                  -e PGDATA=/var/lib/postgresql/data/pgdata \
+                  -v ai_presentation_ai_ppt_test_pgdata:/var/lib/postgresql/data \
+                  -p 5432:5432 \
+                  --health-cmd="pg_isready -U ai_ppt_user -d ai_ppt_test_db" \
+                  --health-interval=5s \
+                  --health-timeout=5s \
+                  --health-retries=10 \
+                  postgres:15
+                
+                # 启动 redis
+                docker run -d --name ai_ppt_test_redis \
+                  --network ai_presentation_default \
+                  -p 6379:6379 \
+                  --health-cmd="redis-cli ping" \
+                  --health-interval=5s \
+                  --health-timeout=3s \
+                  --health-retries=10 \
+                  redis:7
+                
+                # 等待 postgres 和 redis 健康
+                echo "等待 postgres 和 redis 健康检查通过..."
+                for i in $(seq 1 60); do
+                  if docker inspect ai_ppt_test_postgres | grep -q '"Status": "healthy"' && \
+                     docker inspect ai_ppt_test_redis | grep -q '"Status": "healthy"'; then
+                    echo "✅ postgres 和 redis 健康检查通过"
                     break
                   fi
-                  echo "等待服务启动中...(${i}/120)"
+                  echo "等待服务启动中...(${i}/60)"
                   sleep 2
                 done
+                
+                # 启动 backend
+                docker run -d --name ai_ppt_test_backend \
+                  --network ai_presentation_default \
+                  -e DB_HOST=ai_ppt_test_postgres \
+                  -e DB_PORT=5432 \
+                  -e DB_USER=ai_ppt_user \
+                  -e DB_PASSWORD=ai_ppt_dev_password \
+                  -e DB_NAME=ai_ppt_test_db \
+                  -e REDIS_HOST=ai_ppt_test_redis \
+                  -e REDIS_PORT=6379 \
+                  -e FRONTEND_URL=http://localhost:3005 \
+                  -e ENABLE_MLFLOW=false \
+                  -p 8080:8080 \
+                  --health-cmd="python -c \\"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\\"" \
+                  --health-interval=10s \
+                  --health-timeout=5s \
+                  --health-retries=5 \
+                  --health-start-period=30s \
+                  ai_presentation-backend:latest
+                
+                # 等待 backend 健康
+                echo "等待 backend 健康检查通过..."
+                for i in $(seq 1 60); do
+                  if docker inspect ai_ppt_test_backend | grep -q '"Status": "healthy"'; then
+                    echo "✅ backend 健康检查通过"
+                    break
+                  fi
+                  echo "等待 backend 启动中...(${i}/60)"
+                  sleep 2
+                done
+                
+                # 启动 test-runner
+                docker run -d --name ai_ppt_test_runner \
+                  --network ai_presentation_default \
+                  -e DB_HOST=ai_ppt_test_postgres \
+                  -e DB_PORT=5432 \
+                  -e DB_USER=ai_ppt_user \
+                  -e DB_PASSWORD=ai_ppt_dev_password \
+                  -e DB_NAME=ai_ppt_test_db \
+                  -e REDIS_HOST=ai_ppt_test_redis \
+                  -e REDIS_PORT=6379 \
+                  -e FRONTEND_URL=http://localhost:3005 \
+                  -e ENABLE_MLFLOW=false \
+                  -e PYTHONDONTWRITEBYTECODE=1 \
+                  -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+                  -v ${WORKSPACE}/backend:/app/backend \
+                  -v ${WORKSPACE}/backend/reports:/app/backend/reports \
+                  -w /app/backend \
+                  ai_presentation-backend:latest \
+                  tail -f /dev/null
+                
                 # 打印容器状态
-                docker compose -f ${COMPOSE_FILE} ps
+                echo "=== 容器状态 ==="
+                docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
                 '''
             }
         }
@@ -98,7 +193,10 @@ pipeline {
         always {
             // 测试环境清理
             sh '''
-            docker compose -f ${COMPOSE_FILE} down -v --remove-orphans || true
+            docker stop ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
+            docker rm ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
+            docker network rm ai_presentation_default 2>/dev/null || true
+            docker volume rm ai_presentation_ai_ppt_test_pgdata 2>/dev/null || true
             '''
         }
         success {
