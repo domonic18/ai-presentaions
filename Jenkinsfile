@@ -117,7 +117,7 @@ pipeline {
                   -e FRONTEND_URL=http://localhost:3005 \
                   -e ENABLE_MLFLOW=false \
                   -p 0:8080 \
-                  --health-cmd="python -c \\"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\\"" \
+                  --health-cmd="python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\"" \
                   --health-interval=10s \
                   --health-timeout=5s \
                   --health-retries=5 \
@@ -139,7 +139,7 @@ pipeline {
                   sleep 2
                 done
                 
-                # 启动 test-runner
+                # 启动 test-runner（容器内通过服务名访问：ai_ppt_test_backend:8080）
                 docker run -d --name ai_ppt_test_runner \
                   --network ai_presentation_default \
                   -e DB_HOST=ai_ppt_test_postgres \
@@ -153,7 +153,7 @@ pipeline {
                   -e ENABLE_MLFLOW=false \
                   -e PYTHONDONTWRITEBYTECODE=1 \
                   -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
-                  -e TEST_SERVER_URL=http://localhost:${BACKEND_PORT} \
+                  -e TEST_SERVER_URL=http://ai_ppt_test_backend:8080 \
                   -e TEST_DB_HOST=localhost \
                   -e TEST_DB_PORT=${POSTGRES_PORT} \
                   -e TEST_REDIS_HOST=localhost \
@@ -180,11 +180,11 @@ pipeline {
                 fi
                 echo "✅ 端口分配成功"
                 
-                # 保存端口信息到文件，供后续阶段使用
+                # 保存端口信息到文件，供后续阶段使用（TEST_SERVER_URL 使用容器内地址）
                 echo "POSTGRES_PORT=${POSTGRES_PORT}" > .env.ports
                 echo "REDIS_PORT=${REDIS_PORT}" >> .env.ports
                 echo "BACKEND_PORT=${BACKEND_PORT}" >> .env.ports
-                echo "TEST_SERVER_URL=http://localhost:${BACKEND_PORT}" >> .env.ports
+                echo "TEST_SERVER_URL=http://ai_ppt_test_backend:8080" >> .env.ports
                 echo "TEST_DB_HOST=localhost" >> .env.ports
                 echo "TEST_DB_PORT=${POSTGRES_PORT}" >> .env.ports
                 echo "TEST_REDIS_HOST=localhost" >> .env.ports
