@@ -55,6 +55,38 @@ class BaseDocumentService:
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="获取文档列表失败") from e
 
+    async def get_user_documents(
+        self,
+        *,
+        user_id: str,
+        document_type: Optional[DocumentType] = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> tuple[list[BaseDocumentResponse], int]:
+        """按用户查询文档列表，返回 (documents, total)。
+
+        说明：为兼容现有 API 层用法，保持返回元组形式，由 API 统一封装为 BaseDocumentListResponse。
+        """
+        try:
+            docs, total = await self.repository.get_user_documents(user_id, document_type, skip, limit)
+            return [BaseDocumentResponse.model_validate(d) for d in docs], total
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="获取文档列表失败") from e
+
+    async def get_public_documents(
+        self,
+        *,
+        document_type: Optional[DocumentType] = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> tuple[list[BaseDocumentResponse], int]:
+        """查询公开文档列表，返回 (documents, total)。"""
+        try:
+            docs, total = await self.repository.get_public_documents(document_type, skip, limit)
+            return [BaseDocumentResponse.model_validate(d) for d in docs], total
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="获取公开文档失败") from e
+
     async def update_document(self, document_id: str, update_data: BaseDocumentUpdate, user_id: str) -> BaseDocumentResponse:
         existing = await self.repository.get_base_document_by_id(document_id)
         if not existing:
