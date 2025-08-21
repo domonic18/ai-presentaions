@@ -4,12 +4,14 @@ MLflow集成单元测试
 """
 
 import pytest
-import asyncio
 from unittest.mock import Mock, patch, AsyncMock
 
 from app.core.mlflow_integration import MLflowTracker, ensure_mlflow_initialized
-from app.services.ai.presentation_ai_service import PresentationAIService
+from app.services.presentation.generator_service import PresentationGeneratorService
 from app.schemas.presentation import PresentationGenerationRequest
+
+# 兼容旧命名
+PresentationAIService = PresentationGeneratorService
 
 
 @pytest.mark.unit
@@ -147,7 +149,7 @@ class TestMLflowIntegration:
     @pytest.mark.asyncio
     async def test_openai_client_mock_with_mlflow(self):
         """测试OpenAI客户端模拟调用的MLflow记录"""
-        from app.services.ai.base.models import ModelConfig
+        from app.services.common.models import ModelConfig
         
         # 创建一个测试模型配置
         test_config = ModelConfig({

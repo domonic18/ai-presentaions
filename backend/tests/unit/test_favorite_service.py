@@ -104,7 +104,7 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert "不存在" in str(exc_info.value.detail)
     
     async def test_add_favorite_no_access_permission(self, favorite_service, mock_document_repository):
         """测试收藏无权访问的文档"""
@@ -130,7 +130,7 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "无权收藏" in str(exc_info.value)
+        assert "无权收藏" in str(exc_info.value.detail)
     
     async def test_remove_favorite_success(self, favorite_service, mock_repository):
         """测试成功取消收藏"""
@@ -161,7 +161,7 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.remove_favorite(document_id, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert "不存在" in str(exc_info.value.detail)
     
     async def test_check_favorite_status_true(self, favorite_service, mock_repository, sample_favorite):
         """测试检查收藏状态 - 已收藏"""
@@ -280,7 +280,7 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "添加收藏失败" in str(exc_info.value)
+        assert "添加收藏失败" in str(exc_info.value.detail)
     
     async def test_remove_favorite_repository_error(self, favorite_service, mock_repository):
         """测试移除收藏时数据库异常"""
@@ -295,7 +295,7 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.remove_favorite(document_id, user_id)
         
-        assert "移除收藏失败" in str(exc_info.value)
+        assert "移除收藏失败" in str(exc_info.value.detail)
     
     async def test_get_user_favorites_repository_error(self, favorite_service, mock_repository):
         """测试获取收藏列表时数据库异常"""
@@ -309,4 +309,4 @@ class TestFavoriteDocumentService:
         with pytest.raises(Exception) as exc_info:
             await favorite_service.get_user_favorites(user_id)
         
-        assert "获取收藏列表失败" in str(exc_info.value) 
+        assert "获取收藏列表失败" in str(exc_info.value.detail) 

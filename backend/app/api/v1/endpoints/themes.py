@@ -52,7 +52,8 @@ async def get_custom_themes(
     service = CustomThemeService(db)
     
     if include_public:
-        result = await service.list_public_custom_themes(skip, limit)
+        # 返回并集：用户主题 + 公开主题
+        result = await service.list_user_and_public_custom_themes(current_user.id, skip, limit)
     else:
         result = await service.list_user_custom_themes(current_user.id, skip, limit)
     
