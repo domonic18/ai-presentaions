@@ -123,6 +123,17 @@ export default function EditModelPage({
 
         if (res.ok) {
           const modelData = (await res.json()) as AIModelOut;
+
+          // 检查提供商是否在预定义列表中
+          if (
+            modelData.provider &&
+            !COMMON_PROVIDERS.includes(modelData.provider)
+          ) {
+            // 如果不在预定义列表中，设置为"其他"并保存实际值到customProvider
+            setCustomProvider(modelData.provider);
+            modelData.provider = "其他";
+          }
+
           setData(modelData);
         } else {
           setError(`获取模型信息失败: ${res.statusText}`);
