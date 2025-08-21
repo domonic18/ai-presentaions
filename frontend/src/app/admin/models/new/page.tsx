@@ -143,6 +143,17 @@ export default function NewModelPage() {
     if (copiedModel) {
       try {
         const modelData = JSON.parse(copiedModel) as Partial<AIModelCreate>;
+
+        // 检查提供商是否在预定义列表中
+        if (
+          modelData.provider &&
+          !COMMON_PROVIDERS.includes(modelData.provider)
+        ) {
+          // 如果不在预定义列表中，设置为"其他"并保存实际值到customProvider
+          setCustomProvider(modelData.provider);
+          modelData.provider = "其他";
+        }
+
         setForm((prev) => ({
           ...prev,
           ...modelData,
@@ -267,7 +278,7 @@ export default function NewModelPage() {
       alert("请填写必填字段");
       return;
     }
-    if (!form.api_key || !form.api_key.trim()) {
+    if (!form.api_key?.trim()) {
       alert("测试需要提供 API Key，请在表单中填写后重试。");
       return;
     }
@@ -301,12 +312,12 @@ export default function NewModelPage() {
             ? (responseData as TestResponse)
             : undefined;
 
-        if (!data || !data.success) {
+        if (!data?.success) {
           const reason =
-            data?.test_result && typeof data.test_result === "object"
-              ? (data.test_result as TestResult)
+            typeof data?.test_result === "object"
+              ? data.test_result
               : undefined;
-          const detail = reason?.response || reason?.status || "测试未通过";
+          const detail = reason?.response ?? reason?.status ?? "测试未通过";
           alert(`模型测试失败: ${detail}`);
           return;
         }
