@@ -21,7 +21,7 @@ pipeline {
     stages {
         stage('环境检查') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                 echo "=== 环境检查 ==="
                 echo "WORKSPACE: ${WORKSPACE}"
                 echo "Git 分支: ${GIT_BRANCH}"
@@ -33,7 +33,7 @@ pipeline {
 
         stage('构建测试镜像') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                 set -eux
                 echo "构建 backend 测试镜像..."
                 docker build -t ai_presentation-backend:latest -f docker/backend/Dockerfile .
@@ -44,7 +44,7 @@ pipeline {
 
         stage('启动测试环境') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                 set -eux
                 # 先确保干净环境
                 docker stop ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
@@ -198,7 +198,7 @@ pipeline {
 
         stage('单元测试') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                 set -eux
                 # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
@@ -210,7 +210,7 @@ pipeline {
                 if [ -f .env.ports ]; then
                   echo "=== 读取端口信息 ==="
                   cat .env.ports
-                  source .env.ports
+                  . .env.ports
                 else
                   echo "❌ 端口信息文件 .env.ports 不存在"
                   exit 1
@@ -244,7 +244,7 @@ pipeline {
 
         stage('接口集成测试') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                 set -eux
                 # 创建报告目录
                 mkdir -p ${INTEGRATION_REPORT_DIR}
@@ -256,7 +256,7 @@ pipeline {
                 if [ -f .env.ports ]; then
                   echo "=== 读取端口信息 ==="
                   cat .env.ports
-                  source .env.ports
+                  . .env.ports
                 else
                   echo "❌ 端口信息文件 .env.ports 不存在"
                   exit 1
@@ -270,11 +270,12 @@ pipeline {
             post {
                 always {
                     // 收集后端容器日志以便排查
-                    sh '''docker logs ai_ppt_test_backend > backend-container.log 2>/dev/null || true'''
+                    sh '''#!/bin/bash
+                    docker logs ai_ppt_test_backend > backend-container.log 2>/dev/null || true'''
                     // 收集端口信息
-                    sh '''
+                    sh '''#!/bin/bash
                     if [ -f .env.ports ]; then
-                      source .env.ports
+                      . .env.ports
                       echo "PostgreSQL 端口: ${POSTGRES_PORT}" > ports-info.log
                       echo "Redis 端口: ${REDIS_PORT}" >> ports-info.log
                       echo "Backend 端口: ${BACKEND_PORT}" >> ports-info.log
@@ -293,7 +294,7 @@ pipeline {
     post {
         always {
             // 测试环境清理
-            sh '''
+            sh '''#!/bin/bash
             docker stop ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
             docker rm ai_ppt_test_postgres ai_ppt_test_redis ai_ppt_test_backend ai_ppt_test_runner 2>/dev/null || true
             docker network rm ai_presentation_default 2>/dev/null || true
