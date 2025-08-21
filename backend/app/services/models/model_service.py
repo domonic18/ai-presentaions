@@ -1,5 +1,5 @@
 """
-AI 模型管理服务
+AI 模型管理服务（按业务域 models 划分）
 
 - 提供模型配置的查询与CRUD
 - 提供可用模型列表与默认模型查询（封装 PresentationAIService）
@@ -21,7 +21,7 @@ from app.utils.crypto import encrypt_string
 logger = get_logger(__name__)
 
 
-class AIModelService:
+class ModelService:
     """AI 模型管理服务"""
 
     async def get_available_models(
@@ -155,5 +155,3 @@ class AIModelService:
     async def delete_model(self, db: AsyncSession, name: str) -> None:
         repo = AIModelRepository(db)
         await repo.delete(name)
-
-

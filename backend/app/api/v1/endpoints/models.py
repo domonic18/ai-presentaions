@@ -17,8 +17,8 @@ from app.models.ai_model import AIModel
 from app.utils.cuid import generate_cuid
 from app.core.config import settings
 from app.utils.crypto import encrypt_string
-from app.services.ai.model_test_service import AIModelTestService
-from app.services.ai.ai_model_service import AIModelService
+from app.services.models.model_test_service import ModelTestService
+from app.services.models.model_service import ModelService
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -30,7 +30,7 @@ async def get_available_models_slash(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取可用AI模型列表 - 带尾部斜杠"""
-    service = AIModelService()
+    service = ModelService()
     return await service.get_available_models(model_type=model_type, current_user_id=str(current_user.id))
 
 
@@ -40,7 +40,7 @@ async def get_available_models_no_slash(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取可用AI模型列表 - 不带尾部斜杠"""
-    service = AIModelService()
+    service = ModelService()
     return await service.get_available_models(model_type=model_type, current_user_id=str(current_user.id))
 
 
@@ -49,7 +49,7 @@ async def get_default_models(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取默认模型配置"""
-    service = AIModelService()
+    service = ModelService()
     return await service.get_default_models(current_user_id=str(current_user.id))
 
 
@@ -64,7 +64,7 @@ async def list_models(
     # 简单的管理员校验
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
-    service = AIModelService()
+    service = ModelService()
     return await service.list_models(db, model_type)
 
 
@@ -76,7 +76,7 @@ async def create_model(
 ):
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
-    service = AIModelService()
+    service = ModelService()
     try:
         return await service.create_model(db, payload)
     except ValueError as e:
@@ -102,7 +102,7 @@ async def get_model(
         operation="get_model"
     )
     
-    service = AIModelService()
+    service = ModelService()
     model = await service.get_model_by_name(db, decoded_name)
     if not model:
         raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
@@ -129,7 +129,7 @@ async def update_model(
         operation="update_model"
     )
     
-    service = AIModelService()
+    service = ModelService()
     updated = await service.update_model(db, decoded_name, payload)
     if not updated:
         raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
@@ -154,7 +154,7 @@ async def delete_model(
         operation="delete_model"
     )
     
-    service = AIModelService()
+    service = ModelService()
     await service.delete_model(db, decoded_name)
     return {"success": True}
 
@@ -180,7 +180,7 @@ async def test_model(
     
     try:
         # 获取模型配置
-        service = AIModelService()
+        service = ModelService()
         model = await service.get_model_by_name(db, decoded_name)
         if not model:
             raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
@@ -189,7 +189,7 @@ async def test_model(
             raise HTTPException(status_code=400, detail="模型已禁用，无法测试")
         
         # 委托给测试服务
-        test_service = AIModelTestService()
+        test_service = ModelTestService()
         test_result = await test_service.test_saved_model(model)
         
         return {
@@ -248,7 +248,7 @@ async def test_model_config(
         payload["api_key"] = api_key
         
         # 委托给服务
-        service = AIModelTestService()
+        service = ModelTestService()
         test_result = await service.test_config(payload)
         
         return {

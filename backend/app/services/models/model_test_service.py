@@ -1,8 +1,8 @@
 """
-AI 模型测试服务
+模型测试服务（按业务域 models 划分）
 
-抽离自路由模块的业务逻辑，避免在路由文件中堆积实现代码。
-提供对已保存模型与临时配置两种测试入口，内部复用统一的测试实现。
+- 为已保存模型与临时配置提供真实联调测试
+- 统一封装不同模型类型（text/image/embedding）的测试逻辑
 """
 
 from typing import Any, Dict, Optional
@@ -13,24 +13,14 @@ from app.models.ai_model import AIModel
 from app.utils.crypto import decrypt_string
 
 
-class AIModelTestService:
-    """AI 模型测试服务"""
+class ModelTestService:
+    """模型测试服务"""
 
     async def test_saved_model(self, model: AIModel) -> Dict[str, Any]:
-        """根据已保存的模型记录执行测试。
-
-        Args:
-            model: 数据库中的 `AIModel` 实例
-
-        Returns:
-            测试结果字典
-        """
         if not model.enabled:
             raise Exception("模型已禁用，无法测试")
-
         if not getattr(model, "encrypted_api_key", None):
             raise Exception("缺少API密钥")
-
         if not settings.models_encryption_key:
             raise Exception("服务端未配置模型加密密钥")
 
@@ -61,10 +51,6 @@ class AIModelTestService:
         raise Exception(f"不支持的模型类型: {model.model_type}")
 
     async def test_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        """根据前端临时配置执行测试（新建模型前的验证）。
-
-        期望字段：model_type, name, base_url, api_key 以及各类型可选参数。
-        """
         model_type = config.get("model_type")
         name = config.get("name") or ""
         base_url = config.get("base_url")
@@ -238,5 +224,3 @@ class AIModelTestService:
             "base_url": base_url,
             "test_successful": dimensions > 0,
         }
-
-
