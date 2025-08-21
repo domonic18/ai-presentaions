@@ -8,9 +8,6 @@ pipeline {
     }
 
     environment {
-        PYTHONDONTWRITEBYTECODE = '1'
-        PIP_DISABLE_PIP_VERSION_CHECK = '1'
-        VENV_PATH = '.venv'
         COMPOSE_FILE = 'docker-compose-test.yml'
         // 测试报告输出目录
         UNIT_REPORT_DIR = 'backend/reports/unit'
@@ -24,27 +21,32 @@ pipeline {
                 echo "=== 环境检查 ==="
                 echo "WORKSPACE: ${WORKSPACE}"
                 echo "Git 分支: ${GIT_BRANCH}"
-                python3 --version || python --version || true
-                pip3 --version || pip --version || true
                 docker --version
                 docker compose version || docker-compose --version || true
                 '''
             }
         }
 
-        stage('安装依赖') {
+        stage('启动测试环境') {
             steps {
                 sh '''
                 set -eux
-                // 创建虚拟环境并安装依赖
-                if [ ! -d "${VENV_PATH}" ]; then
-                  python3 -m venv ${VENV_PATH}
-                fi
-                . ${VENV_PATH}/bin/activate
-                pip install --upgrade pip
-                pip install -r backend/requirements.txt
-                // 确保 pytest 在环境中
-                pip install pytest pytest-cov
+                # 先确保干净环境
+                docker compose -f ${COMPOSE_FILE} down -v --remove-orphans || true
+                # 启动所有服务（postgres/redis/backend/test-runner）
+                docker compose -f ${COMPOSE_FILE} up -d
+
+                echo "等待所有服务健康检查通过..."
+                for i in $(seq 1 120); do
+                  if docker compose -f ${COMPOSE_FILE} ps | grep -q "healthy.*ai_ppt_test_backend"; then
+                    echo "✅ 所有服务健康检查通过"
+                    break
+                  fi
+                  echo "等待服务启动中...(${i}/120)"
+                  sleep 2
+                done
+                # 打印容器状态
+                docker compose -f ${COMPOSE_FILE} ps
                 '''
             }
         }
@@ -53,10 +55,10 @@ pipeline {
             steps {
                 sh '''
                 set -eux
-                . ${VENV_PATH}/bin/activate
+                # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
-                cd backend
-                python -m pytest tests/unit -v -s \
+                # 在 test-runner 容器中执行单元测试
+                docker exec ai_ppt_test_runner python -m pytest tests/unit -v -s \
                   --junitxml=reports/unit/junit.xml -o junit_family=legacy
                 '''
             }
@@ -68,39 +70,16 @@ pipeline {
             }
         }
 
-        stage('启动集成测试环境') {
-            steps {
-                sh '''
-                set -eux
-                // 先确保干净环境
-                docker compose -f ${COMPOSE_FILE} down -v --remove-orphans || true
-                // 启动 postgres/redis/backend
-                docker compose -f ${COMPOSE_FILE} up -d postgres redis backend
 
-                echo "等待后端健康检查通过..."
-                for i in $(seq 1 60); do
-                  if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then
-                    echo "✅ 后端健康检查通过"
-                    break
-                  fi
-                  echo "等待后端启动中...(${i}/60)"
-                  sleep 2
-                done
-                // 打印容器状态与端口映射
-                docker ps --format '{{.Names}} {{.Ports}}'
-                '''
-            }
-        }
 
         stage('接口集成测试') {
             steps {
                 sh '''
                 set -eux
-                . ${VENV_PATH}/bin/activate
+                # 创建报告目录
                 mkdir -p ${INTEGRATION_REPORT_DIR}
-                cd backend
-                // 顺序：在单元测试之后，运行接口测试
-                python -m pytest tests/interface -v -s \
+                # 在 test-runner 容器中执行接口测试
+                docker exec ai_ppt_test_runner python -m pytest tests/interface -v -s \
                   --junitxml=reports/interface/junit.xml -o junit_family=legacy
                 '''
             }

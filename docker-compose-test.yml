@@ -53,6 +53,49 @@ services:
     ports:
       - "8080:8080"
     command: ["python", "main.py"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: ai_ppt_test_runner
+    restart: "no"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ai_ppt_user
+      DB_PASSWORD: ai_ppt_dev_password
+      DB_NAME: ai_ppt_test_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      FRONTEND_URL: http://localhost:3005
+      ENABLE_MLFLOW: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app/backend
+      - ./backend/reports:/app/backend/reports
+    working_dir: /app/backend
+    command: ["tail", "-f", "/dev/null"] # 保持容器运行，等待测试命令
 
 volumes:
   ai_ppt_test_pgdata:
