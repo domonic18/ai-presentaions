@@ -12,6 +12,10 @@ pipeline {
         // 测试报告输出目录
         UNIT_REPORT_DIR = 'backend/reports/unit'
         INTEGRATION_REPORT_DIR = 'backend/reports/interface'
+        // 动态端口分配
+        POSTGRES_PORT = '0'
+        REDIS_PORT = '0'
+        BACKEND_PORT = '0'
     }
 
     stages {
@@ -59,22 +63,30 @@ pipeline {
                   -e POSTGRES_DB=ai_ppt_test_db \
                   -e PGDATA=/var/lib/postgresql/data/pgdata \
                   -v ai_presentation_ai_ppt_test_pgdata:/var/lib/postgresql/data \
-                  -p 5432:5432 \
+                  -p 0:5432 \
                   --health-cmd="pg_isready -U ai_ppt_user -d ai_ppt_test_db" \
                   --health-interval=5s \
                   --health-timeout=5s \
                   --health-retries=10 \
                   postgres:15
                 
+                # 获取 postgres 实际端口
+                POSTGRES_PORT=$(docker port ai_ppt_test_postgres 5432 | cut -d: -f2)
+                echo "PostgreSQL 端口: ${POSTGRES_PORT}"
+                
                 # 启动 redis
                 docker run -d --name ai_ppt_test_redis \
                   --network ai_presentation_default \
-                  -p 6379:6379 \
+                  -p 0:6379 \
                   --health-cmd="redis-cli ping" \
                   --health-interval=5s \
                   --health-timeout=3s \
                   --health-retries=10 \
                   redis:7
+                
+                # 获取 redis 实际端口
+                REDIS_PORT=$(docker port ai_ppt_test_redis 6379 | cut -d: -f2)
+                echo "Redis 端口: ${REDIS_PORT}"
                 
                 # 等待 postgres 和 redis 健康
                 echo "等待 postgres 和 redis 健康检查通过..."
@@ -100,13 +112,17 @@ pipeline {
                   -e REDIS_PORT=6379 \
                   -e FRONTEND_URL=http://localhost:3005 \
                   -e ENABLE_MLFLOW=false \
-                  -p 8080:8080 \
+                  -p 0:8080 \
                   --health-cmd="python -c \\"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\\"" \
                   --health-interval=10s \
                   --health-timeout=5s \
                   --health-retries=5 \
                   --health-start-period=30s \
                   ai_presentation-backend:latest
+                
+                # 获取 backend 实际端口
+                BACKEND_PORT=$(docker port ai_ppt_test_backend 8080 | cut -d: -f2)
+                echo "Backend 端口: ${BACKEND_PORT}"
                 
                 # 等待 backend 健康
                 echo "等待 backend 健康检查通过..."
@@ -139,9 +155,21 @@ pipeline {
                   ai_presentation-backend:latest \
                   tail -f /dev/null
                 
-                # 打印容器状态
+                # 打印容器状态和端口信息
                 echo "=== 容器状态 ==="
                 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+                
+                echo "=== 端口分配信息 ==="
+                echo "PostgreSQL: localhost:${POSTGRES_PORT} -> 5432"
+                echo "Redis: localhost:${REDIS_PORT} -> 6379"
+                echo "Backend: localhost:${BACKEND_PORT} -> 8080"
+                
+                # 验证端口分配
+                if [ -z "${POSTGRES_PORT}" ] || [ -z "${REDIS_PORT}" ] || [ -z "${BACKEND_PORT}" ]; then
+                  echo "❌ 端口分配失败"
+                  exit 1
+                fi
+                echo "✅ 端口分配成功"
                 '''
             }
         }
@@ -182,8 +210,10 @@ pipeline {
                 always {
                     // 收集后端容器日志以便排查
                     sh '''docker logs ai_ppt_test_backend > backend-container.log 2>/dev/null || true'''
+                    // 收集端口信息
+                    sh '''echo "PostgreSQL 端口: ${POSTGRES_PORT}" > ports-info.log && echo "Redis 端口: ${REDIS_PORT}" >> ports-info.log && echo "Backend 端口: ${BACKEND_PORT}" >> ports-info.log'''
                     junit testResults: 'backend/reports/interface/junit.xml', allowEmptyResults: true
-                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log,ports-info.log', allowEmptyArchive: true
                 }
             }
         }
