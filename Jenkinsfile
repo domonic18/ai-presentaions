@@ -192,9 +192,6 @@ pipeline {
                 
                 echo "端口信息已保存到 .env.ports 文件"
                 cat .env.ports
-                
-                # 使用 Jenkins stash 保存端口信息，避免文件残留问题
-                stash includes: '.env.ports', name: 'ports-config'
                 '''
             }
         }
@@ -206,9 +203,8 @@ pipeline {
                 # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
                 
-                # 使用 Jenkins stash 获取端口信息
-                echo "=== 获取端口配置 ==="
-                unstash 'ports-config'
+                # 检查端口配置文件
+                echo "=== 检查端口配置文件 ==="
                 
                 # 读取端口信息
                 if [ -f .env.ports ]; then
@@ -253,9 +249,8 @@ pipeline {
                 # 创建报告目录
                 mkdir -p ${INTEGRATION_REPORT_DIR}
                 
-                # 使用 Jenkins stash 获取端口信息
-                echo "=== 获取端口配置 ==="
-                unstash 'ports-config'
+                # 检查端口配置文件
+                echo "=== 检查端口配置文件 ==="
                 
                 # 读取端口信息
                 if [ -f .env.ports ]; then
