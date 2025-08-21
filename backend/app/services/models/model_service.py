@@ -35,6 +35,13 @@ class ModelService:
             ai_service = PresentationAIService()
             models = ai_service.get_available_models()
 
+            # 清洗 defaults，移除为 None 或非字符串的值，避免接口返回 None 触发断言
+            if isinstance(models, dict) and isinstance(models.get("defaults"), dict):
+                cleaned_defaults: Dict[str, str] = {
+                    k: v for k, v in models["defaults"].items() if isinstance(v, str) and v
+                }
+                models["defaults"] = cleaned_defaults
+
             if model_type:
                 if model_type == "text":
                     filtered = models.get("text_models", [])
@@ -88,7 +95,11 @@ class ModelService:
         try:
             ai_service = PresentationAIService()
             models = ai_service.get_available_models()
-            defaults = models.get("defaults", {})
+            # 仅返回有效的字符串默认值
+            raw_defaults = models.get("defaults", {}) if isinstance(models, dict) else {}
+            defaults: Dict[str, str] = {
+                k: v for k, v in raw_defaults.items() if isinstance(v, str) and v
+            }
             logger.info(
                 message="获取默认模型配置",
                 extra_data={"defaults": defaults},
