@@ -52,6 +52,10 @@ pipeline {
                 docker network rm ai_presentation_default 2>/dev/null || true
                 docker volume rm ai_presentation_ai_ppt_test_pgdata 2>/dev/null || true
                 
+                # 清理可能存在的旧配置文件
+                rm -f .env.ports
+                echo "已清理旧的端口配置文件"
+                
                 # 创建网络
                 docker network create ai_presentation_default
                 
@@ -175,6 +179,22 @@ pipeline {
                   exit 1
                 fi
                 echo "✅ 端口分配成功"
+                
+                # 保存端口信息到文件，供后续阶段使用
+                echo "POSTGRES_PORT=${POSTGRES_PORT}" > .env.ports
+                echo "REDIS_PORT=${REDIS_PORT}" >> .env.ports
+                echo "BACKEND_PORT=${BACKEND_PORT}" >> .env.ports
+                echo "TEST_SERVER_URL=http://localhost:${BACKEND_PORT}" >> .env.ports
+                echo "TEST_DB_HOST=localhost" >> .env.ports
+                echo "TEST_DB_PORT=${POSTGRES_PORT}" >> .env.ports
+                echo "TEST_REDIS_HOST=localhost" >> .env.ports
+                echo "TEST_REDIS_PORT=${REDIS_PORT}" >> .env.ports
+                
+                echo "端口信息已保存到 .env.ports 文件"
+                cat .env.ports
+                
+                # 使用 Jenkins stash 保存端口信息，避免文件残留问题
+                stash includes: '.env.ports', name: 'ports-config'
                 '''
             }
         }
@@ -185,6 +205,20 @@ pipeline {
                 set -eux
                 # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
+                
+                # 使用 Jenkins stash 获取端口信息
+                echo "=== 获取端口配置 ==="
+                unstash 'ports-config'
+                
+                # 读取端口信息
+                if [ -f .env.ports ]; then
+                  echo "=== 读取端口信息 ==="
+                  cat .env.ports
+                  source .env.ports
+                else
+                  echo "❌ 端口信息文件 .env.ports 不存在"
+                  exit 1
+                fi
                 
                 # 调试：检查环境变量
                 echo "=== 调试信息 ==="
@@ -218,6 +252,21 @@ pipeline {
                 set -eux
                 # 创建报告目录
                 mkdir -p ${INTEGRATION_REPORT_DIR}
+                
+                # 使用 Jenkins stash 获取端口信息
+                echo "=== 获取端口配置 ==="
+                unstash 'ports-config'
+                
+                # 读取端口信息
+                if [ -f .env.ports ]; then
+                  echo "=== 读取端口信息 ==="
+                  cat .env.ports
+                  source .env.ports
+                else
+                  echo "❌ 端口信息文件 .env.ports 不存在"
+                  exit 1
+                fi
+                
                 # 在 test-runner 容器中执行接口测试
                 docker exec ai_ppt_test_runner python -m pytest tests/interface -v -s \
                   --junitxml=reports/interface/junit.xml -o junit_family=legacy
@@ -228,9 +277,19 @@ pipeline {
                     // 收集后端容器日志以便排查
                     sh '''docker logs ai_ppt_test_backend > backend-container.log 2>/dev/null || true'''
                     // 收集端口信息
-                    sh '''echo "PostgreSQL 端口: ${POSTGRES_PORT}" > ports-info.log && echo "Redis 端口: ${REDIS_PORT}" >> ports-info.log && echo "Backend 端口: ${BACKEND_PORT}" >> ports-info.log'''
+                    sh '''
+                    if [ -f .env.ports ]; then
+                      source .env.ports
+                      echo "PostgreSQL 端口: ${POSTGRES_PORT}" > ports-info.log
+                      echo "Redis 端口: ${REDIS_PORT}" >> ports-info.log
+                      echo "Backend 端口: ${BACKEND_PORT}" >> ports-info.log
+                      echo "测试服务器: ${TEST_SERVER_URL}" >> ports-info.log
+                    else
+                      echo "端口信息文件不存在" > ports-info.log
+                    fi
+                    '''
                     junit testResults: 'backend/reports/interface/junit.xml', allowEmptyResults: true
-                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log,ports-info.log', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log,ports-info.log,.env.ports', allowEmptyArchive: true
                 }
             }
         }
