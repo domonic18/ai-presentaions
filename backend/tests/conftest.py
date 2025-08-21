@@ -16,8 +16,8 @@ from app.core.config import settings
 from tests.utils.database_utils import create_test_database, setup_test_database, truncate_test_tables
 
 
-# 测试服务器配置
-TEST_SERVER_URL = "http://localhost:8080"
+# 测试服务器配置 - 支持环境变量覆盖
+TEST_SERVER_URL = os.environ.get("TEST_SERVER_URL", "http://localhost:8080")
 TEST_API_BASE = f"{TEST_SERVER_URL}/api/v1"
 
 # 强制使用测试数据库
