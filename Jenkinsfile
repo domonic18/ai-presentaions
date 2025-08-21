@@ -149,6 +149,11 @@ pipeline {
                   -e ENABLE_MLFLOW=false \
                   -e PYTHONDONTWRITEBYTECODE=1 \
                   -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+                  -e TEST_SERVER_URL=http://localhost:${BACKEND_PORT} \
+                  -e TEST_DB_HOST=localhost \
+                  -e TEST_DB_PORT=${POSTGRES_PORT} \
+                  -e TEST_REDIS_HOST=localhost \
+                  -e TEST_REDIS_PORT=${REDIS_PORT} \
                   -v ${WORKSPACE}/backend:/app/backend \
                   -v ${WORKSPACE}/backend/reports:/app/backend/reports \
                   -w /app/backend \
@@ -180,6 +185,18 @@ pipeline {
                 set -eux
                 # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
+                
+                # 调试：检查环境变量
+                echo "=== 调试信息 ==="
+                echo "TEST_SERVER_URL: ${TEST_SERVER_URL}"
+                echo "POSTGRES_PORT: ${POSTGRES_PORT}"
+                echo "REDIS_PORT: ${REDIS_PORT}"
+                echo "BACKEND_PORT: ${BACKEND_PORT}"
+                
+                # 调试：检查容器内环境变量
+                echo "=== 容器内环境变量 ==="
+                docker exec ai_ppt_test_runner env | grep -E "(TEST_|DB_|REDIS_)" | sort
+                
                 # 在 test-runner 容器中执行单元测试
                 docker exec ai_ppt_test_runner python -m pytest tests/unit -v -s \
                   --junitxml=reports/unit/junit.xml -o junit_family=legacy
