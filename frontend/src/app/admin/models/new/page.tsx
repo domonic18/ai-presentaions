@@ -21,6 +21,35 @@ import { useEffect, useState } from "react";
 
 type ModelType = "text" | "image" | "embedding";
 
+interface TestResult {
+  type: string;
+  test_prompt?: string;
+  response?: string;
+  latency_ms: number;
+  tokens_used?: number;
+  temperature?: number;
+  max_tokens?: number;
+  model_name?: string;
+  base_url?: string;
+  test_successful?: boolean;
+  status?: string;
+  image_size?: string;
+  quality?: string;
+  image_url?: string;
+  test_text?: string;
+  embedding_dimensions?: number;
+  similarity_score?: number;
+}
+
+interface TestResponse {
+  success: boolean;
+  message: string;
+  model_type: string;
+  provider: string;
+  base_url?: string;
+  test_result: TestResult;
+}
+
 interface AIModelCreate {
   model_type: ModelType;
   name?: string;
@@ -238,6 +267,10 @@ export default function NewModelPage() {
       alert("请填写必填字段");
       return;
     }
+    if (!form.api_key || !form.api_key.trim()) {
+      alert("测试需要提供 API Key，请在表单中填写后重试。");
+      return;
+    }
 
     setTesting(true);
     try {
@@ -245,8 +278,10 @@ export default function NewModelPage() {
 
       const testData = {
         model_type: form.model_type,
+        name: form.name, // 添加模型名称
         provider: form.provider,
         base_url: form.base_url,
+        api_key: form.api_key, // 添加API密钥
         temperature: form.temperature ?? 0.3,
         max_tokens: form.max_tokens ?? 8192,
         quality: form.quality,
@@ -261,9 +296,56 @@ export default function NewModelPage() {
 
       if (res.ok) {
         const responseData: unknown = await res.json();
-        alert(
-          `模型测试成功！\n\n测试结果：\n${JSON.stringify(responseData, null, 2)}`
-        );
+        const data =
+          typeof responseData === "object" && responseData !== null
+            ? (responseData as TestResponse)
+            : undefined;
+
+        if (!data || !data.success) {
+          const reason =
+            data?.test_result && typeof data.test_result === "object"
+              ? (data.test_result as TestResult)
+              : undefined;
+          const detail = reason?.response || reason?.status || "测试未通过";
+          alert(`模型测试失败: ${detail}`);
+          return;
+        }
+
+        // 格式化测试结果显示
+        let testMessage = "🎉 模型测试成功！\n\n";
+        testMessage += `✅ 模型类型: ${data.model_type}\n`;
+        testMessage += `✅ 提供商: ${data.provider}\n`;
+        if (data.base_url) {
+          testMessage += `✅ Base URL: ${data.base_url}\n`;
+        }
+
+        const result = data.test_result;
+        if (result) {
+          if (result.type === "text") {
+            testMessage += `✅ 响应延迟: ${result.latency_ms}ms\n`;
+            if (result.tokens_used) {
+              testMessage += `✅ 使用Token: ${result.tokens_used}\n`;
+            }
+            if (result.response) {
+              testMessage += `✅ 测试响应: ${result.response}\n`;
+            }
+          } else if (result.type === "image") {
+            testMessage += `✅ 响应延迟: ${result.latency_ms}ms\n`;
+            if (result.image_size) {
+              testMessage += `✅ 图像尺寸: ${result.image_size}\n`;
+            }
+            if (result.quality) {
+              testMessage += `✅ 图像质量: ${result.quality}\n`;
+            }
+          } else if (result.type === "embedding") {
+            testMessage += `✅ 响应延迟: ${result.latency_ms}ms\n`;
+            if (result.embedding_dimensions) {
+              testMessage += `✅ 向量维度: ${result.embedding_dimensions}\n`;
+            }
+          }
+        }
+
+        alert(testMessage);
       } else {
         const errorData: unknown = await res.json();
         const errorMessage =
@@ -421,7 +503,7 @@ export default function NewModelPage() {
                 type="password"
                 value={form.api_key ?? ""}
                 onChange={(e) => setForm({ ...form, api_key: e.target.value })}
-                placeholder="留空则使用环境变量中的默认密钥"
+                placeholder="请输入模型服务商提供的 API Key"
                 className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-600"
                 autoComplete="new-password"
               />
