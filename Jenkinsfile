@@ -12,10 +12,6 @@ pipeline {
         // 测试报告输出目录
         UNIT_REPORT_DIR = 'backend/reports/unit'
         INTEGRATION_REPORT_DIR = 'backend/reports/interface'
-        // 动态端口分配
-        POSTGRES_PORT = '0'
-        REDIS_PORT = '0'
-        BACKEND_PORT = '0'
     }
 
     stages {
@@ -67,30 +63,20 @@ pipeline {
                   -e POSTGRES_DB=ai_ppt_test_db \
                   -e PGDATA=/var/lib/postgresql/data/pgdata \
                   -v ai_presentation_ai_ppt_test_pgdata:/var/lib/postgresql/data \
-                  -p 0:5432 \
                   --health-cmd="pg_isready -U ai_ppt_user -d ai_ppt_test_db" \
                   --health-interval=5s \
                   --health-timeout=5s \
                   --health-retries=10 \
                   postgres:15
                 
-                # 获取 postgres 实际端口
-                POSTGRES_PORT=$(docker port ai_ppt_test_postgres 5432 | cut -d: -f2)
-                echo "PostgreSQL 端口: ${POSTGRES_PORT}"
-                
                 # 启动 redis
                 docker run -d --name ai_ppt_test_redis \
                   --network ai_presentation_default \
-                  -p 0:6379 \
                   --health-cmd="redis-cli ping" \
                   --health-interval=5s \
                   --health-timeout=3s \
                   --health-retries=10 \
                   redis:7
-                
-                # 获取 redis 实际端口
-                REDIS_PORT=$(docker port ai_ppt_test_redis 6379 | cut -d: -f2)
-                echo "Redis 端口: ${REDIS_PORT}"
                 
                 # 等待 postgres 和 redis 健康
                 echo "等待 postgres 和 redis 健康检查通过..."
@@ -116,22 +102,12 @@ pipeline {
                   -e REDIS_PORT=6379 \
                   -e FRONTEND_URL=http://localhost:3005 \
                   -e ENABLE_MLFLOW=false \
-                  -p 0:8080 \
-                  --health-cmd="python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\"" \
-                  --health-interval=10s \
-                  --health-timeout=5s \
-                  --health-retries=5 \
-                  --health-start-period=30s \
                   ai_presentation-backend:latest
-                
-                # 获取 backend 实际端口
-                BACKEND_PORT=$(docker port ai_ppt_test_backend 8080 | cut -d: -f2)
-                echo "Backend 端口: ${BACKEND_PORT}"
                 
                 # 等待 backend 健康
                 echo "等待 backend 健康检查通过..."
                 for i in $(seq 1 60); do
-                  if docker inspect ai_ppt_test_backend | grep -q '"Status": "healthy"'; then
+                  if docker exec ai_ppt_test_backend python -c 'import urllib.request; urllib.request.urlopen("http://localhost:8080/health")' >/dev/null 2>&1; then
                     echo "✅ backend 健康检查通过"
                     break
                   fi
@@ -168,30 +144,7 @@ pipeline {
                 echo "=== 容器状态 ==="
                 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
                 
-                echo "=== 端口分配信息 ==="
-                echo "PostgreSQL: localhost:${POSTGRES_PORT} -> 5432"
-                echo "Redis: localhost:${REDIS_PORT} -> 6379"
-                echo "Backend: localhost:${BACKEND_PORT} -> 8080"
-                
-                # 验证端口分配
-                if [ -z "${POSTGRES_PORT}" ] || [ -z "${REDIS_PORT}" ] || [ -z "${BACKEND_PORT}" ]; then
-                  echo "❌ 端口分配失败"
-                  exit 1
-                fi
-                echo "✅ 端口分配成功"
-                
-                # 保存端口信息到文件，供后续阶段使用（TEST_SERVER_URL 使用容器内地址）
-                echo "POSTGRES_PORT=${POSTGRES_PORT}" > .env.ports
-                echo "REDIS_PORT=${REDIS_PORT}" >> .env.ports
-                echo "BACKEND_PORT=${BACKEND_PORT}" >> .env.ports
-                echo "TEST_SERVER_URL=http://ai_ppt_test_backend:8080" >> .env.ports
-                echo "TEST_DB_HOST=localhost" >> .env.ports
-                echo "TEST_DB_PORT=${POSTGRES_PORT}" >> .env.ports
-                echo "TEST_REDIS_HOST=localhost" >> .env.ports
-                echo "TEST_REDIS_PORT=${REDIS_PORT}" >> .env.ports
-                
-                echo "端口信息已保存到 .env.ports 文件"
-                cat .env.ports
+                echo "✅ 服务容器已启动"
                 '''
             }
         }
@@ -203,29 +156,9 @@ pipeline {
                 # 创建报告目录
                 mkdir -p ${UNIT_REPORT_DIR}
                 
-                # 检查端口配置文件
-                echo "=== 检查端口配置文件 ==="
-                
-                # 读取端口信息
-                if [ -f .env.ports ]; then
-                  echo "=== 读取端口信息 ==="
-                  cat .env.ports
-                  . .env.ports
-                else
-                  echo "❌ 端口信息文件 .env.ports 不存在"
-                  exit 1
-                fi
-                
-                # 调试：检查环境变量
-                echo "=== 调试信息 ==="
-                echo "TEST_SERVER_URL: ${TEST_SERVER_URL}"
-                echo "POSTGRES_PORT: ${POSTGRES_PORT}"
-                echo "REDIS_PORT: ${REDIS_PORT}"
-                echo "BACKEND_PORT: ${BACKEND_PORT}"
-                
                 # 调试：检查容器内环境变量
-                echo "=== 容器内环境变量 ==="
-                docker exec ai_ppt_test_runner env | grep -E "(TEST_|DB_|REDIS_)" | sort
+                echo "=== 容器内环境变量（关键项） ==="
+                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_)" | sort
                 
                 # 在 test-runner 容器中执行单元测试
                 docker exec ai_ppt_test_runner python -m pytest tests/unit -v -s \
@@ -249,18 +182,9 @@ pipeline {
                 # 创建报告目录
                 mkdir -p ${INTEGRATION_REPORT_DIR}
                 
-                # 检查端口配置文件
-                echo "=== 检查端口配置文件 ==="
-                
-                # 读取端口信息
-                if [ -f .env.ports ]; then
-                  echo "=== 读取端口信息 ==="
-                  cat .env.ports
-                  . .env.ports
-                else
-                  echo "❌ 端口信息文件 .env.ports 不存在"
-                  exit 1
-                fi
+                # 调试：检查容器内环境变量
+                echo "=== 容器内环境变量（关键项） ==="
+                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_)" | sort
                 
                 # 在 test-runner 容器中执行接口测试
                 docker exec ai_ppt_test_runner python -m pytest tests/interface -v -s \
@@ -272,20 +196,8 @@ pipeline {
                     // 收集后端容器日志以便排查
                     sh '''#!/bin/bash
                     docker logs ai_ppt_test_backend > backend-container.log 2>/dev/null || true'''
-                    // 收集端口信息
-                    sh '''#!/bin/bash
-                    if [ -f .env.ports ]; then
-                      . .env.ports
-                      echo "PostgreSQL 端口: ${POSTGRES_PORT}" > ports-info.log
-                      echo "Redis 端口: ${REDIS_PORT}" >> ports-info.log
-                      echo "Backend 端口: ${BACKEND_PORT}" >> ports-info.log
-                      echo "测试服务器: ${TEST_SERVER_URL}" >> ports-info.log
-                    else
-                      echo "端口信息文件不存在" > ports-info.log
-                    fi
-                    '''
                     junit testResults: 'backend/reports/interface/junit.xml', allowEmptyResults: true
-                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log,ports-info.log,.env.ports', allowEmptyArchive: true
+                    archiveArtifacts artifacts: 'backend/reports/interface/**/*.xml,backend-container.log', allowEmptyArchive: true
                 }
             }
         }
