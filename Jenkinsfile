@@ -13,7 +13,7 @@ pipeline {
         PIP_DISABLE_PIP_VERSION_CHECK = '1'
         VENV_PATH = '.venv'
         COMPOSE_FILE = 'docker-compose-test.yml'
-        # 测试报告输出目录
+        // 测试报告输出目录
         UNIT_REPORT_DIR = 'backend/reports/unit'
         INTEGRATION_REPORT_DIR = 'backend/reports/interface'
     }
@@ -37,14 +37,14 @@ pipeline {
             steps {
                 sh '''
                 set -eux
-                # 创建虚拟环境并安装依赖
+                // 创建虚拟环境并安装依赖
                 if [ ! -d "${VENV_PATH}" ]; then
                   python3 -m venv ${VENV_PATH}
                 fi
                 . ${VENV_PATH}/bin/activate
                 pip install --upgrade pip
                 pip install -r backend/requirements.txt
-                # 确保 pytest 在环境中
+                // 确保 pytest 在环境中
                 pip install pytest pytest-cov
                 '''
             }
@@ -73,9 +73,9 @@ pipeline {
             steps {
                 sh '''
                 set -eux
-                # 先确保干净环境
+                // 先确保干净环境
                 docker compose -f ${COMPOSE_FILE} down -v --remove-orphans || true
-                # 启动 postgres/redis/backend
+                // 启动 postgres/redis/backend
                 docker compose -f ${COMPOSE_FILE} up -d postgres redis backend
 
                 echo "等待后端健康检查通过..."
@@ -87,7 +87,7 @@ pipeline {
                   echo "等待后端启动中...(${i}/60)"
                   sleep 2
                 done
-                # 打印容器状态与端口映射
+                // 打印容器状态与端口映射
                 docker ps --format '{{.Names}} {{.Ports}}'
                 '''
             }
@@ -100,7 +100,7 @@ pipeline {
                 . ${VENV_PATH}/bin/activate
                 mkdir -p ${INTEGRATION_REPORT_DIR}
                 cd backend
-                # 顺序：在单元测试之后，运行接口测试
+                // 顺序：在单元测试之后，运行接口测试
                 python -m pytest tests/interface -v -s \
                   --junitxml=reports/interface/junit.xml -o junit_family=legacy
                 '''
