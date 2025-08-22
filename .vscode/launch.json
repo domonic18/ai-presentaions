@@ -57,7 +57,6 @@
             "skipFiles": [
                 "<node_internals>/**"
             ],
-            "envFile": "${workspaceFolder}/config/.env.develop"
         },
         {
             "name": "Celery: 启动并调试Worker",
