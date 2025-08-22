@@ -18,9 +18,8 @@ class ImageGenerator(BaseAIClient):
     """图片生成器 - 使用MLflow官方推荐的追踪方式"""
     
     def __init__(self):
-        super().__init__()
-        from app.prompts import get_prompt_manager
-        self.prompt_manager = get_prompt_manager()
+        # 初始化父类
+        BaseAIClient.__init__(self)
     
     @mlflow.trace(span_type=SpanType.CHAIN)
     async def generate_image(
@@ -33,7 +32,7 @@ class ImageGenerator(BaseAIClient):
         width: Optional[int] = None,
         height: Optional[int] = None,
         style: Optional[str] = None,
-        **kwargs  # 接受其他可能的参数
+        **_  # 接受其他可能的参数，但不使用
     ) -> Optional[str]:
         """生成图片 - 使用MLflow官方推荐的追踪方式"""
         
@@ -62,10 +61,14 @@ class ImageGenerator(BaseAIClient):
         )
         
         # 获取模型配置
-        model_config = (
-            self.get_image_model_by_name(model_name) 
-            if model_name else self.default_image_model
-        )
+        # 使用BaseAIClient的方法获取模型配置
+        from app.services.common.client import BaseAIClient
+        ai_client = BaseAIClient()
+        if model_name:
+            model_config = ai_client.get_image_model_by_name(model_name)
+        else:
+            # 使用默认模型
+            model_config = ai_client.image_models[0] if ai_client.image_models else None
         
         if not model_config:
             mlflow.set_tag("error", "no_model_config")
@@ -107,7 +110,7 @@ class ImageGenerator(BaseAIClient):
             
             return image_url
             
-        except Exception as e:
+        except (RuntimeError, ValueError, TypeError, ConnectionError) as e:
             # 记录错误
             mlflow.set_tag("error", str(e))
             mlflow.set_tag("success", "false")
@@ -135,7 +138,9 @@ class ImageGenerator(BaseAIClient):
         mlflow.set_tag("theme", theme_prompt or "professional business presentation")
         
         # 使用prompt管理器优化图片提示词
-        enhanced_prompt = self.prompt_manager.render_user_prompt(
+        from app.prompts import get_prompt_manager
+        prompt_manager = get_prompt_manager()
+        enhanced_prompt = prompt_manager.render_user_prompt(
             "image", "image_generation",
             image_prompt=image_prompt,
             theme_prompt=theme_prompt or "professional business presentation"
@@ -190,7 +195,7 @@ class ImageGenerator(BaseAIClient):
             
             return image_url
             
-        except Exception as e:
+        except (RuntimeError, ValueError, TypeError, ConnectionError) as e:
             # 记录API调用错误
             mlflow.set_tag("api_error", str(e)[:200])
             mlflow.set_tag("api_call_success", "false")
