@@ -8,7 +8,7 @@ from .user import UserService
 from .document import BaseDocumentService
 from .presentation import PresentationService
 from .favorite import FavoriteDocumentService
-from .generation import GenerationService
+from .generation.service import GenerationService
 
 # 图片服务模块
 from .image import GeneratedImageService, ImageStorageService, image_storage_service

@@ -5,12 +5,12 @@
 from typing import Dict, Any, List, Optional
 from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
-from .base_generator import BaseGenerator
+from .text_generator import TextGenerator
 
 logger = get_logger(__name__)
 
 
-class OutlineGenerator(BaseGenerator):
+class OutlineGenerator(TextGenerator):
     """幻灯片大纲生成器"""
     
     async def generate(
@@ -27,34 +27,6 @@ class OutlineGenerator(BaseGenerator):
                 "title": request.title
             }
         )
-        
-        # 获取模型配置
-        model_config = (
-            self.get_text_model_by_name(model_name) 
-            if model_name else self.default_text_model
-        )
-        
-        # 添加详细的调试信息
-        logger.info(
-            message="大纲生成器模型配置状态",
-            extra_data={
-                "requested_model": model_name,
-                "found_model": model_config.name if model_config else None,
-                "default_model": self.default_text_model.name if self.default_text_model else None,
-                "available_models": [m.name for m in self.text_models],
-                "total_models": len(self.text_models)
-            },
-            operation="outline_generator_model_debug"
-        )
-        
-        if not model_config:
-            error_msg = f"没有可用的文本生成模型配置。请求的模型: {model_name}, 可用模型: {[m.name for m in self.text_models]}"
-            logger.error(
-                message=error_msg,
-                extra_data={"requested_model": model_name},
-                operation="outline_generator_no_model"
-            )
-            raise ValueError(error_msg)
         
         # 渲染提示词
         system_prompt = self.prompt_manager.render_system_prompt(
@@ -78,11 +50,11 @@ class OutlineGenerator(BaseGenerator):
         temperature = template_config.get('temperature', 0.7)
         max_tokens = template_config.get('max_tokens', 1000)
         
-        # 调用AI模型
+        # 调用AI模型 - 使用优化后的方法，不再需要传递model_config
         response_text = await self._call_ai_model(
-            model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            model_name=model_name,
             temperature=temperature,
             max_tokens=max_tokens
         )
@@ -130,4 +102,4 @@ class OutlineGenerator(BaseGenerator):
                 operation="parse_outline_error",
                 exception=e
             )
-            raise ValueError(f"解析大纲响应失败: {str(e)}") from e 
+            raise ValueError(f"解析大纲响应失败: {str(e)}") from e

@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import get_logger
 
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.services.ai.generators.outline_generator import OutlineGenerator
-from app.services.ai.generators.slide_generator import SlideGenerator
-from app.services.ai.generators.image_generator import ImageGenerator
+from app.services.generation.outline_generator import OutlineGenerator
+from app.services.generation.slide_generator import SlideGenerator
+from app.services.generation.image_generator import ImageGenerator
 
 logger = get_logger(__name__)
 
@@ -69,41 +69,16 @@ class GenerationService:
             outline_formatted = "\n\n".join(outline)
             slide_count = len(outline)
             
-            # 🔍 修改模型配置获取逻辑 - 优先使用用户指定的模型
-            if model:
-                # 使用用户指定的模型
-                model_config = self.slide_generator.get_text_model_by_name(model)
-                if not model_config:
-                    logger.warning(
-                        message=f"用户指定的模型 '{model}' 不可用，fallback到默认模型",
-                        extra_data={"requested_model": model},
-                        user_id=user_id,
-                        operation="model_fallback"
-                    )
-                    model_config = self.slide_generator.default_text_model
-            else:
-                # 没有指定模型，使用默认模型
-                logger.info(
-                    message="未指定模型，使用默认模型",
-                    user_id=user_id,
-                    operation="use_default_model"
-                )
-                model_config = self.slide_generator.default_text_model
-            
-            if not model_config:
-                raise ValueError("没有可用的文本生成模型配置")
-            
-            # 🔍 添加调试信息 - 记录实际使用的模型
-            actual_model_name = model_config.name
+            # 确定使用的模型名称
+            model_to_use = model if model else None
             logger.info(
-                message=f"实际使用的模型: {actual_model_name}",
+                message=f"准备使用模型: {model_to_use or '默认模型'}",
                 extra_data={
-                    "actual_model": actual_model_name,
                     "requested_model": model,
-                    "model_provider": model_config.provider
+                    "model_source": "用户指定" if model else "系统默认"
                 },
                 user_id=user_id,
-                operation="model_selection_final"
+                operation="model_selection"
             )
             
             # 渲染prompt模板
@@ -130,9 +105,9 @@ class GenerationService:
             
             # 调用AI模型生成内容
             response_text = await self.slide_generator._call_ai_model(
-                model_config=model_config,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
+                model_name=model_to_use,
                 temperature=temperature,
                 max_tokens=max_tokens
             )
@@ -149,7 +124,7 @@ class GenerationService:
                 message="XML幻灯片内容生成成功",
                 extra_data={
                     "response_length": len(response_text) if response_text else 0,
-                    "model_used": actual_model_name
+                    "model_used": model_to_use or "默认模型"
                 },
                 user_id=user_id,
                 operation="slides_xml_generation_success"
@@ -205,41 +180,16 @@ class GenerationService:
         )
         
         try:
-            # 🔍 修改模型配置获取逻辑 - 优先使用用户指定的模型
-            if model:
-                # 使用用户指定的模型
-                model_config = self.outline_generator.get_text_model_by_name(model)
-                if not model_config:
-                    logger.warning(
-                        message=f"用户指定的模型 '{model}' 不可用，fallback到默认模型",
-                        extra_data={"requested_model": model},
-                        user_id=user_id,
-                        operation="model_fallback"
-                    )
-                    model_config = self.outline_generator.default_text_model
-            else:
-                # 没有指定模型，使用默认模型
-                logger.info(
-                    message="未指定模型，使用默认模型",
-                    user_id=user_id,
-                    operation="use_default_model"
-                )
-                model_config = self.outline_generator.default_text_model
-                
-            if not model_config:
-                raise ValueError("没有可用的文本生成模型配置")
-            
-            # 🔍 添加调试信息 - 记录实际使用的模型
-            actual_model_name = model_config.name
+            # 确定使用的模型名称
+            model_to_use = model if model else None
             logger.info(
-                message=f"实际使用的模型: {actual_model_name}",
+                message=f"准备使用模型: {model_to_use or '默认模型'}",
                 extra_data={
-                    "actual_model": actual_model_name,
                     "requested_model": model,
-                    "model_provider": model_config.provider
+                    "model_source": "用户指定" if model else "系统默认"
                 },
                 user_id=user_id,
-                operation="model_selection_final"
+                operation="model_selection"
             )
             
             # 渲染prompt模板
@@ -264,9 +214,9 @@ class GenerationService:
             
             # 调用AI模型生成内容
             response_text = await self.outline_generator._call_ai_model(
-                model_config=model_config,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
+                model_name=model_to_use,
                 temperature=temperature,
                 max_tokens=max_tokens
             )
@@ -283,7 +233,7 @@ class GenerationService:
                 message="Markdown大纲生成成功",
                 extra_data={
                     "response_length": len(response_text) if response_text else 0,
-                    "model_used": actual_model_name
+                    "model_used": model_to_use or "默认模型"
                 },
                 user_id=user_id,
                 operation="outline_markdown_generation_success"

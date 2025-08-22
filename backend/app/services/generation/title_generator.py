@@ -5,12 +5,12 @@
 from typing import Optional, List, Dict, Any
 from app.core.logging import get_logger
 from app.services.presentation import PresentationService
-from .base_generator import BaseGenerator
+from .text_generator import TextGenerator
 
 logger = get_logger(__name__)
 
 
-class TitleGenerator(BaseGenerator):
+class TitleGenerator(TextGenerator):
     """标题生成器"""
 
     async def generate_title_from_content(
@@ -28,15 +28,6 @@ class TitleGenerator(BaseGenerator):
                 "language": language
             }
         )
-
-        # 获取模型配置
-        model_config = (
-            self.get_text_model_by_name(model_name)
-            if model_name else self.default_text_model
-        )
-
-        if not model_config:
-            raise ValueError("没有可用的文本生成模型配置")
 
         # 使用prompt模板渲染提示词
         system_prompt = self.prompt_manager.render_system_prompt(
@@ -57,11 +48,11 @@ class TitleGenerator(BaseGenerator):
         temperature = template_config.get('temperature', 0.8)
         max_tokens = template_config.get('max_tokens', 100)
 
-        # 调用AI模型
+        # 调用AI模型 - 使用优化后的方法，不再需要传递model_config
         response_text = await self._call_ai_model(
-            model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            model_name=model_name,
             temperature=temperature,
             max_tokens=max_tokens
         )
@@ -87,7 +78,7 @@ class TitleGenerator(BaseGenerator):
     ) -> List[str]:
         """生成多个候选标题"""
         titles = []
-        for i in range(count):
+        for _ in range(count):
             title = await self.generate_title_from_content(content, model_name, language)
             titles.append(title)
         return titles
@@ -116,15 +107,6 @@ class TitleGenerator(BaseGenerator):
             raise ValueError("演示文稿不存在")
         
         slides = await presentation_service.get_slides(presentation_id)
-
-        # 获取模型配置
-        model_config = (
-            self.get_text_model_by_name(model_name)
-            if model_name else self.default_text_model
-        )
-
-        if not model_config:
-            raise ValueError("没有可用的文本生成模型配置")
 
         # 渲染提示词
         system_prompt = self.prompt_manager.render_system_prompt(
@@ -159,11 +141,11 @@ class TitleGenerator(BaseGenerator):
         temperature = template_config.get('temperature', 0.7)
         max_tokens = template_config.get('max_tokens', 1000)
 
-        # 调用AI模型
+        # 调用AI模型 - 使用优化后的方法，不再需要传递model_config
         response_text = await self._call_ai_model(
-            model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            model_name=model_name,
             temperature=temperature,
             max_tokens=max_tokens
         )
@@ -201,7 +183,7 @@ class TitleGenerator(BaseGenerator):
 
             return result
 
-        except Exception as e:
+        except (ValueError, TypeError, KeyError) as e:
             # 如果解析失败，返回fallback结果
             logger.warning(
                 message="标题生成解析失败，使用fallback",

@@ -10,7 +10,10 @@ from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
 from app.services.common.client import BaseAIClient
 from app.services.common.types import StatusEvent, SlideContentEvent, CompleteEvent, ErrorEvent
-from .generators import OutlineGenerator, SlideGenerator, ImageGenerator, TitleGenerator
+from app.services.generation.outline_generator import OutlineGenerator
+from app.services.generation.slide_generator import SlideGenerator
+from app.services.generation.image_generator import ImageGenerator
+from app.services.generation.title_generator import TitleGenerator
 
 logger = get_logger(__name__)
 

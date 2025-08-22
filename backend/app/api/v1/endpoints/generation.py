@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
 from app.models.user import User
-from app.services.generation import GenerationService
+from app.services.generation.service import GenerationService
 
 router = APIRouter()
 logger = get_logger(__name__)

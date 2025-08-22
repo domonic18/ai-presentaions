@@ -5,12 +5,12 @@
 from typing import Dict, Any, List, Optional
 from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
-from .base_generator import BaseGenerator
+from .text_generator import TextGenerator
 
 logger = get_logger(__name__)
 
 
-class SlideGenerator(BaseGenerator):
+class SlideGenerator(TextGenerator):
     """幻灯片内容生成器"""
     
     async def generate_slide_content(
@@ -25,15 +25,6 @@ class SlideGenerator(BaseGenerator):
             raise ValueError(f"幻灯片索引 {slide_index} 超出大纲范围")
         
         slide_outline = outline[slide_index]
-        
-        # 获取模型配置
-        model_config = (
-            self.get_text_model_by_name(model_name) 
-            if model_name else self.default_text_model
-        )
-        
-        if not model_config:
-            raise ValueError("没有可用的文本生成模型配置")
         
         # 渲染提示词
         system_prompt = self.prompt_manager.render_system_prompt(
@@ -58,11 +49,11 @@ class SlideGenerator(BaseGenerator):
         temperature = template_config.get('temperature', 0.7)
         max_tokens = template_config.get('max_tokens', 800)
         
-        # 调用AI模型
+        # 调用AI模型 - 使用优化后的方法，不再需要传递model_config
         response_text = await self._call_ai_model(
-            model_config=model_config,
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            model_name=model_name,
             temperature=temperature,
             max_tokens=max_tokens
         )
@@ -113,4 +104,4 @@ class SlideGenerator(BaseGenerator):
                 operation="slide_content_parse_failed"
             )
             # 重新抛出异常，让上层处理
-            raise ValueError(f"无法解析幻灯片内容响应: {str(e)}") 
+            raise ValueError(f"无法解析幻灯片内容响应: {str(e)}") from e
