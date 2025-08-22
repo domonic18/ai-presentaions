@@ -8,7 +8,7 @@ from .user import UserService
 from .document import BaseDocumentService
 from .presentation import PresentationService
 from .favorite import FavoriteDocumentService
-from .generation import GenerationService
+# 旧的 GenerationService 已移除，统一改用按领域服务
 
 # 图片服务模块
 from .image import GeneratedImageService, ImageStorageService, image_storage_service
@@ -29,8 +29,7 @@ __all__ = [
     # 收藏Service
     "FavoriteDocumentService",
     
-    # AI生成Service
-    "GenerationService",
+    # AI生成Service（按领域提供，无统一旧入口）
     
     # 图片Service（重构后的模块化服务）
     "GeneratedImageService",
