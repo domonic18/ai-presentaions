@@ -13,7 +13,7 @@ from app.core.logging import get_logger
 from app.models.ai_model import AIModel
 from app.repositories.ai_model import AIModelRepository
 from app.schemas.ai_model import AIModelCreate, AIModelUpdate
-from app.services.presentation.generator_service import PresentationGeneratorService
+from app.services.ai.presentation_ai_service import PresentationAIService
 from app.utils.cuid import generate_cuid
 from app.utils.crypto import encrypt_string
 
@@ -32,7 +32,7 @@ class ModelService:
     ) -> Dict[str, Any]:
         """获取可用AI模型列表，支持按类型过滤。"""
         try:
-            ai_service = PresentationGeneratorService()
+            ai_service = PresentationAIService()
             models = ai_service.get_available_models()
 
             # 清洗 defaults，移除为 None 或非字符串的值，避免接口返回 None 触发断言
@@ -93,7 +93,7 @@ class ModelService:
 
     async def get_default_models(self, *, current_user_id: str) -> Dict[str, Any]:
         try:
-            ai_service = PresentationGeneratorService()
+            ai_service = PresentationAIService()
             models = ai_service.get_available_models()
             # 仅返回有效的字符串默认值
             raw_defaults = models.get("defaults", {}) if isinstance(models, dict) else {}

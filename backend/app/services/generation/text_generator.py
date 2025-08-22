@@ -1,20 +1,19 @@
 """
-基础生成器类（从 services/ai/generators/base_generator.py 迁移）
+文本生成器基类
 """
 
 import json
-import mlflow
+import time
 from typing import Any, Optional
 from app.core.logging import get_logger
 from app.prompts import get_prompt_manager
-from .base import BaseAIClient
-from .models import ModelConfig
+from app.services.common import BaseAIClient
 
 logger = get_logger(__name__)
 
 
-class BaseGenerator(BaseAIClient):
-    """基础生成器类，封装通用的AI生成逻辑"""
+class TextGenerator(BaseAIClient):
+    """文本生成器基类，封装通用的文本AI生成逻辑"""
 
     def __init__(self):
         super().__init__()
@@ -22,13 +21,28 @@ class BaseGenerator(BaseAIClient):
 
     async def _call_ai_model(
         self,
-        model_config: ModelConfig,
         system_prompt: str,
         user_prompt: str,
+        model_name: Optional[str] = None,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None
     ) -> str:
-        """调用AI模型生成内容，使用嵌套运行避免参数冲突"""
+        """调用AI模型生成内容，自动处理模型配置获取"""
+        # 获取模型配置
+        model_config = (
+            self.get_text_model_by_name(model_name) 
+            if model_name else self.default_text_model
+        )
+        
+        if not model_config:
+            error_msg = f"没有可用的文本生成模型配置。请求的模型: {model_name}, 可用模型: {[m.name for m in self.text_models]}"
+            logger.error(
+                message=error_msg,
+                extra_data={"requested_model": model_name},
+                operation="text_generator_no_model"
+            )
+            raise ValueError(error_msg)
+            
         # 使用模型配置中的参数，如果没有传入具体值的话
         actual_temperature = temperature if temperature is not None else model_config.temperature
         actual_max_tokens = max_tokens if max_tokens is not None else model_config.max_tokens
@@ -36,14 +50,13 @@ class BaseGenerator(BaseAIClient):
         # 为每次AI调用创建独立的嵌套运行，避免参数冲突
         if self.mlflow_tracker.is_initialized:
             # 创建唯一的运行名称
-            import time
             run_name = f"{model_config.name}_{self.__class__.__name__}_{int(time.time()*1000) % 10000}"
             run = self.mlflow_tracker.start_nested_run(run_name=run_name)
             
             try:
                 # 只有在成功启动运行时才记录参数
                 if run:
-                                         # 记录调用参数到嵌套运行中
+                    # 记录调用参数到嵌套运行中
                     self.mlflow_tracker.log_params({
                         "model_name": model_config.name,
                         "model_provider": model_config.provider,
@@ -107,87 +120,7 @@ class BaseGenerator(BaseAIClient):
                 max_tokens=actual_max_tokens
             )
             return response.choices[0].message.content
-    
-    async def _call_ai_model_with_tracking(
-        self,
-        model_config: ModelConfig,
-        system_prompt: str,
-        user_prompt: str,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None
-    ) -> str:
-        """调用AI模型生成内容，包含MLflow Tracking（旧版本兼容）"""
-        # 使用模型配置中的参数，如果没有传入具体值的话
-        actual_temperature = temperature if temperature is not None else model_config.temperature
-        actual_max_tokens = max_tokens if max_tokens is not None else model_config.max_tokens
 
-        # 确保MLflow已初始化
-        if self.mlflow_tracker.is_initialized:
-            # 安全地开始一个嵌套的MLflow运行用于这次AI调用
-            run_name = f"{model_config.name}_{self.__class__.__name__}"
-            run = self.mlflow_tracker.start_nested_run(run_name=run_name)
-
-            try:
-                # 只有在成功启动运行时才记录参数
-                if run:
-                    # 记录调用参数
-                    self.mlflow_tracker.log_params({
-                        "model_name": model_config.name,
-                        "model_provider": model_config.provider,
-                        "temperature": actual_temperature,
-                        "max_tokens": actual_max_tokens,
-                        "generator_class": self.__class__.__name__
-                    })
-
-                # 调用AI模型
-                client = model_config.get_client()
-                response = await client.chat.completions.create(
-                    model=model_config.name,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt}
-                    ],
-                    temperature=actual_temperature,
-                    max_tokens=actual_max_tokens
-                )
-
-                # 只有在成功启动运行时才记录指标
-                if run:
-                    # 记录响应指标
-                    content = response.choices[0].message.content
-                    usage = response.usage if hasattr(response, 'usage') and response.usage else None
-                    self.mlflow_tracker.log_metrics({
-                        "response_length": len(content) if content else 0,
-                        "prompt_tokens": usage.prompt_tokens if usage else 0,
-                        "completion_tokens": usage.completion_tokens if usage else 0,
-                        "total_tokens": usage.total_tokens if usage else 0
-                    })
-
-                return response.choices[0].message.content
-
-            finally:
-                # 只有在成功启动运行时才结束运行
-                if run:
-                    self.mlflow_tracker.end_run()
-        else:
-            # 如果MLflow未初始化，直接调用模型
-            logger.warning(
-                message="MLflow未初始化，AI调用将不被追踪",
-                extra_data={"model_name": model_config.name},
-                operation="ai_call_no_tracking"
-            )
-            client = model_config.get_client()
-            response = await client.chat.completions.create(
-                model=model_config.name,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt}
-                ],
-                temperature=actual_temperature,
-                max_tokens=actual_max_tokens
-            )
-            return response.choices[0].message.content
-    
     def _parse_json_response(self, response_text: str) -> Any:
         """解析JSON响应，采用清晰的错误处理策略"""
         if not response_text or not response_text.strip():
@@ -213,7 +146,7 @@ class BaseGenerator(BaseAIClient):
                 operation="json_parse_failed"
             )
             # 直接抛出异常，不进行复杂的容错处理
-            raise ValueError(f"AI返回的内容不是有效的JSON格式: {str(e)}")
+            raise ValueError(f"AI返回的内容不是有效的JSON格式: {str(e)}") from e
     
     def _clean_response_text(self, response_text: str) -> str:
         """清理响应文本，移除markdown代码块标记"""

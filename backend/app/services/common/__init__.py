@@ -1,9 +1,14 @@
-from .base import BaseAIClient
+"""
+AI服务基础组件模块
+"""
+
 from .models import ModelConfig
-from .base_generator import BaseGenerator
+from .types import ContentChunk, StatusUpdate
+from .client import BaseAIClient
 
 __all__ = [
-	"BaseAIClient",
-	"ModelConfig",
-	"BaseGenerator",
-]
+    "ModelConfig",
+    "ContentChunk", 
+    "StatusUpdate",
+    "BaseAIClient"
+] 

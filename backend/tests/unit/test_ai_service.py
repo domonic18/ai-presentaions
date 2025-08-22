@@ -5,12 +5,9 @@ AI服务单元测试
 
 import pytest
 from unittest.mock import Mock, patch, AsyncMock
-from app.services.presentation.generator_service import PresentationGeneratorService
+from app.services.ai.presentation_ai_service import PresentationAIService
 from app.services.common.models import ModelConfig
 from app.core.config import settings
-
-# 兼容旧命名
-PresentationAIService = PresentationGeneratorService
 
 
 @pytest.mark.unit
@@ -31,7 +28,7 @@ class TestPresentationAIService:
         })
     
     @pytest.fixture
-    def ai_service(self):
+    def ai_service(self, mock_config):
         """创建AI服务实例"""
         return PresentationAIService()
     

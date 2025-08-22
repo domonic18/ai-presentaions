@@ -132,57 +132,6 @@ class CustomThemeService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"获取公开主题列表失败: {str(e)}"
             )
-
-    async def list_user_and_public_custom_themes(
-        self,
-        user_id: str,
-        skip: int = 0,
-        limit: int = 20,
-    ) -> CustomThemeListResponse:
-        """获取用户可访问的自定义主题（用户主题 + 公开主题）的并集并分页。
-
-        注意：为确保简单可靠，这里在应用层合并与去重，然后再进行排序与分页。
-        由于集成测试场景数据量较小，这种方式足以满足需求且实现清晰。
-        """
-        try:
-            # 分别获取用户主题与公开主题（各自取一定数量，随后在内存中合并分页）
-            user_themes, _ = await self.repository.get_user_custom_themes(
-                user_id=user_id, skip=0, limit=max(limit, 50)
-            )
-            public_themes, _ = await self.repository.get_public_custom_themes(
-                skip=0, limit=max(limit, 50)
-            )
-
-            # 合并并按 id 去重（公开主题中可能包含用户自己创建且设为公开的主题）
-            themes_by_id: dict[str, CustomTheme] = {}
-            for theme in user_themes:
-                themes_by_id[theme.id] = theme
-            for theme in public_themes:
-                themes_by_id[theme.id] = theme
-
-            merged: list[CustomTheme] = list(themes_by_id.values())
-
-            # 按更新时间倒序排列，随后进行分页
-            merged.sort(key=lambda t: getattr(t, "updated_at", None) or getattr(t, "created_at", None), reverse=True)
-
-            total = len(merged)
-            paged = merged[skip: skip + limit]
-
-            theme_responses = [
-                CustomThemeResponse.model_validate(theme)
-                for theme in paged
-            ]
-
-            return CustomThemeListResponse(
-                themes=theme_responses,
-                total=total
-            )
-
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"获取主题列表失败: {str(e)}"
-            )
     
     async def update_custom_theme(
         self, 

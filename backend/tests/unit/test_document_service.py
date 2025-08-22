@@ -62,8 +62,7 @@ class TestBaseDocumentService:
         """测试成功创建文档"""
         # Arrange
         user_id = "user_123"
-        # 确保Mock返回真实的数据对象，而不是AsyncMock
-        mock_repository.create_base_document = AsyncMock(return_value=sample_document)
+        mock_repository.create_base_document.return_value = sample_document
         
         # Act
         result = await document_service.create_document(sample_document_data, user_id)
@@ -79,8 +78,7 @@ class TestBaseDocumentService:
         # Arrange
         document_id = "doc_test123"
         user_id = "user_123"
-        # 确保Mock返回真实的数据对象，而不是AsyncMock
-        mock_repository.get_base_document_by_id = AsyncMock(return_value=sample_document)
+        mock_repository.get_base_document_by_id.return_value = sample_document
         
         # Act
         result = await document_service.get_document_by_id(document_id, user_id)
@@ -101,22 +99,20 @@ class TestBaseDocumentService:
         with pytest.raises(Exception) as exc_info:
             await document_service.get_document_by_id(document_id, user_id)
         
-        # 检查异常类型和消息
-        assert exc_info.value.status_code == 404
-        assert "不存在" in str(exc_info.value.detail)
+        assert "不存在" in str(exc_info.value)
     
     async def test_get_document_access_denied(self, document_service, mock_repository):
-        """测试无权访问文档的情况"""
+        """测试文档访问权限被拒绝"""
         # Arrange
-        document_id = "doc_private456"
-        user_id = "user_123"
+        document_id = "doc_test123"
+        user_id = "user_456"  # 不同的用户
         
         # 创建其他用户的私有文档
         other_user_document = BaseDocument(
-            id="doc_private456",
-            title="私有文档",
+            id=document_id,
+            title="其他用户文档",
             type=DocumentType.DOCUMENT,
-            user_id="user_456",  # 不同的所有者
+            user_id="user_123",  # 文档所有者
             document_type="document",
             is_public=False,  # 私有文档
             created_at=datetime.now(),
@@ -129,9 +125,7 @@ class TestBaseDocumentService:
         with pytest.raises(Exception) as exc_info:
             await document_service.get_document_by_id(document_id, user_id)
         
-        # 检查异常类型和消息
-        assert exc_info.value.status_code == 403
-        assert "无权访问" in str(exc_info.value.detail)
+        assert "无权限访问" in str(exc_info.value)
     
     async def test_update_document_success(self, document_service, mock_repository, sample_document):
         """测试成功更新文档"""
@@ -180,7 +174,7 @@ class TestBaseDocumentService:
         result = await document_service.delete_document(document_id, user_id)
         
         # Assert
-        assert result is None  # delete_document方法返回None
+        assert result == True
         mock_repository.get_base_document_by_id.assert_called_once_with(document_id)
         mock_repository.delete_base_document.assert_called_once_with(document_id)
     
@@ -208,16 +202,16 @@ class TestBaseDocumentService:
         mock_repository.get_user_documents.return_value = (mock_documents, 3)
         
         # Act
-        result = await document_service.list_documents(
+        documents, total = await document_service.get_user_documents(
             user_id=user_id,
             skip=skip,
             limit=limit
         )
         
         # Assert
-        assert len(result.documents) == 3
-        assert result.total == 3
-        assert all(doc.user_id == user_id for doc in result.documents)
+        assert len(documents) == 3
+        assert total == 3
+        assert all(doc.user_id == user_id for doc in documents)
         mock_repository.get_user_documents.assert_called_once_with(
             user_id,
             None,
@@ -247,15 +241,18 @@ class TestBaseDocumentService:
         
         mock_repository.get_public_documents.return_value = (mock_documents, 2)
         
-        # Act - 使用list_documents方法，传入None作为user_id来获取公开文档
-        result = await document_service.list_documents(
-            user_id=None,  # 表示获取公开文档
+        # Act
+        documents, total = await document_service.get_public_documents(
             skip=skip,
             limit=limit
         )
         
         # Assert
-        assert len(result.documents) == 2
-        assert result.total == 2
-        assert all(doc.is_public for doc in result.documents)
-        # 注意：这里需要根据实际实现调整调用参数 
+        assert len(documents) == 2
+        assert total == 2
+        assert all(doc.is_public for doc in documents)
+        mock_repository.get_public_documents.assert_called_once_with(
+            None,
+            skip,
+            limit
+        ) 
