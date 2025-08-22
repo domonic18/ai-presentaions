@@ -6,7 +6,7 @@ AI服务单元测试
 import pytest
 from unittest.mock import Mock, patch, AsyncMock
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.services.ai.base.models import ModelConfig
+from app.services.common.models import ModelConfig
 from app.core.config import settings
 
 
@@ -183,7 +183,7 @@ class TestPresentationAIService:
     
     def test_content_chunk_structure(self):
         """测试内容块结构"""
-        from app.services.ai.base.types import ContentChunk
+        from app.services.common.types import ContentChunk
         
         chunk = ContentChunk(
             type="text",

@@ -15,7 +15,7 @@ from typing import Dict, Any, List, Optional
 
 from app.prompts import PromptManager, get_prompt_manager
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.services.ai.base.models import ModelConfig
+from app.services.common.models import ModelConfig
 from app.schemas.presentation import PresentationGenerationRequest
 from app.core.config import settings, Settings
 

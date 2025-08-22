@@ -147,7 +147,7 @@ class TestMLflowIntegration:
     @pytest.mark.asyncio
     async def test_openai_client_mock_with_mlflow(self):
         """测试OpenAI客户端模拟调用的MLflow记录"""
-        from app.services.ai.base.models import ModelConfig
+        from app.services.common.models import ModelConfig
         
         # 创建一个测试模型配置
         test_config = ModelConfig({

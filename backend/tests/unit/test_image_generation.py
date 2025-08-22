@@ -9,7 +9,7 @@ import json
 from typing import Dict, Any, List
 
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.services.ai.base.models import ModelConfig
+from app.services.common.models import ModelConfig
 from app.schemas.presentation import PresentationGenerationRequest
 from app.prompts import get_prompt_manager
 

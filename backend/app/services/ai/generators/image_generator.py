@@ -5,7 +5,7 @@
 import mlflow
 from typing import Optional
 from app.core.logging import get_logger
-from ..base import BaseAIClient
+from app.services.common import BaseAIClient
 from mlflow.entities import SpanType
 
 logger = get_logger(__name__)

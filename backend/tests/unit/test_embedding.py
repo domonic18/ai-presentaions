@@ -11,7 +11,7 @@ from typing import Dict, Any, List, Optional
 
 from app.core.config import settings
 from app.services.ai.presentation_ai_service import PresentationAIService
-from app.services.ai.base.models import ModelConfig
+from app.services.common.models import ModelConfig
 
 
 class MockEmbeddingService:

@@ -7,7 +7,7 @@ import mlflow
 from typing import Any, Optional
 from app.core.logging import get_logger
 from app.prompts import get_prompt_manager
-from ..base import BaseAIClient, ModelConfig
+from app.services.common import BaseAIClient, ModelConfig
 
 logger = get_logger(__name__)
 
