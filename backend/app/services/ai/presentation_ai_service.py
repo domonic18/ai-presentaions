@@ -3,9 +3,7 @@
 重构后的清晰简洁版本
 """
 
-import asyncio
 from typing import Dict, Any, List, Optional, AsyncGenerator
-
 from app.core.logging import get_logger
 from app.schemas.presentation import PresentationGenerationRequest
 from app.services.common.client import BaseAIClient
@@ -119,7 +117,7 @@ class PresentationAIService(BaseAIClient):
             
             yield CompleteEvent().to_dict()
             
-        except Exception as e:
+        except (ConnectionError, TimeoutError, ValueError) as e:
             logger.error(
                 message="流式生成失败",
                 extra_data={"presentation_id": presentation_id, "error": str(e)},
@@ -127,6 +125,14 @@ class PresentationAIService(BaseAIClient):
                 exception=e
             )
             yield ErrorEvent(f"生成失败: {str(e)}").to_dict()
+        except Exception as e:
+            logger.critical(
+                message="未知错误导致流式生成失败",
+                extra_data={"presentation_id": presentation_id, "error": str(e)},
+                operation="stream_generation_critical_error",
+                exception=e
+            )
+            yield ErrorEvent("系统内部错误，请联系管理员").to_dict()
 
     async def _prepare_outline(self, request: PresentationGenerationRequest, ai_model_name: str) -> List[Dict]:
         """准备演示文稿大纲"""
@@ -137,7 +143,7 @@ class PresentationAIService(BaseAIClient):
             else:
                 logger.info(message="后端生成大纲", operation="generate_outline")
                 return await self.outline_generator.generate(request, ai_model_name)
-        except Exception as e:
+        except (ValueError, TypeError) as e:
             logger.warning(
                 message="大纲生成失败，使用默认大纲",
                 extra_data={"error": str(e)},
@@ -192,7 +198,7 @@ class PresentationAIService(BaseAIClient):
                     "slide": slide_model
                 }
                 
-            except Exception as e:
+            except (ConnectionError, TimeoutError) as e:
                 logger.warning(
                     message=f"第 {slide_index + 1} 页生成失败，使用默认内容",
                     extra_data={"slide_index": slide_index, "error": str(e)},
@@ -228,9 +234,9 @@ class PresentationAIService(BaseAIClient):
             return await self.slide_generator.generate_slide_content(
                 request, outline, slide_index, ai_model_name
             )
-        except Exception as e:
+        except (ConnectionError, TimeoutError) as e:
             logger.warning(
-                message=f"单页内容生成失败",
+                message="单页内容生成失败",
                 extra_data={"slide_index": slide_index, "error": str(e)},
                 operation="single_slide_generation_error"
             )
@@ -238,7 +244,6 @@ class PresentationAIService(BaseAIClient):
 
     async def _generate_slide_images(self, slide_models: List[Dict], theme: str) -> None:
         """统一生成所有需要图片的幻灯片图片"""
-        image_tasks = []
         
         for slide_model in slide_models:
             if slide_model.get("needs_image", False):
@@ -257,7 +262,7 @@ class PresentationAIService(BaseAIClient):
                         slide_model["image_url"] = image_url
                         slide_model["content"]["image_url"] = image_url
                         
-                except Exception as e:
+                except (ConnectionError, TimeoutError) as e:
                     logger.warning(
                         message=f"第 {slide_model['slide_index'] + 1} 页图片生成失败",
                         extra_data={
