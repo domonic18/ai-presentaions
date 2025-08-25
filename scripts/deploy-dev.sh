@@ -65,11 +65,10 @@ check_env() {
     if [[ ! -f "${PROJECT_ROOT}/.env" ]]; then
         log_warning ".env 文件不存在，正在复制开发环境配置..."
         if [[ -f "${PROJECT_ROOT}/config/development.env" ]]; then
-            cp "${PROJECT_ROOT}/config/development.env" "${PROJECT_ROOT}/.env"
-            log_success "已复制 development.env 到 .env"
-            log_warning "请根据需要编辑 .env 文件配置环境变量（如 OPENAI_API_KEY）"
+            cp "${PROJECT_ROOT}/config/.env.example" "${PROJECT_ROOT}/.env"
+            log_success "已复制 .env.example 到 .env"
         else
-            log_error "找不到 config/development.env 文件"
+            log_error "找不到 config/.env.example 文件"
             exit 1
         fi
     else
@@ -303,7 +302,7 @@ main() {
     case "${1:-help}" in
         start)
             check_docker
-            check_env
+            # check_env
             start_services
             ;;
         stop)
