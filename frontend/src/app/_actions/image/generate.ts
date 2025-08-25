@@ -45,13 +45,16 @@ export type ImageGenerationResult =
 
 export async function generateImageAction(
   prompt: string,
-  model: ImageModelList = "dall-e-3"
+  model: ImageModelList = "dall-e-3",
+  width = 1024,
+  height = 1024
 ): Promise<ImageGenerationResult> {
   try {
     // 🔍 添加调试信息 - 图像生成开始
     console.log("🔍 [DEBUG] generateImageAction - 开始生成图像");
     console.log("🔍 [DEBUG] Prompt:", prompt);
     console.log("🔍 [DEBUG] Model:", model);
+    console.log("🔍 [DEBUG] Size:", `${width}x${height}`);
 
     // 从authClient获取认证token
     const token = authClient.getToken();
@@ -67,8 +70,8 @@ export async function generateImageAction(
     const requestBody = {
       prompt,
       model_name: model,
-      width: 1024,
-      height: 768,
+      width,
+      height,
       style: "standard",
     };
 
@@ -89,7 +92,27 @@ export async function generateImageAction(
     if (!response.ok) {
       const errorData = (await response.json()) as ApiErrorResponse;
       console.error("❌ [ERROR] 图像生成失败:", errorData);
-      throw new Error(errorData.detail ?? errorData.message ?? "图像生成失败");
+      
+      // 根据不同的错误类型提供友好的错误信息
+      let userFriendlyError = "图像生成失败";
+      
+      if (errorData.detail) {
+        if (errorData.detail.includes("第三方API服务暂时不可用")) {
+          userFriendlyError = "图像生成服务暂时不可用，请稍后重试";
+        } else if (errorData.detail.includes("API调用频率超限")) {
+          userFriendlyError = "请求过于频繁，请稍后重试";
+        } else if (errorData.detail.includes("API认证失败")) {
+          userFriendlyError = "服务配置错误，请联系管理员";
+        } else if (errorData.detail.includes("API请求参数错误")) {
+          userFriendlyError = "请求参数错误，请检查输入";
+        } else {
+          userFriendlyError = errorData.detail;
+        }
+      } else if (errorData.message) {
+        userFriendlyError = errorData.message;
+      }
+      
+      throw new Error(userFriendlyError);
     }
 
     const result = (await response.json()) as ApiResponse;

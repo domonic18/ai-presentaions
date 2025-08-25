@@ -3,7 +3,7 @@
 """
 
 import mlflow
-from typing import Optional
+from typing import Optional, Dict, Any
 from app.core.logging import get_logger
 from app.services.common import BaseAIClient
 from mlflow.entities import SpanType
@@ -40,9 +40,14 @@ class ImageGenerator(BaseAIClient):
         mlflow.set_tag("operation", "image_generation")
         mlflow.set_tag("requested_model", model_name or "default")
         
-        # 处理尺寸参数：如果提供了width和height，转换为size格式
-        if width and height and not size:
+        # 处理尺寸参数：优先使用前端传递的width和height，其次使用size参数
+        if width and height:
             size = f"{width}x{height}"
+            mlflow.set_tag("size_from_dimensions", f"{width}x{height}")
+        elif not size:
+            # 如果没有传递任何尺寸参数，使用默认值
+            size = "1024x1024"
+            mlflow.set_tag("size_default", "1024x1024")
         
         # 处理风格参数：如果提供了style但没有quality，使用style作为quality
         if style and not quality:
@@ -56,7 +61,9 @@ class ImageGenerator(BaseAIClient):
                 "prompt_preview": image_prompt[:100],
                 "size": size,
                 "quality": quality,
-                "style": style
+                "style": style,
+                "width": width,
+                "height": height
             }
         )
         
@@ -81,7 +88,7 @@ class ImageGenerator(BaseAIClient):
         # 记录实际使用的模型和参数
         mlflow.set_tag("actual_model", model_config.name)
         mlflow.set_tag("model_provider", model_config.provider)
-        mlflow.set_tag("final_size", size or model_config.size)
+        mlflow.set_tag("final_size", size)
         mlflow.set_tag("final_quality", quality or model_config.quality)
         
         try:
@@ -100,10 +107,10 @@ class ImageGenerator(BaseAIClient):
                 operation="图片生成成功",
                 model_name=model_config.name,
                 details={
-                    "original_prompt": image_prompt,
+                    "prompt_length": len(enhanced_prompt),
                     "enhanced_prompt_length": len(enhanced_prompt),
                     "generated_url": image_url[:100] if image_url else None,
-                    "final_size": size or model_config.size,
+                    "final_size": size,
                     "final_quality": quality or model_config.quality
                 }
             )
@@ -195,8 +202,11 @@ class ImageGenerator(BaseAIClient):
             
             return image_url
             
-        except (RuntimeError, ValueError, TypeError, ConnectionError) as e:
-            # 记录API调用错误
-            mlflow.set_tag("api_error", str(e)[:200])
+        except Exception as e:
+            # 记录API调用错误的详细信息
+            error_type = type(e).__name__
+            error_message = str(e)
+            
+            mlflow.set_tag("api_error", error_message[:200])
             mlflow.set_tag("api_call_success", "false")
             raise e 
