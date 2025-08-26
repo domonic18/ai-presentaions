@@ -42,7 +42,10 @@ class GeneratedImageRepository(BaseRepository):
             access_url=create_data.access_url,
             is_local_stored=create_data.is_local_stored,
             file_size=create_data.file_size,
-            mime_type=create_data.mime_type
+            mime_type=create_data.mime_type,
+            cos_key=create_data.cos_key,
+            cos_bucket=create_data.cos_bucket,
+            cos_region=create_data.cos_region
         )
         
         self.db.add(db_image)
@@ -349,4 +352,78 @@ class GeneratedImageRepository(BaseRepository):
             'hybrid_images_count': hybrid_images_count,
             'url_only_images_count': total_images - cos_images_count - local_images_count + hybrid_images_count,
             'model_stats': model_stats
-        } 
+        }
+    
+    async def count_user_images(self, user_id: str) -> int:
+        """统计用户的图片总数"""
+        stmt = select(count(GeneratedImage.id)).where(GeneratedImage.user_id == user_id)
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
+    async def count_cos_stored_images(self, user_id: str) -> int:
+        """统计用户COS存储的图片数量"""
+        stmt = (
+            select(count(GeneratedImage.id))
+            .where(GeneratedImage.user_id == user_id)
+            .where(GeneratedImage.cos_key.isnot(None))
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
+    async def count_local_stored_images(self, user_id: str) -> int:
+        """统计用户本地存储的图片数量"""
+        stmt = (
+            select(count(GeneratedImage.id))
+            .where(GeneratedImage.user_id == user_id)
+            .where(GeneratedImage.is_local_stored == True)
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
+    async def get_all_generated_images(
+        self, 
+        skip: int = 0, 
+        limit: int = 1000
+    ) -> List[GeneratedImage]:
+        """获取所有图片（用于全局搜索，需要分页）"""
+        stmt = (
+            select(GeneratedImage)
+            .order_by(desc(GeneratedImage.created_at))
+            .offset(skip)
+            .limit(limit)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+    
+    async def search_by_prompt_similarity(
+        self, 
+        prompt: str, 
+        user_id: Optional[str] = None,
+        similarity_threshold: float = 0.7,
+        limit: int = 10
+    ) -> List[GeneratedImage]:
+        """
+        根据提示词相似度搜索图片
+        
+        Args:
+            prompt: 搜索提示词
+            user_id: 用户ID（可选）
+            similarity_threshold: 相似度阈值
+            limit: 返回数量限制
+            
+        Returns:
+            相似图片列表
+        """
+        # 这里可以实现更复杂的文本相似度搜索
+        # 暂时使用简单的包含关系搜索
+        stmt = select(GeneratedImage).where(
+            GeneratedImage.prompt.ilike(f"%{prompt}%")
+        )
+        
+        if user_id:
+            stmt = stmt.where(GeneratedImage.user_id == user_id)
+        
+        stmt = stmt.order_by(desc(GeneratedImage.created_at)).limit(limit)
+        
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all()) 

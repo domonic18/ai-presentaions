@@ -1,9 +1,11 @@
 """
 生成图片业务逻辑层
-重构后的简洁版本，专注于核心业务逻辑
+重构后的简洁版本，专注于核心业务逻辑，集成COS存储和智能检索
 """
 
 import asyncio
+import hashlib
+from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,18 +19,22 @@ from app.schemas.image import (
     ImageGenerationRequest
 )
 from app.services.generation.image_generator import ImageGenerator
+from app.services.image.intelligent_search import IntelligentImageSearchService
+from app.services.image.cos_storage import COSStorageService
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 class GeneratedImageService:
-    """生成图片服务 - 重构版本"""
+    """生成图片服务 - 重构版本，集成COS存储和智能检索"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = GeneratedImageRepository(db)
         self.image_generator = ImageGenerator()
+        self.intelligent_search = IntelligentImageSearchService(db)
+        self.cos_storage = COSStorageService()
     
     async def create_generated_image(
         self, 
@@ -114,6 +120,16 @@ class GeneratedImageService:
             )
         
         try:
+            # 如果图片存储在COS，先删除COS对象
+            if image.cos_key:
+                await self.cos_storage.delete_image(image.cos_key)
+                logger.info(
+                    message="删除COS图片对象",
+                    extra_data={"cos_key": image.cos_key},
+                    user_id=user_id,
+                    operation="delete_cos_image"
+                )
+            
             return await self.repository.delete_generated_image(image_id)
         except Exception as e:
             raise HTTPException(
@@ -126,7 +142,7 @@ class GeneratedImageService:
         request: ImageGenerationRequest, 
         user_id: str
     ) -> Dict[str, Any]:
-        """生成图片 - 集成存储服务"""
+        """生成图片 - 集成智能检索和COS存储"""
         try:
             logger.info(
                 message="开始生成图片",
@@ -138,7 +154,48 @@ class GeneratedImageService:
                 operation="generate_image_start"
             )
             
-            # 调用AI生成器生成图片
+            # 第一步：智能检索已存在的图片
+            existing_images = await self.intelligent_search.search_existing_images(
+                prompt=request.prompt,
+                model_name=request.model_name,
+                user_id=user_id,
+                width=request.width,
+                height=request.height,
+                limit=3
+            )
+            
+            if existing_images:
+                # 找到匹配的图片，直接返回
+                best_match = existing_images[0]
+                logger.info(
+                    message="找到匹配的已存在图片，无需重新生成",
+                    extra_data={
+                        "image_id": best_match["id"],
+                        "match_type": best_match["match_type"],
+                        "confidence": best_match["confidence"]
+                    },
+                    user_id=user_id,
+                    operation="generate_image_reuse_existing"
+                )
+                
+                return {
+                    "success": True,
+                    "reused": True,
+                    "image": best_match,
+                    "message": f"找到匹配的图片，匹配类型: {best_match['match_type']}"
+                }
+            
+            # 第二步：没有找到匹配的图片，调用AI生成
+            logger.info(
+                message="未找到匹配图片，开始AI生成",
+                extra_data={
+                    "prompt": request.prompt[:100],
+                    "model": request.model_name
+                },
+                user_id=user_id,
+                operation="generate_image_ai_start"
+            )
+            
             image_url = await self.image_generator.generate_image(
                 image_prompt=request.prompt,
                 model_name=request.model_name,
@@ -160,124 +217,194 @@ class GeneratedImageService:
                     detail="图片生成失败，未获得有效的图片URL"
                 )
             
-            # 创建数据库记录
+            # 第三步：将生成的图片上传到COS
+            cos_key = None
+            cos_bucket = None
+            cos_region = None
+            
+            try:
+                # 下载图片数据
+                image_data = await self._download_image_data(image_url)
+                
+                # 生成COS存储路径
+                cos_key = self.cos_storage.get_storage_path(
+                    user_id=user_id,
+                    date_str=datetime.now().strftime("%Y%m%d"),
+                    filename=f"{hashlib.sha256(request.prompt.encode()).hexdigest()[:16]}.jpg"
+                )
+                
+                # 上传到COS
+                upload_result = await self.cos_storage.upload_image(
+                    image_data=image_data,
+                    user_id=user_id,
+                    prompt=request.prompt,
+                    model_name=request.model_name
+                )
+                
+                if not upload_result.get('success'):
+                    logger.warning(
+                        message="COS上传失败，降级到本地存储",
+                        extra_data={
+                            "error": upload_result.get('error'),
+                            "cos_key": cos_key
+                        },
+                        user_id=user_id,
+                        operation="generate_image_cos_fallback"
+                    )
+                    # 降级到本地存储
+                    cos_key = None
+                    cos_bucket = None
+                    cos_region = None
+                else:
+                    cos_key = upload_result['cos_key']
+                    cos_bucket = upload_result['cos_bucket']
+                    cos_region = upload_result['cos_region']
+                
+            except Exception as cos_error:
+                logger.warning(
+                    message="COS存储失败，降级到本地存储",
+                    extra_data={"error": str(cos_error)},
+                    user_id=user_id,
+                    operation="generate_image_cos_fallback"
+                )
+                cos_key = None
+                cos_bucket = None
+                cos_region = None
+            
+            # 第四步：创建数据库记录
             try:
                 create_data = GeneratedImageCreate(
                     prompt=request.prompt,
                     image_url=image_url,
-                    model_name=request.model_name
+                    model_name=request.model_name,
+                    width=request.width,
+                    height=request.height,
+                    cos_key=cos_key,
+                    cos_bucket=cos_bucket,
+                    cos_region=cos_region
                 )
                 
-                # 保存到数据库（先保存原始URL）
                 saved_image = await self.create_generated_image(create_data, user_id)
                 
-                # 异步下载并存储图片到本地
-                asyncio.create_task(
-                    self._store_image_locally(saved_image.id, image_url)
-                )
+                # 生成访问URL
+                if cos_key:
+                    access_url = self.cos_storage.generate_presigned_url(cos_key)
+                else:
+                    access_url = image_url  # 降级到原始URL
                 
-                # 返回标准格式的结果
+                # 返回结果
                 result = {
                     "success": True,
+                    "reused": False,
                     "image": {
-                        "url": image_url,
                         "id": saved_image.id,
-                        "prompt": request.prompt
-                    }
+                        "url": access_url,
+                        "cos_key": cos_key,
+                        "prompt": request.prompt,
+                        "model_name": request.model_name,
+                        "width": request.width,
+                        "height": request.height
+                    },
+                    "message": "图片生成成功"
                 }
                 
                 logger.info(
-                    message="图像生成成功",
+                    message="图片生成成功",
                     extra_data={
                         "image_id": saved_image.id,
-                        "url": image_url[:100] if image_url else ""
+                        "cos_key": cos_key,
+                        "storage_type": "cos" if cos_key else "local"
                     },
                     user_id=user_id,
                     operation="generate_image_success"
                 )
                 
                 return result
-            except Exception as db_error:
-                # 数据库操作失败，但图片生成成功
-                logger.error(
-                    message="图片生成成功但数据库保存失败",
-                    extra_data={
-                        "error": str(db_error),
-                        "url": image_url[:100]
-                    },
-                    user_id=user_id,
-                    operation="generate_image_db_error",
-                    exception=db_error
-                )
                 
-                # 返回部分成功结果
-                return {
-                    "success": True,
-                    "image": {
-                        "url": image_url,
-                        "prompt": request.prompt
-                    },
-                    "warning": "图片已生成但未能保存到数据库"
-                }
-            
+            except Exception as db_error:
+                logger.error(
+                    message="保存图片记录失败",
+                    extra_data={"error": str(db_error)},
+                    user_id=user_id,
+                    operation="generate_image_db_error"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"保存图片记录失败: {str(db_error)}"
+                ) from db_error
+                
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(
-                message="图像生成失败",
-                operation="generate_image_error",
-                exception=e,
-                extra_data={
-                    "prompt": request.prompt[:100],
-                    "model": request.model_name,
-                    "exception_type": type(e).__name__,
-                    "exception_message": str(e)
-                },
-                user_id=user_id
+                message="图片生成流程失败",
+                extra_data={"error": str(e)},
+                user_id=user_id,
+                operation="generate_image_flow_error"
             )
-            
-            # 如果是HTTPException，直接抛出
-            if isinstance(e, HTTPException):
-                raise e
-            
-            # 其他异常包装为HTTPException
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"生成图片失败: {str(e)}"
+                detail=f"图片生成失败: {str(e)}"
             ) from e
     
-    async def _store_image_locally(self, image_id: str, image_url: str):
-        """异步存储图片到本地"""
+    async def _download_image_data(self, image_url: str) -> bytes:
+        """下载图片数据"""
         try:
-            from .storage import ImageStorageService
-            storage_service = ImageStorageService()
+            import aiohttp
             
-            # 下载并存储图片
-            storage_result = await storage_service.download_and_store_image(
-                image_url=image_url,
-                presentation_id=f"image_{image_id}",
-                slide_id=None,
-                image_type="generated"
+            async with aiohttp.ClientSession() as session:
+                async with session.get(image_url) as response:
+                    if response.status == 200:
+                        return await response.read()
+                    else:
+                        raise Exception(f"下载图片失败，状态码: {response.status}")
+                        
+        except Exception as e:
+            logger.error(f"下载图片数据失败: {e}")
+            raise
+    
+    async def search_images(
+        self,
+        prompt: str,
+        user_id: str,
+        limit: int = 10
+    ) -> Dict[str, Any]:
+        """搜索图片"""
+        try:
+            results = await self.intelligent_search.search_existing_images(
+                prompt=prompt,
+                model_name="",  # 不限制模型
+                user_id=user_id,
+                limit=limit
             )
             
-            if 'local_path' in storage_result and 'access_url' in storage_result:
-                # 更新数据库记录
-                update_data = {
-                    'local_path': storage_result['local_path'],
-                    'access_url': storage_result['access_url'],
-                    'is_local_stored': True
-                }
-                
-                await self.repository.update_generated_image(image_id, update_data)
-                
-                logger.info(
-                    f"图片本地存储成功: {image_id}",
-                    extra_data={
-                        "image_id": image_id,
-                        "local_path": storage_result['local_path'],
-                        "access_url": storage_result['access_url']
-                    }
-                )
-            else:
-                logger.warning(f"图片本地存储失败: {image_id}")
-                
+            return {
+                "success": True,
+                "results": results,
+                "total": len(results)
+            }
+            
         except Exception as e:
-            logger.error(f"异步存储图片失败: {e}") 
+            logger.error(f"搜索图片失败: {e}")
+            return {
+                "success": False,
+                "error": str(e),
+                "results": [],
+                "total": 0
+            }
+    
+    async def get_image_statistics(self, user_id: str) -> Dict[str, Any]:
+        """获取图片统计信息"""
+        try:
+            stats = await self.intelligent_search.get_search_statistics(user_id)
+            return {
+                "success": True,
+                "statistics": stats
+            }
+        except Exception as e:
+            logger.error(f"获取图片统计信息失败: {e}")
+            return {
+                "success": False,
+                "error": str(e),
+                "statistics": {}
+            } 
