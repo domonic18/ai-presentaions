@@ -12,24 +12,26 @@ from app.services.image.cos_storage import COSStorageService
 from app.core.cos import cos_settings, get_cos_settings
 
 
+@pytest.fixture
+def cos_service():
+    """创建COS服务实例"""
+    try:
+        return COSStorageService()
+    except Exception as e:
+        pytest.skip(f"无法创建COS服务: {e}")
+
+
+@pytest.fixture
+def sample_image_data():
+    """示例图片数据"""
+    return b"fake_image_data_for_testing_purposes_only"
+
+
 @pytest.mark.integration
 @pytest.mark.cos_storage
 @pytest.mark.slow
 class TestCOSStorageServiceIntegration:
     """COS存储服务集成测试类"""
-    
-    @pytest.fixture
-    def cos_service(self):
-        """创建COS服务实例"""
-        try:
-            return COSStorageService()
-        except Exception as e:
-            pytest.skip(f"无法创建COS服务: {e}")
-    
-    @pytest.fixture
-    def sample_image_data(self):
-        """示例图片数据"""
-        return b"fake_image_data_for_testing_purposes_only"
     
     @pytest.mark.asyncio
     async def test_cos_service_connection(self, cos_service):
