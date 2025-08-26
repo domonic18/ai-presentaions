@@ -179,7 +179,7 @@ class IntelligentImageSearchService:
             similar_images = []
             for image in user_images:
                 similarity = self._calculate_text_similarity(prompt, image.prompt)
-                if similarity > 0.7:  # 相似度阈值
+                if similarity > 0.6:  # 降低相似度阈值，使其更容易匹配
                     similar_images.append((image, similarity))
             
             # 按相似度排序
