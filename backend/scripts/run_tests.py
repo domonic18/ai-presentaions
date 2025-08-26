@@ -96,6 +96,17 @@ def run_specific_module(module: str) -> int:
     return run_command(cmd, f"模块测试: {module}")
 
 
+def run_cos_storage_tests() -> int:
+    """运行COS存储相关测试"""
+    cmd = [
+        "python", "-m", "pytest",
+        "tests/",
+        "-m", "cos_storage",
+        "-v"
+    ]
+    return run_command(cmd, "COS存储测试")
+
+
 def run_coverage_tests() -> int:
     """运行测试并生成覆盖率报告"""
     cmd = [
@@ -122,6 +133,7 @@ def main():
   python scripts/run_tests.py all               # 运行所有测试
   python scripts/run_tests.py module auth       # 运行认证模块测试
   python scripts/run_tests.py coverage          # 运行覆盖率测试
+  python scripts/run_tests.py cos_storage       # 运行COS存储测试
         """
     )
     
@@ -129,7 +141,7 @@ def main():
         "test_type",
         choices=[
             "unit", "interface", "ai", "fast", "all", 
-            "module", "coverage"
+            "module", "coverage", "cos_storage"
         ],
         help="测试类型"
     )
@@ -138,6 +150,12 @@ def main():
         "module_name",
         nargs="?",
         help="模块名称（仅在test_type为module时使用）"
+    )
+    
+    parser.add_argument(
+        "--cos-storage",
+        action="store_true",
+        help="运行COS存储测试"
     )
     
     args = parser.parse_args()
@@ -167,6 +185,8 @@ def main():
         return run_specific_module(args.module_name)
     elif args.test_type == "coverage":
         return run_coverage_tests()
+    elif args.test_type == "cos_storage":
+        return run_cos_storage_tests()
     else:
         print(f"未知的测试类型: {args.test_type}")
         return 1
