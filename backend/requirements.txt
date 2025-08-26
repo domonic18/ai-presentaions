@@ -49,6 +49,9 @@ seaborn==0.13.2
 # 图像处理
 Pillow==10.3.0
 
+# 腾讯云COS
+cos-python-sdk-v5==1.9.27
+
 # 异步任务
 celery==5.3.6
 

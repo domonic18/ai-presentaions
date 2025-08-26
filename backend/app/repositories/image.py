@@ -137,4 +137,216 @@ class GeneratedImageRepository(BaseRepository):
         count_result = await self.db.execute(count_stmt)
         total = count_result.scalar()
         
-        return list(images), total 
+        return list(images), total
+    
+    async def get_by_prompt_hash(
+        self, 
+        prompt_hash: str,
+        user_id: Optional[str] = None,
+        limit: int = 10
+    ) -> List[GeneratedImage]:
+        """
+        根据提示词哈希获取图片
+        
+        Args:
+            prompt_hash: 提示词哈希值
+            user_id: 用户ID（可选，用于用户隔离）
+            limit: 返回数量限制
+            
+        Returns:
+            图片列表
+        """
+        stmt = select(GeneratedImage).where(GeneratedImage.prompt_hash == prompt_hash)
+        
+        # 如果指定了用户ID，添加用户过滤
+        if user_id:
+            stmt = stmt.where(GeneratedImage.user_id == user_id)
+        
+        # 按创建时间排序，限制数量
+        stmt = stmt.order_by(desc(GeneratedImage.created_at)).limit(limit)
+        
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+    
+    async def get_cos_stored_images(
+        self, 
+        user_id: Optional[str] = None,
+        skip: int = 0, 
+        limit: int = 10
+    ) -> tuple[List[GeneratedImage], int]:
+        """
+        获取COS存储的图片列表
+        
+        Args:
+            user_id: 用户ID（可选）
+            skip: 跳过数量
+            limit: 返回数量限制
+            
+        Returns:
+            (图片列表, 总数)
+        """
+        # 构建查询条件：有COS信息的图片
+        stmt = (
+            select(GeneratedImage)
+            .where(GeneratedImage.cos_key.isnot(None))
+            .where(GeneratedImage.cos_bucket.isnot(None))
+            .where(GeneratedImage.cos_region.isnot(None))
+        )
+        
+        # 如果指定了用户ID，添加用户过滤
+        if user_id:
+            stmt = stmt.where(GeneratedImage.user_id == user_id)
+        
+        # 按创建时间排序
+        stmt = stmt.order_by(desc(GeneratedImage.created_at)).offset(skip).limit(limit)
+        
+        # 执行查询
+        result = await self.db.execute(stmt)
+        images = result.scalars().all()
+        
+        # 构建计数查询
+        count_stmt = (
+            select(count(GeneratedImage.id))
+            .where(GeneratedImage.cos_key.isnot(None))
+            .where(GeneratedImage.cos_bucket.isnot(None))
+            .where(GeneratedImage.cos_region.isnot(None))
+        )
+        
+        if user_id:
+            count_stmt = count_stmt.where(GeneratedImage.user_id == user_id)
+        
+        count_result = await self.db.execute(count_stmt)
+        total = count_result.scalar()
+        
+        return list(images), total
+    
+    async def get_hybrid_stored_images(
+        self, 
+        user_id: Optional[str] = None,
+        skip: int = 0, 
+        limit: int = 10
+    ) -> tuple[List[GeneratedImage], int]:
+        """
+        获取混合存储的图片列表（既有COS又有本地存储）
+        
+        Args:
+            user_id: 用户ID（可选）
+            skip: 跳过数量
+            limit: 返回数量限制
+            
+        Returns:
+            (图片列表, 总数)
+        """
+        # 构建查询条件：同时有COS和本地存储的图片
+        stmt = (
+            select(GeneratedImage)
+            .where(GeneratedImage.cos_key.isnot(None))
+            .where(GeneratedImage.is_local_stored == True)
+        )
+        
+        # 如果指定了用户ID，添加用户过滤
+        if user_id:
+            stmt = stmt.where(GeneratedImage.user_id == user_id)
+        
+        # 按创建时间排序
+        stmt = stmt.order_by(desc(GeneratedImage.created_at)).offset(skip).limit(limit)
+        
+        # 执行查询
+        result = await self.db.execute(stmt)
+        images = result.scalars().all()
+        
+        # 构建计数查询
+        count_stmt = (
+            select(count(GeneratedImage.id))
+            .where(GeneratedImage.cos_key.isnot(None))
+            .where(GeneratedImage.is_local_stored == True)
+        )
+        
+        if user_id:
+            count_stmt = count_stmt.where(GeneratedImage.user_id == user_id)
+        
+        count_result = await self.db.execute(count_stmt)
+        total = count_result.scalar()
+        
+        return list(images), total
+    
+    async def update_cos_info(
+        self, 
+        image_id: str, 
+        cos_key: str, 
+        cos_bucket: str, 
+        cos_region: str,
+        prompt_hash: Optional[str] = None
+    ) -> Optional[GeneratedImage]:
+        """
+        更新图片的COS信息
+        
+        Args:
+            image_id: 图片ID
+            cos_key: COS对象键
+            cos_bucket: COS存储桶
+            cos_region: COS地域
+            prompt_hash: 提示词哈希（可选）
+            
+        Returns:
+            更新后的图片记录
+        """
+        update_data = {
+            'cos_key': cos_key,
+            'cos_bucket': cos_bucket,
+            'cos_region': cos_region
+        }
+        
+        # 如果提供了prompt_hash，也更新
+        if prompt_hash:
+            update_data['prompt_hash'] = prompt_hash
+        
+        return await self.update_generated_image(image_id, update_data)
+    
+    async def get_storage_stats(self) -> Dict[str, Any]:
+        """
+        获取存储统计信息
+        
+        Returns:
+            统计信息字典
+        """
+        # 总图片数
+        total_stmt = select(count(GeneratedImage.id))
+        total_result = await self.db.execute(total_stmt)
+        total_images = total_result.scalar() or 0
+        
+        # COS存储的图片数
+        cos_stmt = select(count(GeneratedImage.id)).where(GeneratedImage.cos_key.isnot(None))
+        cos_result = await self.db.execute(cos_stmt)
+        cos_images_count = cos_result.scalar() or 0
+        
+        # 本地存储的图片数
+        local_stmt = select(count(GeneratedImage.id)).where(GeneratedImage.is_local_stored == True)
+        local_result = await self.db.execute(local_stmt)
+        local_images_count = local_result.scalar() or 0
+        
+        # 混合存储的图片数
+        hybrid_stmt = select(count(GeneratedImage.id)).where(
+            GeneratedImage.cos_key.isnot(None),
+            GeneratedImage.is_local_stored == True
+        )
+        hybrid_result = await self.db.execute(hybrid_stmt)
+        hybrid_images_count = hybrid_result.scalar() or 0
+        
+        # 按模型统计
+        model_stmt = select(
+            GeneratedImage.model_name,
+            count(GeneratedImage.id)
+        ).group_by(GeneratedImage.model_name)
+        
+        model_result = await self.db.execute(model_stmt)
+        model_stats = dict(model_result.all())
+        
+        return {
+            'total_images': total_images,
+            'cos_images_count': cos_images_count,
+            'local_images_count': local_images_count,
+            'hybrid_images_count': hybrid_images_count,
+            'url_only_images_count': total_images - cos_images_count - local_images_count + hybrid_images_count,
+            'model_stats': model_stats
+        } 
