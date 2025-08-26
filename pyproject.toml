@@ -54,6 +54,8 @@ markers = [
     "favorites: 收藏功能相关测试",
     "images: 生成图片管理相关测试",
     "themes: 主题管理相关测试",
+    "cos_storage: COS存储相关测试",
+    "cos_config: COS配置相关测试",
     
     # 测试分类标记
     "edge_cases: 异常边界测试用例",

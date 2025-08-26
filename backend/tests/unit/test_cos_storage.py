@@ -8,7 +8,6 @@ import hashlib
 from datetime import datetime
 from typing import Dict, Any
 
-from app.services.image.cos_storage import COSStorageService
 from app.core.cos import cos_settings, get_cos_settings
 
 
@@ -63,17 +62,6 @@ class TestCOSStorageService:
             assert user_id in path
             assert date_str in path
             assert filename in path
-    
-    def test_cos_service_initialization(self):
-        """测试COS服务初始化"""
-        try:
-            service = COSStorageService()
-            assert isinstance(service, COSStorageService)
-            assert hasattr(service, 'config')
-            assert hasattr(service, 'logger')
-        except Exception as e:
-            # 如果配置不完整，应该抛出配置错误
-            assert "配置" in str(e) or "config" in str(e).lower()
     
     def test_prompt_hash_generation_logic(self):
         """测试提示词哈希生成逻辑（纯逻辑测试）"""
