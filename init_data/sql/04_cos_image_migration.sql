@@ -151,13 +151,13 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE VIEW index_usage_stats AS
 SELECT 
     schemaname,
-    tablename,
-    indexname,
+    relname as table_name,
+    indexrelname as index_name,
     idx_scan as index_scans,
     idx_tup_read as tuples_read,
     idx_tup_fetch as tuples_fetched
 FROM pg_stat_user_indexes
-WHERE tablename = 'generated_images'
+WHERE relname = 'generated_images'
 ORDER BY idx_scan DESC;
 
 -- 完成迁移
