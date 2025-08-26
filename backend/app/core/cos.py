@@ -91,16 +91,12 @@ class COSSettings(BaseSettings):
     @property
     def upload_headers(self) -> Dict[str, str]:
         """获取上传头部信息"""
-        headers = {
-            "Cache-Control": "max-age=2592000",  # 30天缓存
-            "Content-Disposition": "inline",
-            "x-cos-meta-uploaded-by": "ai-presentation-system",
-            "x-cos-meta-storage-class": self.cos_storage_class
-        }
+        headers = {}
         
+        # 暂时禁用加密功能，因为配置中的加密密钥ID无效
         # 添加加密头部
-        if self.cos_encryption_key_id:
-            headers.update(self.encryption_config)
+        # if self.cos_encryption_key_id:
+        #     headers.update(self.encryption_config)
         
         return headers
     
