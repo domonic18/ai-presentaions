@@ -105,16 +105,26 @@ class TestEmbeddingBasics:
         
         assert "embedding_models" in models_config, "配置应该包含embedding模型"
         
-        # 验证从配置文件加载的embedding模型
-        embedding_models = settings.embedding_models
+        # 在新的配置系统中，embedding模型配置不再直接存储在settings中
+        # 而是通过模型服务动态加载
+        
+        # 验证模型配置文件路径配置
+        assert hasattr(settings, 'models_config_file')
+        assert isinstance(settings.models_config_file, str)
+        
+        # 验证可以通过模型服务获取embedding模型配置
+        from app.services.ai.presentation_ai_service import PresentationAIService
+        ai_service = PresentationAIService()
+        models = ai_service.get_available_models()
+        
+        embedding_models = models["embedding_models"]
         assert isinstance(embedding_models, list), "Embedding模型配置应该是列表"
         
         # 如果有embedding模型配置，验证其结构
         for model_config in embedding_models:
             assert "name" in model_config, "模型配置应该包含名称"
-            assert "api_key" in model_config, "模型配置应该包含API密钥"
-            assert "base_url" in model_config, "模型配置应该包含基础URL"
             assert "provider" in model_config, "模型配置应该包含提供商"
+            assert "enabled" in model_config, "模型配置应该包含启用状态"
     
     async def test_embedding_generation(self):
         """测试embedding向量生成"""

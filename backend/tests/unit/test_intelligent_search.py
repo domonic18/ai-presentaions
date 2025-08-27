@@ -43,9 +43,8 @@ class TestIntelligentImageSearchService:
     @pytest.fixture
     def search_service(self, mock_db, mock_repository, mock_cos_service):
         """创建智能检索服务实例"""
-        service = IntelligentImageSearchService(mock_db)
+        service = IntelligentImageSearchService(mock_db, mock_cos_service)
         service.repository = mock_repository
-        service.cos_service = mock_cos_service
         return service
     
     def test_generate_prompt_hash(self, search_service):
