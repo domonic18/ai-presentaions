@@ -135,11 +135,28 @@ class ImageStatisticsResponse(BaseModel):
         from_attributes = True
 
 
+class ImageGenerationImageInfo(BaseModel):
+    """图片生成响应中的图片信息"""
+    id: str = Field(..., description="图片ID")
+    url: str = Field(..., description="图片访问URL（COS预签名URL或原始URL）")
+    cos_key: Optional[str] = Field(None, description="COS对象键")
+    prompt: str = Field(..., description="生成提示词")
+    model_name: str = Field(..., description="生成模型名称")
+    width: Optional[int] = Field(None, description="图片宽度")
+    height: Optional[int] = Field(None, description="图片高度")
+    storage_type: str = Field(..., description="存储类型：cos或local")
+    is_cos_stored: bool = Field(False, description="是否存储在COS")
+    expires_at: Optional[datetime] = Field(None, description="URL过期时间（仅预签名URL）")
+    
+    class Config:
+        from_attributes = True
+
+
 class ImageGenerationResponse(BaseModel):
     """图片生成响应"""
     success: bool = Field(..., description="生成是否成功")
     reused: bool = Field(False, description="是否复用了已存在的图片")
-    image: Optional[dict] = Field(None, description="图片信息")
+    image: Optional[ImageGenerationImageInfo] = Field(None, description="图片信息")
     message: str = Field(..., description="响应消息")
     error: Optional[str] = Field(None, description="错误信息")
     

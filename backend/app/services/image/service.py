@@ -5,7 +5,7 @@
 
 import asyncio
 import hashlib
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +16,9 @@ from app.schemas.image import (
     GeneratedImageCreate, 
     GeneratedImageResponse,
     GeneratedImageListResponse,
-    ImageGenerationRequest
+    ImageGenerationRequest,
+    ImageGenerationResponse,
+    ImageGenerationImageInfo
 )
 from app.services.generation.image_generator import ImageGenerator
 from app.services.image.intelligent_search import IntelligentImageSearchService
@@ -141,7 +143,7 @@ class GeneratedImageService:
         self, 
         request: ImageGenerationRequest, 
         user_id: str
-    ) -> Dict[str, Any]:
+    ) -> ImageGenerationResponse:
         """生成图片 - 集成智能检索和COS存储"""
         try:
             logger.info(
@@ -178,12 +180,30 @@ class GeneratedImageService:
                     operation="generate_image_reuse_existing"
                 )
                 
-                return {
-                    "success": True,
-                    "reused": True,
-                    "image": best_match,
-                    "message": f"找到匹配的图片，匹配类型: {best_match['match_type']}"
-                }
+                # 为复用的图片生成新的预签名URL
+                access_url = best_match.get('url', '')
+                if best_match.get('cos_key'):
+                    access_url = self.cos_storage.generate_presigned_url(best_match['cos_key'])
+                
+                image_info = ImageGenerationImageInfo(
+                    id=best_match["id"],
+                    url=access_url,
+                    cos_key=best_match.get("cos_key"),
+                    prompt=request.prompt,
+                    model_name=request.model_name,
+                    width=best_match.get("width"),
+                    height=best_match.get("height"),
+                    storage_type="cos" if best_match.get("cos_key") else "local",
+                    is_cos_stored=bool(best_match.get("cos_key")),
+                    expires_at=datetime.now().replace(microsecond=0) + timedelta(hours=1) if best_match.get("cos_key") else None
+                )
+                
+                return ImageGenerationResponse(
+                    success=True,
+                    reused=True,
+                    image=image_info,
+                    message=f"找到匹配的图片，匹配类型: {best_match['match_type']}"
+                )
             
             # 第二步：没有找到匹配的图片，调用AI生成
             logger.info(
@@ -293,24 +313,32 @@ class GeneratedImageService:
                 # 生成访问URL
                 if cos_key:
                     access_url = self.cos_storage.generate_presigned_url(cos_key)
+                    expires_at = datetime.now().replace(microsecond=0) + timedelta(hours=1)
                 else:
                     access_url = image_url  # 降级到原始URL
+                    expires_at = None
+                
+                # 创建图片信息对象
+                image_info = ImageGenerationImageInfo(
+                    id=saved_image.id,
+                    url=access_url,
+                    cos_key=cos_key,
+                    prompt=request.prompt,
+                    model_name=request.model_name,
+                    width=request.width,
+                    height=request.height,
+                    storage_type="cos" if cos_key else "local",
+                    is_cos_stored=bool(cos_key),
+                    expires_at=expires_at
+                )
                 
                 # 返回结果
-                result = {
-                    "success": True,
-                    "reused": False,
-                    "image": {
-                        "id": saved_image.id,
-                        "url": access_url,
-                        "cos_key": cos_key,
-                        "prompt": request.prompt,
-                        "model_name": request.model_name,
-                        "width": request.width,
-                        "height": request.height
-                    },
-                    "message": "图片生成成功"
-                }
+                result = ImageGenerationResponse(
+                    success=True,
+                    reused=False,
+                    image=image_info,
+                    message="图片生成成功"
+                )
                 
                 logger.info(
                     message="图片生成成功",

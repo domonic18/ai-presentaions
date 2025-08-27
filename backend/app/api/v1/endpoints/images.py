@@ -5,12 +5,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import FileResponse
 from typing import Optional
+from datetime import datetime, timedelta
 
 from app.core.deps import get_current_user_from_query, get_current_user, get_db
 from app.models.user import User
 from app.services.image import ImageFileHandler, image_storage_service
 from app.services.image.service import GeneratedImageService
-from app.schemas.image import ImageGenerationRequest
+from app.schemas.image import ImageGenerationRequest, ImageGenerationResponse
 from app.core.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -187,7 +188,7 @@ async def generate_image(
     request: ImageGenerationRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
-):
+) -> ImageGenerationResponse:
     """
     生成图片API
     
@@ -197,7 +198,7 @@ async def generate_image(
         db: 数据库会话
         
     Returns:
-        dict: 生成结果，包含图片URL
+        ImageGenerationResponse: 生成结果，包含COS预签名URL或本地URL
     """
     try:
         logger.info(
@@ -236,4 +237,108 @@ async def generate_image(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"图片生成失败: {str(e)}"
+        )
+
+
+@router.get("/{image_id}/url")
+async def get_image_access_url(
+    image_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    expires: int = Query(3600, ge=300, le=7200, description="URL有效期（秒）")
+) -> dict:
+    """
+    获取图片访问URL（COS预签名URL或本地URL）
+    
+    Args:
+        image_id: 图片ID
+        current_user: 当前认证用户
+        db: 数据库会话
+        expires: URL有效期（秒，300-7200）
+        
+    Returns:
+        dict: 包含图片访问URL的响应
+    """
+    try:
+        logger.info(
+            "请求图片访问URL",
+            extra_data={
+                "image_id": image_id,
+                "expires": expires,
+                "user_id": current_user.id
+            },
+            user_id=current_user.id,
+            operation="get_image_access_url"
+        )
+        
+        # 创建服务实例
+        image_service = GeneratedImageService(db)
+        
+        # 获取图片信息
+        image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
+        if not image_response:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="图片不存在"
+            )
+        
+        # 生成访问URL
+        access_url = None
+        storage_type = "local"
+        expires_at = None
+        
+        if image_response.cos_key:
+            # COS存储图片，生成预签名URL
+            cos_service = image_service.cos_storage
+            access_url = cos_service.generate_presigned_url(image_response.cos_key, expires=expires)
+            storage_type = "cos"
+            expires_at = datetime.now().replace(microsecond=0) + timedelta(seconds=expires)
+        elif image_response.access_url:
+            # 本地存储图片
+            access_url = image_response.access_url
+            storage_type = "local"
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="图片文件不可访问"
+            )
+        
+        result = {
+            "success": True,
+            "image_id": image_id,
+            "url": access_url,
+            "storage_type": storage_type,
+            "expires_at": expires_at.isoformat() if expires_at else None,
+            "cos_key": image_response.cos_key
+        }
+        
+        logger.info(
+            "生成图片访问URL成功",
+            extra_data={
+                "image_id": image_id,
+                "storage_type": storage_type,
+                "expires_at": expires_at.isoformat() if expires_at else None
+            },
+            user_id=current_user.id,
+            operation="get_image_access_url_success"
+        )
+        
+        return result
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            "获取图片访问URL失败",
+            extra_data={
+                "image_id": image_id,
+                "exception_type": type(e).__name__,
+                "exception_message": str(e)
+            },
+            user_id=current_user.id,
+            exception=e
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"获取图片访问URL失败: {str(e)}"
         )
