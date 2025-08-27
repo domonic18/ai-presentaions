@@ -5,6 +5,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 from datetime import datetime
+from fastapi import HTTPException
 
 from app.services.document import BaseDocumentService
 from app.schemas.document import BaseDocumentCreate, BaseDocumentUpdate
@@ -96,10 +97,11 @@ class TestBaseDocumentService:
         mock_repository.get_base_document_by_id.return_value = None
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await document_service.get_document_by_id(document_id, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert exc_info.value.status_code == 404
+        assert "不存在" in exc_info.value.detail
     
     async def test_get_document_access_denied(self, document_service, mock_repository):
         """测试文档访问权限被拒绝"""
@@ -122,10 +124,11 @@ class TestBaseDocumentService:
         mock_repository.get_base_document_by_id.return_value = other_user_document
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await document_service.get_document_by_id(document_id, user_id)
         
-        assert "无权限访问" in str(exc_info.value)
+        assert exc_info.value.status_code == 403
+        assert "无权限访问" in exc_info.value.detail
     
     async def test_update_document_success(self, document_service, mock_repository, sample_document):
         """测试成功更新文档"""

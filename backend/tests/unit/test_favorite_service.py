@@ -6,6 +6,7 @@ import pytest
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import HTTPException
 
 from app.models import BaseDocument, FavoriteDocument, DocumentType
 from app.schemas.favorite import (
@@ -101,10 +102,11 @@ class TestFavoriteDocumentService:
         mock_document_repository.get_base_document_by_id.return_value = None
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert exc_info.value.status_code == 404
+        assert "不存在" in exc_info.value.detail
     
     async def test_add_favorite_no_access_permission(self, favorite_service, mock_document_repository):
         """测试收藏无权访问的文档"""
@@ -127,10 +129,11 @@ class TestFavoriteDocumentService:
         mock_document_repository.get_base_document_by_id.return_value = private_document
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "无权收藏" in str(exc_info.value)
+        assert exc_info.value.status_code == 403
+        assert "无权收藏" in exc_info.value.detail
     
     async def test_remove_favorite_success(self, favorite_service, mock_repository):
         """测试成功取消收藏"""
@@ -158,10 +161,11 @@ class TestFavoriteDocumentService:
         mock_repository.remove_favorite_document.return_value = False
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.remove_favorite(document_id, user_id)
         
-        assert "不存在" in str(exc_info.value)
+        assert exc_info.value.status_code == 404
+        assert "不存在" in exc_info.value.detail
     
     async def test_check_favorite_status_true(self, favorite_service, mock_repository, sample_favorite):
         """测试检查收藏状态 - 已收藏"""
@@ -277,10 +281,11 @@ class TestFavoriteDocumentService:
         mock_repository.add_favorite_document.side_effect = Exception("数据库错误")
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.add_favorite(create_data, user_id)
         
-        assert "添加收藏失败" in str(exc_info.value)
+        assert exc_info.value.status_code == 500
+        assert "添加收藏失败" in exc_info.value.detail
     
     async def test_remove_favorite_repository_error(self, favorite_service, mock_repository):
         """测试移除收藏时数据库异常"""
@@ -292,10 +297,11 @@ class TestFavoriteDocumentService:
         mock_repository.remove_favorite_document.side_effect = Exception("数据库错误")
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.remove_favorite(document_id, user_id)
         
-        assert "移除收藏失败" in str(exc_info.value)
+        assert exc_info.value.status_code == 500
+        assert "移除收藏失败" in exc_info.value.detail
     
     async def test_get_user_favorites_repository_error(self, favorite_service, mock_repository):
         """测试获取收藏列表时数据库异常"""
@@ -306,7 +312,8 @@ class TestFavoriteDocumentService:
         mock_repository.get_user_favorite_documents.side_effect = Exception("数据库错误")
         
         # Act & Assert
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(HTTPException) as exc_info:
             await favorite_service.get_user_favorites(user_id)
         
-        assert "获取收藏列表失败" in str(exc_info.value) 
+        assert exc_info.value.status_code == 500
+        assert "获取收藏列表失败" in exc_info.value.detail 

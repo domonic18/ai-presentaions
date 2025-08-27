@@ -21,7 +21,35 @@ class TestImageGenerationConfig:
     
     def setup_method(self):
         """测试前准备"""
-        self.ai_service = PresentationAIService()
+        # 使用模拟对象，避免真实的数据库连接
+        from unittest.mock import Mock
+        
+        # 模拟AI服务
+        self.ai_service = Mock()
+        
+        # 模拟图像模型配置
+        mock_model = Mock()
+        mock_model.name = "test-image-model"
+        mock_model.api_key = "test-api-key"
+        mock_model.base_url = "https://api.test.com"
+        mock_model.provider = "test-provider"
+        mock_model.enabled = True
+        
+        self.ai_service.image_models = [mock_model]
+        self.ai_service.default_image_model = mock_model
+        
+        # 模拟方法 - 对于存在的模型返回模型，对于不存在的模型返回None
+        def mock_get_image_model_by_name(name):
+            if name == "test-image-model":
+                return mock_model
+            return None
+        
+        self.ai_service.get_image_model_by_name = Mock(side_effect=mock_get_image_model_by_name)
+        
+        # 模拟其他需要的方法
+        self.ai_service.models_info = {"image_models": ["test-image-model"]}
+        
+        # 获取真实的提示词管理器
         self.prompt_manager = get_prompt_manager()
         
         # 模拟图像生成请求
