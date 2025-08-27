@@ -12,6 +12,12 @@ pipeline {
         // 测试报告输出目录
         UNIT_REPORT_DIR = 'backend/reports/unit'
         INTEGRATION_REPORT_DIR = 'backend/reports/interface'
+        
+        // COS环境变量 - 从Jenkins凭据中读取
+        COS_SECRET_ID = credentials('cos-secret-id')
+        COS_SECRET_KEY = credentials('cos-secret-key')
+        COS_BUCKET = credentials('cos-bucket')
+        COS_REGION = credentials('cos-region')
     }
 
     stages {
@@ -21,6 +27,11 @@ pipeline {
                 echo "=== 环境检查 ==="
                 echo "WORKSPACE: ${WORKSPACE}"
                 echo "Git 分支: ${GIT_BRANCH}"
+                echo "COS环境变量检查:"
+                echo "COS_SECRET_ID: ${COS_SECRET_ID:0:5}... (长度: ${#COS_SECRET_ID})"
+                echo "COS_SECRET_KEY: ${COS_SECRET_KEY:0:5}... (长度: ${#COS_SECRET_KEY})"
+                echo "COS_BUCKET: ${COS_BUCKET}"
+                echo "COS_REGION: ${COS_REGION}"
                 docker --version
                 docker compose version || docker-compose --version || true
                 '''
@@ -102,6 +113,10 @@ pipeline {
                   -e REDIS_PORT=6379 \
                   -e FRONTEND_URL=http://localhost:3005 \
                   -e ENABLE_MLFLOW=false \
+                  -e COS_SECRET_ID=${COS_SECRET_ID} \
+                  -e COS_SECRET_KEY=${COS_SECRET_KEY} \
+                  -e COS_BUCKET=${COS_BUCKET} \
+                  -e COS_REGION=${COS_REGION} \
                   ai_presentation-backend:latest
                 
                 # 等待 backend 健康
@@ -134,6 +149,10 @@ pipeline {
                   -e TEST_DB_PORT=5432 \
                   -e TEST_REDIS_HOST=ai_ppt_test_redis \
                   -e TEST_REDIS_PORT=6379 \
+                  -e COS_SECRET_ID=${COS_SECRET_ID} \
+                  -e COS_SECRET_KEY=${COS_SECRET_KEY} \
+                  -e COS_BUCKET=${COS_BUCKET} \
+                  -e COS_REGION=${COS_REGION} \
                   -v ${WORKSPACE}/backend:/app/backend \
                   -v ${WORKSPACE}/backend/reports:/app/backend/reports \
                   -w /app/backend \
@@ -158,7 +177,7 @@ pipeline {
                 
                 # 调试：检查容器内环境变量
                 echo "=== 容器内环境变量（关键项） ==="
-                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_)" | sort
+                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_|COS_)" | sort
                 
                 # 在 test-runner 容器中执行单元测试
                 docker exec ai_ppt_test_runner python -m pytest tests/unit -v -s \
@@ -184,7 +203,7 @@ pipeline {
                 
                 # 调试：检查容器内环境变量
                 echo "=== 容器内环境变量（关键项） ==="
-                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_)" | sort
+                docker exec ai_ppt_test_runner env | grep -E "^(TEST_|DB_|REDIS_|COS_)" | sort
                 
                 # 在 test-runner 容器中执行接口测试
                 docker exec ai_ppt_test_runner python -m pytest tests/interface -v -s \
