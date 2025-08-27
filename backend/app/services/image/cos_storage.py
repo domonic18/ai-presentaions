@@ -11,7 +11,7 @@ from pathlib import Path
 import aiohttp
 import aiofiles
 
-from app.core.cos import cos_settings
+from app.core.config import settings
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,11 +21,11 @@ class COSStorageService:
     """腾讯云COS存储服务"""
     
     def __init__(self):
-        self.config = cos_settings
+        self.config = settings
         self.logger = logger
         
         # 验证配置
-        if not self.config.validate_config():
+        if not self._validate_config():
             raise ValueError("COS配置不完整，请检查环境变量")
         
         # 导入腾讯云SDK（延迟导入，避免启动时错误）
@@ -37,6 +37,16 @@ class COSStorageService:
             logger.warning("腾讯云COS SDK未安装，将使用模拟模式")
             self.CosS3Client = None
             self.CosConfig = None
+    
+    def _validate_config(self) -> bool:
+        """验证COS配置完整性"""
+        required_fields = ["cos_secret_id", "cos_secret_key", "cos_bucket"]
+        
+        for field in required_fields:
+            if not getattr(self.config, field):
+                return False
+        
+        return True
     
     def _get_client(self):
         """获取COS客户端实例"""

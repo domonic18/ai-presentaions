@@ -18,10 +18,10 @@ logger = get_logger(__name__)
 class IntelligentImageSearchService:
     """智能图片检索服务"""
     
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession, cos_service: Optional[COSStorageService] = None):
         self.db = db
         self.repository = GeneratedImageRepository(db)
-        self.cos_service = COSStorageService()
+        self.cos_service = cos_service or COSStorageService()
     
     def _generate_prompt_hash(
         self, 
