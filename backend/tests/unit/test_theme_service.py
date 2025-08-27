@@ -301,7 +301,8 @@ class TestCustomThemeService:
         ]
         
         # 确保返回正确的元组格式 (themes, total)
-        mock_repository.get_custom_themes_by_user.return_value = (mock_themes, 3)
+        # 使用side_effect确保每次调用都返回正确的值
+        mock_repository.get_custom_themes_by_user = AsyncMock(return_value=(mock_themes, 3))
         
         # Act
         result = await theme_service.list_user_custom_themes(
