@@ -8,6 +8,7 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
+  Database,
   Home,
   ImageIcon,
   Key,
@@ -47,6 +48,11 @@ const navigation = [
     name: "文生图测试",
     href: "/admin/image-test",
     icon: ImageIcon,
+  },
+  {
+    name: "图片管理测试",
+    href: "/admin/image-management",
+    icon: Database,
   },
   {
     name: "模型配置",
