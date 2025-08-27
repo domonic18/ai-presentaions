@@ -1,27 +1,61 @@
 """
 腾讯云COS配置管理模块
 统一管理COS连接参数和配置
+支持环境变量和配置文件两种方式
 """
 
 import os
-import sys
+import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 from pydantic_settings import BaseSettings
 from pydantic import Field
 
+logger = logging.getLogger(__name__)
 
-# 手动加载环境变量
-env_file = Path(__file__).parent.parent.parent.parent / "config" / ".env.cos"
-if env_file.exists():
-    print(f"加载COS环境变量文件: {env_file}")
-    with open(env_file, "r") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            key, value = line.split("=", 1)
-            os.environ[key] = value
+
+def load_cos_env_file():
+    """加载COS环境变量文件，支持多种路径"""
+    possible_paths = [
+        # 项目根目录下的config目录
+        Path(__file__).parent.parent.parent.parent / "config" / ".env.cos",
+        # 当前工作目录下的config目录  
+        Path.cwd() / "config" / ".env.cos",
+        # 用户主目录下的配置文件
+        Path.home() / ".config" / "ai-presentation" / ".env.cos",
+    ]
+    
+    for env_file in possible_paths:
+        if env_file.exists():
+            try:
+                logger.info(f"加载COS环境变量文件: {env_file}")
+                with open(env_file, "r") as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        if "=" in line:
+                            key, value = line.split("=", 1)
+                            # 如果环境变量中不存在该配置，才从文件加载
+                            if key not in os.environ:
+                                os.environ[key] = value
+                return True
+            except Exception as e:
+                logger.warning(f"加载环境变量文件失败 {env_file}: {e}")
+    
+    # 检查是否设置了必要的环境变量
+    required_vars = ["COS_SECRET_ID", "COS_SECRET_KEY", "COS_BUCKET"]
+    missing_vars = [var for var in required_vars if not os.environ.get(var)]
+    
+    if missing_vars:
+        logger.warning(f"缺少必要的COS环境变量: {missing_vars}")
+        logger.info("请设置环境变量或创建配置文件，参考 config/.env.cos.example")
+    
+    return False
+
+
+# 加载环境变量文件
+load_cos_env_file()
 
 
 class COSSettings(BaseSettings):
