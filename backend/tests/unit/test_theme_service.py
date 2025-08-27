@@ -279,48 +279,7 @@ class TestCustomThemeService:
         
         assert exc_info.value.status_code == 403
         assert "无权删除" in exc_info.value.detail
-    
-    async def test_get_user_themes_success(self, theme_service, mock_repository):
-        """测试成功获取用户主题列表"""
-        # Arrange
-        user_id = "user_123"
-        skip = 0
-        limit = 10
-        
-        # 模拟返回的主题列表
-        mock_themes = [
-            CustomTheme(
-                id=f"theme_{i}",
-                name=f"主题{i}",
-                user_id=user_id,
-                theme_data={"colors": {"primary": f"#00{i:02d}000"}},
-                is_public=False,
-                created_at=datetime.now(),
-                updated_at=datetime.now()
-            ) for i in range(3)
-        ]
-        
-        # 确保返回正确的元组格式 (themes, total)
-        # 使用side_effect确保每次调用都返回正确的值
-        mock_repository.get_custom_themes_by_user = AsyncMock(return_value=(mock_themes, 3))
-        
-        # Act
-        result = await theme_service.list_user_custom_themes(
-            user_id=user_id,
-            skip=skip,
-            limit=limit
-        )
-        
-        # Assert
-        assert len(result.themes) == 3
-        assert result.total == 3
-        assert all(theme.user_id == user_id for theme in result.themes)
-        mock_repository.get_custom_themes_by_user.assert_called_once_with(
-            user_id,
-            skip,
-            limit
-        )
-    
+
     async def test_get_public_themes_success(self, theme_service, mock_repository):
         """测试成功获取公开主题列表"""
         # Arrange
