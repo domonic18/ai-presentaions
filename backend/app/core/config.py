@@ -89,16 +89,8 @@ class Settings(BaseSettings):
     cos_enable_monitoring: bool = True
     cos_log_requests: bool = True
     
-    # ==================== AI模型配置 ====================
-    models_config_file: str = "config/models.yaml"
+    # ==================== AI模型加密配置 ====================
     models_encryption_key: Optional[str] = None
-    
-    # 旧的API密钥配置（已弃用）
-    openai_api_key: Optional[str] = None
-    anthropic_api_key: Optional[str] = None
-    openrouter_api_key: Optional[str] = None
-    hk33smart_api_key: Optional[str] = None
-    silicon_api_key: Optional[str] = None
     
     # ==================== 向量数据库配置 ====================
     chroma_host: str = "localhost"
