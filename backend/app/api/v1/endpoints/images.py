@@ -288,7 +288,7 @@ async def upload_image(
         
         return {
             "success": True,
-            "file_id": upload_result["file_id"],
+            "file_id": cos_key,  # 使用cos_key作为file_id
             "original_filename": file.filename,
             "cos_key": cos_key,
             "file_url": access_url,

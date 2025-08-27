@@ -103,12 +103,15 @@ class COSStorageService:
             
             # 上传到COS
             client = self._get_client()
+            from app.core.cos import get_upload_headers, get_cos_config
+            upload_headers = get_upload_headers(get_cos_config())
+            
             response = client.put_object(
                 Bucket=self.config.cos_bucket,
                 Key=cos_key,
                 Body=image_data,
                 ContentType=content_type,
-                **self.config.upload_headers
+                **upload_headers
             )
             
             # 构建结果
