@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def get_project_root() -> Path:
     """获取项目根目录路径"""
-    return Path(__file__).parent.parent.parent
+    return Path(__file__).parent.parent.parent.parent
 
 
 def load_env_file(env_file_path: Path, required_vars: Optional[List[str]] = None) -> bool:
