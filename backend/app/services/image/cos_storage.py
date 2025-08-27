@@ -31,8 +31,8 @@ class COSStorageService:
         # 导入腾讯云SDK（延迟导入，避免启动时错误）
         try:
             from qcloud_cos import CosConfig, CosS3Client
-            self.CosS3Client = CosS3Client
-            self.CosConfig = CosConfig
+            self.CosS3Client = CosS3Client  # type: ignore
+            self.CosConfig = CosConfig  # type: ignore
         except ImportError:
             logger.warning("腾讯云COS SDK未安装，将使用模拟模式")
             self.CosS3Client = None
@@ -61,7 +61,9 @@ class COSStorageService:
             Timeout=self.config.cos_timeout
         )
         
-        return self.CosS3Client(config)
+        # 类型提示：返回 CosS3Client 实例
+        client: Any = self.CosS3Client(config)
+        return client
     
     async def upload_image(
         self, 
@@ -95,7 +97,9 @@ class COSStorageService:
             # 生成存储路径
             date_str = datetime.now().strftime("%Y%m%d")
             filename = f"{prompt_hash}.{content_type.split('/')[-1]}"
-            cos_key = self.config.get_storage_path(user_id, date_str, filename)
+            from app.core.cos import get_storage_path, get_cos_config
+            cos_config = get_cos_config()
+            cos_key = get_storage_path(cos_config, user_id, date_str, filename)
             
             # 上传到COS
             client = self._get_client()
@@ -371,7 +375,7 @@ class COSStorageService:
             if not prefix:
                 prefix = f"{self.config.cos_images_prefix}/{user_id}/"
             
-            response = client.list_objects_v2(
+            response = client.list_objects(
                 Bucket=self.config.cos_bucket,
                 Prefix=prefix,
                 MaxKeys=max_keys
@@ -440,8 +444,8 @@ class COSStorageService:
         try:
             client = self._get_client()
             
-            # 获取存储桶信息
-            response = client.head_bucket(Bucket=self.config.cos_bucket)
+            # 获取存储桶信息（验证连接性）
+            client.head_bucket(Bucket=self.config.cos_bucket)
             
             return {
                 'bucket_name': self.config.cos_bucket,

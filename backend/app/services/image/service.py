@@ -227,7 +227,11 @@ class GeneratedImageService:
                 image_data = await self._download_image_data(image_url)
                 
                 # 生成COS存储路径
-                cos_key = self.cos_storage.get_storage_path(
+                # 生成COS存储路径
+                from app.core.cos import get_storage_path, get_cos_config
+                cos_config = get_cos_config()
+                cos_key = get_storage_path(
+                    cos_config,
                     user_id=user_id,
                     date_str=datetime.now().strftime("%Y%m%d"),
                     filename=f"{hashlib.sha256(request.prompt.encode()).hexdigest()[:16]}.jpg"
