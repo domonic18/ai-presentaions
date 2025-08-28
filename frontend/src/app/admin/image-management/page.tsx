@@ -82,6 +82,7 @@ export default function ImageManagementTestPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState("");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [userUploadPrompt, setUserUploadPrompt] = useState("");
   const [searchPrompt, setSearchPrompt] = useState("");
   const [imageList, setImageList] = useState<ImageItem[]>([]);
   
@@ -254,6 +255,38 @@ export default function ImageManagementTestPage() {
     }
   };
 
+  const handleUserUploadImage = async () => {
+    if (!uploadedFile) {
+      toast.error("请选择图片文件");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", uploadedFile);
+    if (userUploadPrompt) {
+      formData.append("prompt", userUploadPrompt);
+    }
+
+    const result = await makeApiCall(
+      "用户上传图片",
+      "POST",
+      "/api/v1/images/user/upload",
+      formData
+    );
+
+    if (result.success) {
+      toast.success("用户图片上传成功");
+      setUploadedFile(null);
+      setUserUploadPrompt("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      await loadImageList();
+    } else {
+      toast.error("用户上传失败");
+    }
+  };
+
   const handleDeleteImage = async () => {
     if (!selectedImageId) {
       toast.error("请输入图片ID");
@@ -302,8 +335,14 @@ export default function ImageManagementTestPage() {
       "/api/v1/images/list?limit=20"
     );
 
-    if (result.success && result.data?.items) {
-      setImageList(result.data.items);
+    console.log("图片列表API响应:", result);
+    
+    if (result.success && result.data?.data?.items) {
+      console.log("图片列表数据:", result.data.data.items);
+      console.log("图片数量:", result.data.data.items.length);
+      setImageList(result.data.data.items);
+    } else {
+      console.log("获取图片列表失败或为空", result);
     }
   };
 
@@ -399,6 +438,8 @@ export default function ImageManagementTestPage() {
   useEffect(() => {
     loadImageList();
   }, []);
+
+  console.log("组件渲染 - imageList:", imageList);
 
   return (
     <div className="space-y-6">
@@ -526,6 +567,35 @@ export default function ImageManagementTestPage() {
 
                   <Separator />
 
+                  {/* 用户上传图片 (创建数据库记录) */}
+                  <div className="space-y-4">
+                    <h3 className="font-medium">2.1 用户上传图片 (User Upload - 创建数据库记录)</h3>
+                    <div className="space-y-3">
+                      <div>
+                        <Label>图片描述 (可选)</Label>
+                        <Input
+                          placeholder="输入图片描述或提示词"
+                          value={userUploadPrompt}
+                          onChange={(e) => setUserUploadPrompt(e.target.value)}
+                        />
+                      </div>
+                      <Button
+                        onClick={handleUserUploadImage}
+                        disabled={!uploadedFile}
+                        variant="default"
+                        className="w-full"
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        用户上传图片 (创建记录)
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        此操作会将图片上传到COS并在数据库中创建记录，图片将出现在列表中
+                      </p>
+                    </div>
+                  </div>
+
+                  <Separator />
+
                   {/* 获取/删除图片 */}
                   <div className="space-y-4">
                     <h3 className="font-medium">3. 图片操作 (Read/Delete)</h3>
@@ -578,6 +648,7 @@ export default function ImageManagementTestPage() {
                       <div className="text-center py-8 text-muted-foreground">
                         <ImageIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
                         <p>暂无图片</p>
+                        <p className="text-xs mt-2">列表长度: {imageList.length}</p>
                       </div>
                     ) : (
                       imageList.map((image) => (
@@ -594,10 +665,10 @@ export default function ImageManagementTestPage() {
                               <p className="text-xs text-muted-foreground">{image.id}</p>
                             </div>
                             <div className="flex items-center gap-2 ml-2">
-                              <Badge variant={image.storage_type === "cos" ? "default" : "secondary"} className="text-xs">
-                                {image.storage_type.toUpperCase()}
+                              <Badge variant={(image.storage_type || "") === "cos" ? "default" : "secondary"} className="text-xs">
+                                {(image.storage_type || "unknown").toUpperCase()}
                               </Badge>
-                              {image.storage_type === "cos" && (
+                              {(image.storage_type || "") === "cos" && (
                                 <CheckCircle className="h-4 w-4 text-green-500" />
                               )}
                             </div>
@@ -821,6 +892,7 @@ export default function ImageManagementTestPage() {
               <div className="space-y-2 text-xs font-mono">
                 <div>图片生成: POST /api/v1/images/generate</div>
                 <div>图片上传: POST /api/v1/images/upload</div>
+                <div>用户图片上传: POST /api/v1/images/user/upload</div>
                 <div>图片列表: GET /api/v1/images/list</div>
                 <div>获取URL: GET /api/v1/images/[id]/url</div>
                 <div>删除图片: DELETE /api/v1/images/[id]</div>

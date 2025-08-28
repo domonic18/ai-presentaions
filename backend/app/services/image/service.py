@@ -92,6 +92,20 @@ class GeneratedImageService:
                 image_data["storage_type"] = "cos" if image_data.get("cos_key") else "local"
                 image_data["is_cos_stored"] = bool(image_data.get("cos_key"))
                 image_responses.append(image_data)
+                
+                logger.debug(
+                    "转换图片响应格式",
+                    extra_data={
+                        "image_id": image_data.get("id"),
+                        "original_image_url": image_data.get("image_url"),
+                        "computed_url": image_data.get("url"),
+                        "cos_key": image_data.get("cos_key"),
+                        "storage_type": image_data.get("storage_type"),
+                        "is_cos_stored": image_data.get("is_cos_stored")
+                    },
+                    user_id=user_id,
+                    operation="transform_image_response"
+                )
             
             return GeneratedImageListResponse(
                 items=image_responses,

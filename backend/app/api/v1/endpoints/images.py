@@ -72,11 +72,23 @@ async def list_images(
             operation="list_images_success"
         )
         
-        return {
+        response_data = {
             "success": True,
             "data": result.model_dump(),
             "message": f"成功获取 {len(result.items)} 张图片"
         }
+        
+        logger.debug(
+            "图片列表响应数据",
+            extra_data={
+                "total_items": len(result.items),
+                "response_structure": str(response_data["data"].keys()) if response_data["data"] else "empty"
+            },
+            user_id=current_user.id,
+            operation="list_images_response_debug"
+        )
+        
+        return response_data
         
     except HTTPException:
         raise
