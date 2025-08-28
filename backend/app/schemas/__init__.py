@@ -63,11 +63,34 @@ from .favorite import (
 
 # 图片相关Schema（统一命名为image）
 from .image import (
+    ImageBase,
+    ImageCreate,
+    ImageUpdate,
+    ImageResponse,
+    ImageListResponse,
+    ImageFilters,
+)
+from .image_generation import (
     GeneratedImageBase,
     GeneratedImageCreate,
     GeneratedImageResponse,
     GeneratedImageListResponse,
     ImageGenerationRequest,
+    ImageGenerationImageInfo,
+    ImageGenerationResponse,
+)
+from .image_search import (
+    ImageSearchRequest,
+    ImageSearchResult,
+    ImageSearchResponse,
+    ImageStatistics,
+    ImageStatisticsResponse,
+)
+from .image_upload import (
+    ImageUploadRequest,
+    ImageUploadResponse,
+    PresignedUrlRequest,
+    PresignedUrlResponse,
 )
 
 __all__ = [
@@ -117,9 +140,26 @@ __all__ = [
     "FavoriteStatusResponse",
     
     # 图片Schema
+    "ImageBase",
+    "ImageCreate", 
+    "ImageUpdate",
+    "ImageResponse",
+    "ImageListResponse",
+    "ImageFilters",
     "GeneratedImageBase",
     "GeneratedImageCreate",
     "GeneratedImageResponse",
     "GeneratedImageListResponse",
     "ImageGenerationRequest",
+    "ImageGenerationImageInfo",
+    "ImageGenerationResponse",
+    "ImageSearchRequest",
+    "ImageSearchResult",
+    "ImageSearchResponse",
+    "ImageStatistics",
+    "ImageStatisticsResponse",
+    "ImageUploadRequest",
+    "ImageUploadResponse",
+    "PresignedUrlRequest",
+    "PresignedUrlResponse",
 ] 

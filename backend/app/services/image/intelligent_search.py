@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.image import GeneratedImageRepository
-from app.services.image.cos_storage import COSStorageService
+from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,10 +18,10 @@ logger = get_logger(__name__)
 class IntelligentImageSearchService:
     """智能图片检索服务"""
     
-    def __init__(self, db: AsyncSession, cos_service: Optional[COSStorageService] = None):
+    def __init__(self, db: AsyncSession, cos_service: Optional[COSStorage] = None):
         self.db = db
         self.repository = GeneratedImageRepository(db)
-        self.cos_service = cos_service or COSStorageService()
+        self.cos_service = cos_service or COSStorage()
     
     def _generate_prompt_hash(
         self, 

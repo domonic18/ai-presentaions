@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import GeneratedImage
 from app.repositories.image import GeneratedImageRepository
-from app.schemas.image import (
+from app.schemas.image_generation import (
     GeneratedImageCreate, 
     GeneratedImageResponse,
     GeneratedImageListResponse,
@@ -22,7 +22,7 @@ from app.schemas.image import (
 )
 from app.services.generation.image_generator import ImageGenerator
 from app.services.image.intelligent_search import IntelligentImageSearchService
-from app.services.image.cos_storage import COSStorageService
+from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -36,7 +36,7 @@ class GeneratedImageService:
         self.repository = GeneratedImageRepository(db)
         self.image_generator = ImageGenerator()
         self.intelligent_search = IntelligentImageSearchService(db)
-        self.cos_storage = COSStorageService()
+        self.cos_storage = COSStorage()
     
     async def create_generated_image(
         self, 

@@ -8,9 +8,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.image import Image
-# 暂时注释掉schema导入，等第二阶段实现
-# from app.schemas.image import ImageCreate, ImageUpdate, ImageFilters, ImageResponse
-from typing import Any
+from app.schemas.image import ImageCreate, ImageUpdate, ImageFilters, ImageResponse
 
 
 class BaseImageService(ABC):
@@ -20,7 +18,7 @@ class BaseImageService(ABC):
         self.db = db
     
     @abstractmethod
-    async def create_image(self, create_data: Any, user_id: str) -> Image:
+    async def create_image(self, create_data: ImageCreate, user_id: str) -> Image:
         """
         创建图片记录
         
@@ -57,7 +55,7 @@ class BaseImageService(ABC):
     async def list_images(
         self, 
         user_id: str, 
-        filters: Optional[Any] = None,
+        filters: Optional[ImageFilters] = None,
         skip: int = 0,
         limit: int = 20
     ) -> List[Image]:
@@ -83,7 +81,7 @@ class BaseImageService(ABC):
         self, 
         image_id: str, 
         user_id: str, 
-        update_data: Any
+        update_data: ImageUpdate
     ) -> Optional[Image]:
         """
         更新图片信息
@@ -145,7 +143,7 @@ class BaseImageService(ABC):
     async def count_images(
         self, 
         user_id: str, 
-        filters: Optional[Any] = None
+        filters: Optional[ImageFilters] = None
     ) -> int:
         """
         统计图片数量

@@ -5,11 +5,13 @@
 
 from .service import GeneratedImageService
 from .base_service import BaseImageService, ImageServiceError
+from .impl_service import ImageServiceImplementation
 from .storage import BaseStorage, COSStorage, StorageError
 
 __all__ = [
     "GeneratedImageService",
-    "BaseImageService",
+    "BaseImageService", 
+    "ImageServiceImplementation",
     "ImageServiceError", 
     "BaseStorage",
     "COSStorage",

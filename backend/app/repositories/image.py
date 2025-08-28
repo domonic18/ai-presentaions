@@ -8,7 +8,7 @@ from sqlalchemy import select, delete, desc, update
 from sqlalchemy.sql.functions import count
 
 from app.models import GeneratedImage
-from app.schemas.image import GeneratedImageCreate
+from app.schemas.image_generation import GeneratedImageCreate
 from app.utils.cuid import generate_cuid
 from .base import BaseRepository
 
