@@ -31,6 +31,9 @@ class ModelConfig:
     
     def get_client(self) -> openai.AsyncOpenAI:
         """获取异步OpenAI客户端"""
+        if not self.api_key:
+            raise ValueError(f"API key is required for model '{self.name}' but not provided")
+        
         return openai.AsyncOpenAI(
             api_key=self.api_key,
             base_url=self.base_url,

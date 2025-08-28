@@ -85,6 +85,16 @@ class ImageGenerator(BaseAIClient):
             )
             return None
         
+        # 检查模型是否启用
+        if not model_config.enabled:
+            mlflow.set_tag("error", "model_disabled")
+            logger.warning(
+                message="图像生成模型已禁用",
+                extra_data={"model_name": model_config.name},
+                operation="image_generation_model_disabled"
+            )
+            return None
+        
         # 记录实际使用的模型和参数
         mlflow.set_tag("actual_model", model_config.name)
         mlflow.set_tag("model_provider", model_config.provider)
@@ -132,6 +142,24 @@ class ImageGenerator(BaseAIClient):
                     "quality": quality
                 },
                 operation="image_generation_failed",
+                exception=e
+            )
+            return None
+        except Exception as e:
+            # 捕获其他异常，包括API key验证错误
+            mlflow.set_tag("error", str(e))
+            mlflow.set_tag("success", "false")
+            
+            logger.error(
+                message="图片生成失败 - 系统错误",
+                extra_data={
+                    "error": str(e),
+                    "model_name": model_config.name,
+                    "prompt": image_prompt[:100],
+                    "size": size,
+                    "quality": quality
+                },
+                operation="image_generation_system_error",
                 exception=e
             )
             return None
@@ -204,7 +232,6 @@ class ImageGenerator(BaseAIClient):
             
         except Exception as e:
             # 记录API调用错误的详细信息
-            error_type = type(e).__name__
             error_message = str(e)
             
             mlflow.set_tag("api_error", error_message[:200])

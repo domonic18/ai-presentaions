@@ -60,7 +60,12 @@
    
    # 编辑配置文件，添加 API Key 等（如 OPENAI_API_KEY）
    vim config/.env
+   
+   # 生成模型加密密钥（重要：用于加密存储AI模型的API密钥）
+   python -c "from cryptography.fernet import Fernet; print('MODELS_ENCRYPTION_KEY=' + Fernet.generate_key().decode())"
    ```
+   
+   将生成的 `MODELS_ENCRYPTION_KEY` 添加到 `config/.env` 文件中。
 
 3. **启动服务**
    ```bash
@@ -178,5 +183,28 @@ ai_ppt_assistant/
   - 超级权限：`is_superuser = true`
 - 登录后可访问后台页面：`/admin`，在侧边栏进入“模型配置”进行模型的增删改查与密钥维护。
 - 如需修改默认管理员密码，请登录后在“用户资料”中更新，或在数据库中直接更新 `users` 表。
+
+## 常见问题与解决方案
+
+### 模型配置失败：加密密钥未配置
+
+**错误信息**: `AttributeError: 'NoneType' object has no attribute 'encode'`
+
+**原因**: 未配置 `MODELS_ENCRYPTION_KEY` 环境变量，导致无法加密存储AI模型的API密钥。
+
+**解决方案**:
+1. 生成加密密钥：
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print('MODELS_ENCRYPTION_KEY=' + Fernet.generate_key().decode())"
+   ```
+2. 将生成的密钥添加到 `config/.env` 文件中
+3. 重启后端服务
+
+### 模型API密钥加密
+
+系统使用 Fernet 对称加密来安全存储AI模型的API密钥。配置的 `MODELS_ENCRYPTION_KEY` 必须满足：
+- 长度：32字节的base64编码字符串
+- 格式：URL安全的base64编码
+- 安全性：生产环境应使用不同的密钥
 
 > 本项目正在积极开发中，欢迎提出建议和贡献代码！ 

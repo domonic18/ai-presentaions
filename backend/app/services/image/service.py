@@ -229,6 +229,33 @@ class GeneratedImageService:
                 
         except HTTPException:
             raise
+        except ValueError as e:
+            if "API key is required" in str(e):
+                logger.error(
+                    message="图片生成失败 - API密钥未配置",
+                    extra_data={
+                        "error": str(e),
+                        "model": request.model_name,
+                        "user_id": user_id
+                    },
+                    user_id=user_id,
+                    operation="generate_image_api_key_missing"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"图片生成失败: 模型 '{request.model_name}' 的API密钥未配置，请通过管理界面配置API密钥"
+                ) from e
+            else:
+                logger.error(
+                    message="图片生成流程失败",
+                    extra_data={"error": str(e)},
+                    user_id=user_id,
+                    operation="generate_image_flow_error"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"图片生成失败: {str(e)}"
+                ) from e
         except Exception as e:
             logger.error(
                 message="图片生成流程失败",
@@ -263,6 +290,33 @@ class GeneratedImageService:
                 
         except HTTPException:
             raise
+        except ValueError as e:
+            if "API key is required" in str(e):
+                logger.error(
+                    message="直接图片生成失败 - API密钥未配置",
+                    extra_data={
+                        "error": str(e),
+                        "model": request.model_name,
+                        "user_id": user_id
+                    },
+                    user_id=user_id,
+                    operation="generate_image_direct_api_key_missing"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"直接图片生成失败: 模型 '{request.model_name}' 的API密钥未配置，请通过管理界面配置API密钥"
+                ) from e
+            else:
+                logger.error(
+                    message="直接图片生成流程失败",
+                    extra_data={"error": str(e)},
+                    user_id=user_id,
+                    operation="generate_image_direct_flow_error"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"直接图片生成失败: {str(e)}"
+                ) from e
         except Exception as e:
             logger.error(
                 message="直接图片生成流程失败",
@@ -411,8 +465,9 @@ class GeneratedImageService:
             expires_at = None
         
         # 创建图片信息对象
+        from app.utils.cuid import generate_cuid
         image_info = ImageGenerationImageInfo(
-            id=saved_image.id if saved_image else None,
+            id=saved_image.id if saved_image else generate_cuid(),
             url=access_url,
             cos_key=cos_key,
             prompt=request.prompt,
