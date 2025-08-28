@@ -105,6 +105,8 @@ export async function generateImageDirectAction(
           userFriendlyError = "服务配置错误，请联系管理员";
         } else if (errorData.detail.includes("API请求参数错误")) {
           userFriendlyError = "请求参数错误，请检查输入";
+        } else if (errorData.detail.includes("API密钥未配置")) {
+          userFriendlyError = "图像生成模型未配置API密钥，请通过管理界面配置";
         } else {
           userFriendlyError = errorData.detail;
         }
