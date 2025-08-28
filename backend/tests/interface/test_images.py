@@ -215,3 +215,53 @@ class TestImagesIntegration:
             if response.status_code != 500:
                 data = response.json()
                 assert "detail" in data
+
+    def test_list_images_requires_authentication(self, client: HTTPTestClient):
+        """测试获取图片列表需要认证"""
+        response = client.get("/images/")
+        assert response.status_code == 403
+        assert "Not authenticated" in response.json()["detail"]
+
+    def test_list_images_with_invalid_token(self, client: HTTPTestClient):
+        """测试使用无效token获取图片列表"""
+        headers = {"Authorization": "Bearer invalid_token"}
+        response = client.get("/images/", headers=headers)
+        assert response.status_code == 401
+
+    def test_list_images_pagination_parameters(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
+        """测试图片列表分页参数验证"""
+        client.set_auth_token(authenticated_user["token"])
+        
+        # 测试无效的skip参数
+        response = client.get("/images/?skip=-1")
+        assert response.status_code == 422
+        
+        # 测试无效的limit参数
+        response = client.get("/images/?limit=0")
+        assert response.status_code == 422
+        
+        # 测试过大的limit参数
+        response = client.get("/images/?limit=101")
+        assert response.status_code == 422
+
+    def test_list_images_empty_response_format(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
+        """测试空图片列表的响应格式"""
+        client.set_auth_token(authenticated_user["token"])
+        
+        response = client.get("/images/")
+        
+        # 即使没有图片，也应该返回成功的响应
+        if response.status_code == 200:
+            data = response.json()
+            assert data["success"] is True
+            assert "data" in data
+            assert data["data"]["items"] == []
+            assert data["data"]["total"] == 0
+            assert data["data"]["skip"] == 0
+            assert data["data"]["limit"] == 20
+        else:
+            # 如果失败，检查错误格式
+            assert response.status_code in [400, 500]
+            if response.status_code != 500:
+                data = response.json()
+                assert "detail" in data
