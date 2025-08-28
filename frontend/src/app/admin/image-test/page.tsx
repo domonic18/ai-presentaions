@@ -1,6 +1,6 @@
 "use client";
 
-import { generateImageAction } from "@/app/_actions/image/generate";
+import { generateImageDirectAction } from "@/app/_actions/image/generate-direct";
 import { getModelsByType } from "@/app/_actions/models/modelActions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -113,7 +113,7 @@ export default function ImageTestPage() {
         imageId,
       });
 
-      const result = await generateImageAction(
+      const result = await generateImageDirectAction(
         prompt.trim(),
         selectedModel as
           | "dall-e-3"
@@ -204,8 +204,8 @@ export default function ImageTestPage() {
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">文生图测试</h1>
-          <p className="text-muted-foreground">测试AI图像生成功能和调试接口</p>
+          <h1 className="text-2xl font-bold">文生图直接测试</h1>
+          <p className="text-muted-foreground">直接测试AI模型图像生成能力，不包含COS检索和存储</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="text-xs">
@@ -225,9 +225,9 @@ export default function ImageTestPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Wand2 className="h-5 w-5" />
-            图像生成控制面板
+            直接图像生成控制面板
           </CardTitle>
-          <CardDescription>输入图像描述，选择模型，生成AI图像</CardDescription>
+          <CardDescription>输入图像描述，选择模型，直接调用AI模型生成图像（不含COS检索）</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* 模型选择 */}
@@ -318,7 +318,7 @@ export default function ImageTestPage() {
               ) : (
                 <>
                   <Wand2 className="h-4 w-4 mr-2" />
-                  生成图像
+                  直接生成图像
                 </>
               )}
             </Button>
@@ -560,7 +560,10 @@ export default function ImageTestPage() {
               <Label className="text-sm font-medium">API端点信息</Label>
               <div className="bg-muted p-3 rounded-md text-sm font-mono">
                 <div>模型列表: GET /api/v1/models?model_type=image</div>
-                <div>图像生成: POST /api/v1/images/generate</div>
+                <div>直接图像生成: POST /api/v1/images/generate/direct</div>
+                <div className="text-xs text-muted-foreground mt-2">
+                  注：使用直接生成端点，跳过COS智能检索流程
+                </div>
               </div>
             </div>
           </div>

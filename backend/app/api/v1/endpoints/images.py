@@ -140,7 +140,7 @@ async def generate_image(
     db: AsyncSession = Depends(get_db)
 ) -> ImageGenerationResponse:
     """
-    生成图片API
+    生成图片API - 集成COS智能检索和存储
     
     Args:
         request: 图片生成请求
@@ -165,7 +165,7 @@ async def generate_image(
         # 创建服务实例
         image_service = GeneratedImageService(db)
         
-        # 调用生成方法
+        # 调用生成方法（含COS智能检索）
         result = await image_service.generate_image(request, current_user.id)
         
         return result
@@ -187,6 +187,63 @@ async def generate_image(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"图片生成失败: {str(e)}"
+        )
+
+
+@router.post("/generate/direct")
+async def generate_image_direct(
+    request: ImageGenerationRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+) -> ImageGenerationResponse:
+    """
+    直接生成图片API - 不进行COS智能检索，直接调用模型生成
+    
+    Args:
+        request: 图片生成请求
+        current_user: 当前认证用户
+        db: 数据库会话
+        
+    Returns:
+        ImageGenerationResponse: 生成结果，直接返回模型生成的图片URL
+    """
+    try:
+        logger.info(
+            "直接图片生成请求",
+            extra_data={
+                "prompt": request.prompt[:100],
+                "model": request.model_name,
+                "user_id": current_user.id
+            },
+            user_id=current_user.id,
+            operation="generate_image_direct_request"
+        )
+        
+        # 创建服务实例
+        image_service = GeneratedImageService(db)
+        
+        # 调用直接生成方法（不含COS智能检索）
+        result = await image_service.generate_image_direct(request, current_user.id)
+        
+        return result
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(
+            "直接图片生成处理失败",
+            extra_data={
+                "prompt": request.prompt[:100],
+                "model": request.model_name,
+                "exception_type": type(e).__name__,
+                "exception_message": str(e)
+            },
+            user_id=current_user.id,
+            exception=e
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"直接图片生成失败: {str(e)}"
         )
 
 

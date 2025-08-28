@@ -77,6 +77,7 @@ export const API_ENDPOINTS = {
     },
     // 图片生成API
     GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
+    GENERATE_DIRECT: `${API_BASE_URL}/api/v1/images/generate/direct`,
     // 存储统计
     STORAGE_STATS: `${API_BASE_URL}/api/v1/images/storage/stats`,
   },

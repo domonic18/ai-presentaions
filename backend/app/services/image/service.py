@@ -225,47 +225,106 @@ class GeneratedImageService:
                 )
             
             # 第二步：没有找到匹配的图片，调用AI生成
+            return await self._generate_new_image(request, user_id, with_cos=True)
+                
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(
+                message="图片生成流程失败",
+                extra_data={"error": str(e)},
+                user_id=user_id,
+                operation="generate_image_flow_error"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"图片生成失败: {str(e)}"
+            ) from e
+    
+    async def generate_image_direct(
+        self, 
+        request: ImageGenerationRequest, 
+        user_id: str
+    ) -> ImageGenerationResponse:
+        """直接生成图片 - 不进行COS智能检索，仅调用模型生成"""
+        try:
             logger.info(
-                message="未找到匹配图片，开始AI生成",
+                message="开始直接生成图片",
                 extra_data={
                     "prompt": request.prompt[:100],
                     "model": request.model_name
                 },
                 user_id=user_id,
-                operation="generate_image_ai_start"
+                operation="generate_image_direct_start"
             )
             
-            image_url = await self.image_generator.generate_image(
-                image_prompt=request.prompt,
-                model_name=request.model_name,
-                **request.model_dump(exclude={"prompt", "model_name"})
+            # 直接调用AI生成，不进行COS智能检索
+            return await self._generate_new_image(request, user_id, with_cos=False)
+                
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(
+                message="直接图片生成流程失败",
+                extra_data={"error": str(e)},
+                user_id=user_id,
+                operation="generate_image_direct_flow_error"
             )
-            
-            if not image_url:
-                logger.error(
-                    message="图片生成失败，未获得有效的图片URL",
-                    extra_data={
-                        "prompt": request.prompt[:100],
-                        "model": request.model_name
-                    },
-                    user_id=user_id,
-                    operation="generate_image_no_url"
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="图片生成失败，未获得有效的图片URL"
-                )
-            
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"直接图片生成失败: {str(e)}"
+            ) from e
+    
+    async def _generate_new_image(
+        self, 
+        request: ImageGenerationRequest, 
+        user_id: str,
+        with_cos: bool = True
+    ) -> ImageGenerationResponse:
+        """生成新图片的通用方法"""
+        logger.info(
+            message="未找到匹配图片，开始AI生成",
+            extra_data={
+                "prompt": request.prompt[:100],
+                "model": request.model_name,
+                "with_cos": with_cos
+            },
+            user_id=user_id,
+            operation="generate_new_image_ai_start"
+        )
+        
+        image_url = await self.image_generator.generate_image(
+            image_prompt=request.prompt,
+            model_name=request.model_name,
+            **request.model_dump(exclude={"prompt", "model_name"})
+        )
+        
+        if not image_url:
+            logger.error(
+                message="图片生成失败，未获得有效的图片URL",
+                extra_data={
+                    "prompt": request.prompt[:100],
+                    "model": request.model_name
+                },
+                user_id=user_id,
+                operation="generate_new_image_no_url"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="图片生成失败，未获得有效的图片URL"
+            )
+        
+        # COS存储变量
+        cos_key = None
+        cos_bucket = None
+        cos_region = None
+        
+        if with_cos:
             # 第三步：将生成的图片上传到COS
-            cos_key = None
-            cos_bucket = None
-            cos_region = None
-            
             try:
                 # 下载图片数据
                 image_data = await self._download_image_data(image_url)
                 
-                # 生成COS存储路径
                 # 生成COS存储路径
                 from app.core.cos import get_storage_path, get_cos_config
                 cos_config = get_cos_config()
@@ -292,7 +351,7 @@ class GeneratedImageService:
                             "cos_key": cos_key
                         },
                         user_id=user_id,
-                        operation="generate_image_cos_fallback"
+                        operation="generate_new_image_cos_fallback"
                     )
                     # 降级到本地存储
                     cos_key = None
@@ -308,13 +367,15 @@ class GeneratedImageService:
                     message="COS存储失败，降级到本地存储",
                     extra_data={"error": str(cos_error)},
                     user_id=user_id,
-                    operation="generate_image_cos_fallback"
+                    operation="generate_new_image_cos_fallback"
                 )
                 cos_key = None
                 cos_bucket = None
                 cos_region = None
-            
-            # 第四步：创建数据库记录
+        
+        # 第四步：创建数据库记录（如果启用COS存储）
+        saved_image = None
+        if with_cos:
             try:
                 create_data = GeneratedImageCreate(
                     prompt=request.prompt,
@@ -329,74 +390,61 @@ class GeneratedImageService:
                 
                 saved_image = await self.create_generated_image(create_data, user_id)
                 
-                # 生成访问URL
-                if cos_key:
-                    access_url = self.cos_storage.generate_presigned_url(cos_key)
-                    expires_at = datetime.now().replace(microsecond=0) + timedelta(hours=1)
-                else:
-                    access_url = image_url  # 降级到原始URL
-                    expires_at = None
-                
-                # 创建图片信息对象
-                image_info = ImageGenerationImageInfo(
-                    id=saved_image.id,
-                    url=access_url,
-                    cos_key=cos_key,
-                    prompt=request.prompt,
-                    model_name=request.model_name,
-                    width=request.width,
-                    height=request.height,
-                    storage_type="cos" if cos_key else "local",
-                    is_cos_stored=bool(cos_key),
-                    expires_at=expires_at
-                )
-                
-                # 返回结果
-                result = ImageGenerationResponse(
-                    success=True,
-                    reused=False,
-                    image=image_info,
-                    message="图片生成成功"
-                )
-                
-                logger.info(
-                    message="图片生成成功",
-                    extra_data={
-                        "image_id": saved_image.id,
-                        "cos_key": cos_key,
-                        "storage_type": "cos" if cos_key else "local"
-                    },
-                    user_id=user_id,
-                    operation="generate_image_success"
-                )
-                
-                return result
-                
             except Exception as db_error:
                 logger.error(
                     message="保存图片记录失败",
                     extra_data={"error": str(db_error)},
                     user_id=user_id,
-                    operation="generate_image_db_error"
+                    operation="generate_new_image_db_error"
                 )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail=f"保存图片记录失败: {str(db_error)}"
                 ) from db_error
-                
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.error(
-                message="图片生成流程失败",
-                extra_data={"error": str(e)},
-                user_id=user_id,
-                operation="generate_image_flow_error"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"图片生成失败: {str(e)}"
-            ) from e
+        
+        # 生成访问URL
+        if cos_key:
+            access_url = self.cos_storage.generate_presigned_url(cos_key)
+            expires_at = datetime.now().replace(microsecond=0) + timedelta(hours=1)
+        else:
+            access_url = image_url  # 使用原始URL
+            expires_at = None
+        
+        # 创建图片信息对象
+        image_info = ImageGenerationImageInfo(
+            id=saved_image.id if saved_image else None,
+            url=access_url,
+            cos_key=cos_key,
+            prompt=request.prompt,
+            model_name=request.model_name,
+            width=request.width,
+            height=request.height,
+            storage_type="cos" if cos_key else "direct",
+            is_cos_stored=bool(cos_key),
+            expires_at=expires_at
+        )
+        
+        # 返回结果
+        result = ImageGenerationResponse(
+            success=True,
+            reused=False,
+            image=image_info,
+            message="图片生成成功" if with_cos else "图片直接生成成功"
+        )
+        
+        logger.info(
+            message="图片生成成功",
+            extra_data={
+                "image_id": saved_image.id if saved_image else "not_saved",
+                "cos_key": cos_key,
+                "storage_type": "cos" if cos_key else "direct",
+                "with_cos": with_cos
+            },
+            user_id=user_id,
+            operation="generate_new_image_success"
+        )
+        
+        return result
     
     async def _download_image_data(self, image_url: str) -> bytes:
         """下载图片数据"""
