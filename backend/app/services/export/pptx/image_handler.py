@@ -10,7 +10,6 @@ from urllib.parse import urlparse
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.services.image import image_storage_service
 
 logger = get_logger(__name__)
 
@@ -60,11 +59,8 @@ class ImageHandler:
             return None
     
     def _resolve_local_api_path(self, image_url: str) -> Optional[str]:
-        """解析本地API路径"""
-        local_path = image_storage_service.get_local_path_by_url(image_url)
-        if local_path and local_path.exists():
-            self.logger.debug(f"使用本地存储图片: {local_path}")
-            return str(local_path)
+        """解析本地API路径 - 新架构不再支持本地存储，直接返回None"""
+        self.logger.warning(f"本地存储已弃用，无法解析图片路径: {image_url}")
         return None
     
     def _resolve_relative_path(self, image_url: str) -> Optional[str]:

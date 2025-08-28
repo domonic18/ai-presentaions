@@ -33,7 +33,6 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.presentation import Presentation as PresentationModel
-from app.services.image import image_storage_service
 
 logger = get_logger(__name__)
 
@@ -811,10 +810,8 @@ class PptxExporter:
             
             # 1. 检查是否是本地API路径（如：/api/v1/images/20240708/generated_xxx.jpg）
             if image_url.startswith('/api/v1/images/'):
-                local_path = image_storage_service.get_local_path_by_url(image_url)
-                if local_path and local_path.exists():
-                    self.logger.debug(f"使用本地存储图片: {local_path}")
-                    return str(local_path)
+                self.logger.warning(f"本地存储已弃用，无法解析图片路径: {image_url}")
+                return None
             
             # 2. 检查是否是绝对本地路径
             if os.path.isabs(image_url) and os.path.exists(image_url):
