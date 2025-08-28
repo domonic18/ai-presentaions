@@ -83,10 +83,15 @@ class GeneratedImageService:
                 user_id, skip, limit
             )
             
-            image_responses = [
-                GeneratedImageResponse.model_validate(image) 
-                for image in images
-            ]
+            # 转换响应格式以匹配前端期望
+            image_responses = []
+            for image in images:
+                image_data = GeneratedImageResponse.model_validate(image).model_dump()
+                # 添加前端需要的字段
+                image_data["url"] = image_data.get("image_url", "")
+                image_data["storage_type"] = "cos" if image_data.get("cos_key") else "local"
+                image_data["is_cos_stored"] = bool(image_data.get("cos_key"))
+                image_responses.append(image_data)
             
             return GeneratedImageListResponse(
                 items=image_responses,
