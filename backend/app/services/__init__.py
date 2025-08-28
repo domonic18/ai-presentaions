@@ -11,7 +11,7 @@ from .favorite import FavoriteDocumentService
 from .generation.service import GenerationService
 
 # 图片服务模块
-from .image import GeneratedImageService, ImageStorageService, image_storage_service
+from .image import GeneratedImageService, BaseImageService, ImageServiceError
 
 # 主题服务模块  
 from .theme import CustomThemeService, ThemeConfigService, theme_config_service
@@ -34,8 +34,8 @@ __all__ = [
     
     # 图片Service（重构后的模块化服务）
     "GeneratedImageService",
-    "ImageStorageService", 
-    "image_storage_service",
+    "BaseImageService",
+    "ImageServiceError",
     
     # 主题Service（重构后的模块化服务）
     "CustomThemeService",
