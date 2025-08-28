@@ -340,6 +340,19 @@ export default function ImageManagementTestPage() {
     if (result.success && result.data?.data?.items) {
       console.log("图片列表数据:", result.data.data.items);
       console.log("图片数量:", result.data.data.items.length);
+      
+      // 详细检查每个图片的URL
+      result.data.data.items.forEach((image: any, index: number) => {
+        console.log(`图片 ${index + 1}:`, {
+          id: image.id,
+          url: image.url,
+          prompt: image.prompt,
+          storage_type: image.storage_type,
+          cos_key: image.cos_key,
+          image_url: image.image_url
+        });
+      });
+      
       setImageList(result.data.data.items);
     } else {
       console.log("获取图片列表失败或为空", result);
@@ -643,7 +656,7 @@ export default function ImageManagementTestPage() {
                   <CardDescription>当前用户的图片列表（点击选择）</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2 max-h-60 overflow-auto">
+                  <div className="space-y-4 max-h-96 overflow-auto">
                     {imageList.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         <ImageIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
@@ -654,23 +667,113 @@ export default function ImageManagementTestPage() {
                       imageList.map((image) => (
                         <div
                           key={image.id}
-                          className={`p-3 border rounded-md cursor-pointer hover:bg-accent ${
+                          className={`p-4 border rounded-lg cursor-pointer hover:bg-accent transition-colors ${
                             selectedImageId === image.id ? "border-primary bg-primary/10" : ""
                           }`}
                           onClick={() => setSelectedImageId(image.id)}
                         >
-                          <div className="flex items-center justify-between">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium truncate">{image.prompt}</p>
-                              <p className="text-xs text-muted-foreground">{image.id}</p>
+                          <div className="space-y-3">
+                            {/* 图片预览 */}
+                            <div className="relative">
+                              <img
+                                src={image.url}
+                                alt={image.prompt}
+                                className="w-full h-32 object-cover rounded-md bg-muted"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement;
+                                  target.style.display = 'none';
+                                  const fallback = target.nextElementSibling as HTMLElement;
+                                  if (fallback) fallback.style.display = 'flex';
+                                }}
+                              />
+                              {/* 加载失败的占位符 */}
+                              <div 
+                                className="hidden w-full h-32 bg-muted rounded-md items-center justify-center"
+                                style={{ display: 'none' }}
+                              >
+                                <div className="text-center text-muted-foreground">
+                                  <ImageIcon className="h-8 w-8 mx-auto mb-1" />
+                                  <p className="text-xs">加载失败</p>
+                                </div>
+                              </div>
+                              {/* 存储类型标识 */}
+                              <div className="absolute top-2 right-2 flex items-center gap-1">
+                                <Badge variant={(image.storage_type || "") === "cos" ? "default" : "secondary"} className="text-xs">
+                                  {(image.storage_type || "unknown").toUpperCase()}
+                                </Badge>
+                                {(image.storage_type || "") === "cos" && (
+                                  <CheckCircle className="h-3 w-3 text-green-500" />
+                                )}
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 ml-2">
-                              <Badge variant={(image.storage_type || "") === "cos" ? "default" : "secondary"} className="text-xs">
-                                {(image.storage_type || "unknown").toUpperCase()}
-                              </Badge>
-                              {(image.storage_type || "") === "cos" && (
-                                <CheckCircle className="h-4 w-4 text-green-500" />
-                              )}
+                            
+                            {/* 图片信息 */}
+                            <div className="space-y-2">
+                              <div>
+                                <p className="font-medium text-sm overflow-hidden" style={{ 
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical' as const
+                                }}>{image.prompt}</p>
+                                <p className="text-xs text-muted-foreground font-mono">{image.id}</p>
+                              </div>
+                              
+                              {/* 图片URL */}
+                              <div className="space-y-1">
+                                <Label className="text-xs font-medium">图片URL:</Label>
+                                <div className="flex items-center gap-2">
+                                  <Input
+                                    value={image.url}
+                                    readOnly
+                                    className="h-8 text-xs font-mono"
+                                    onClick={(e) => e.stopPropagation()}
+                                  />
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 px-2"
+                                    onClick={async (e) => {
+                                      e.stopPropagation();
+                                      try {
+                                        await navigator.clipboard.writeText(image.url);
+                                        toast.success("URL已复制到剪贴板");
+                                      } catch {
+                                        toast.error("复制失败");
+                                      }
+                                    }}
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 px-2"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      window.open(image.url, '_blank');
+                                    }}
+                                  >
+                                    <ExternalLink className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                              
+                              {/* 图片元数据 */}
+                              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <div className="flex items-center gap-3">
+                                  {image.width && image.height && (
+                                    <span>{image.width}×{image.height}</span>
+                                  )}
+                                  {image.model_name && (
+                                    <span>模型: {image.model_name}</span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {image.created_at && (
+                                    <span>{new Date(image.created_at).toLocaleDateString()}</span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </div>

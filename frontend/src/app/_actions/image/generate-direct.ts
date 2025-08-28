@@ -123,6 +123,13 @@ export async function generateImageDirectAction(
     // 验证返回结果格式
     if (!result || result.success !== true || !result.image?.url) {
       console.error("❌ [ERROR] 返回结果格式不正确:", result);
+      console.error("❌ [ERROR] 详细结构检查:", {
+        hasResult: !!result,
+        success: result?.success,
+        hasImage: !!result?.image,
+        imageUrl: result?.image?.url,
+        imageStructure: result?.image
+      });
       throw new Error("返回结果格式不正确");
     }
 
