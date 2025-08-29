@@ -9,7 +9,9 @@ from sqlalchemy import select, update, delete
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.image import Image
-from app.schemas.image import ImageCreate, ImageUpdate, ImageFilters, ImageResponse
+from app.schemas.image import (
+    ImageCreate, ImageUpdate, ImageFilters, ImageResponse
+)
 from app.services.image.base_service import BaseImageService, ImageServiceError
 from app.core.logging import get_logger
 
@@ -19,7 +21,9 @@ logger = get_logger(__name__)
 class ImageServiceImplementation(BaseImageService):
     """图片服务具体实现"""
     
-    async def create_image(self, create_data: ImageCreate, user_id: str) -> Image:
+    async def create_image(
+        self, create_data: ImageCreate, user_id: str
+    ) -> Image:
         """创建图片记录"""
         try:
             # 从create_data中提取字段创建Image实例
@@ -117,7 +121,9 @@ class ImageServiceImplementation(BaseImageService):
         except SQLAlchemyError as e:
             logger.error(
                 "获取图片数据库错误",
-                extra_data={"error": str(e), "image_id": image_id, "user_id": user_id},
+                extra_data={
+                    "error": str(e), "image_id": image_id, "user_id": user_id
+                },
                 operation="get_image_db_error"
             )
             raise ImageServiceError(
@@ -150,10 +156,14 @@ class ImageServiceImplementation(BaseImageService):
                 if filters.is_public is not None:
                     stmt = stmt.where(Image.is_public == filters.is_public)
                 if filters.storage_status:
-                    stmt = stmt.where(Image.storage_status == filters.storage_status)
+                    stmt = stmt.where(
+                        Image.storage_status == filters.storage_status
+                    )
             
             # 应用分页和排序
-            stmt = stmt.order_by(Image.created_at.desc()).offset(skip).limit(limit)
+            stmt = stmt.order_by(
+                Image.created_at.desc()
+            ).offset(skip).limit(limit)
             
             result = await self.db.execute(stmt)
             images = result.scalars().all()
@@ -240,7 +250,9 @@ class ImageServiceImplementation(BaseImageService):
             await self.db.rollback()
             logger.error(
                 "更新图片数据库错误",
-                extra_data={"error": str(e), "image_id": image_id, "user_id": user_id},
+                extra_data={
+                    "error": str(e), "image_id": image_id, "user_id": user_id
+                },
                 operation="update_image_db_error"
             )
             raise ImageServiceError(
@@ -353,7 +365,9 @@ class ImageServiceImplementation(BaseImageService):
                 if filters.is_public is not None:
                     stmt = stmt.where(Image.is_public == filters.is_public)
                 if filters.storage_status:
-                    stmt = stmt.where(Image.storage_status == filters.storage_status)
+                    stmt = stmt.where(
+                        Image.storage_status == filters.storage_status
+                    )
             
             result = await self.db.execute(stmt)
             count = len(result.scalars().all())

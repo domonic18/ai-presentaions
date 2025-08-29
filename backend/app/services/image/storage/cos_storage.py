@@ -11,7 +11,9 @@ import aiohttp
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from .base_storage import BaseStorage, UploadResult, DownloadResult, StorageError
+from .base_storage import (
+    BaseStorage, UploadResult, DownloadResult, StorageError
+)
 
 logger = get_logger(__name__)
 
@@ -37,7 +39,9 @@ class COSStorage(BaseStorage):
     
     def _validate_config(self) -> bool:
         """验证COS配置完整性"""
-        required_fields = ["cos_secret_id", "cos_secret_key", "cos_bucket", "cos_region"]
+        required_fields = [
+            "cos_secret_id", "cos_secret_key", "cos_bucket", "cos_region"
+        ]
         
         for field in required_fields:
             if not getattr(self.config, field, None):
@@ -99,7 +103,10 @@ class COSStorage(BaseStorage):
             )
             
             # 构建结果
-            upload_url = f"https://{self.config.cos_bucket}.cos.{self.config.cos_region}.myqcloud.com/{key}"
+            upload_url = (
+                f"https://{self.config.cos_bucket}."
+                f"cos.{self.config.cos_region}.myqcloud.com/{key}"
+            )
             
             return UploadResult(
                 key=key,
@@ -146,7 +153,9 @@ class COSStorage(BaseStorage):
             return DownloadResult(
                 data=data,
                 size=len(data),
-                mime_type=response.get('ContentType', 'application/octet-stream'),
+                mime_type=response.get(
+                    'ContentType', 'application/octet-stream'
+                ),
                 last_modified=response.get('LastModified'),
                 etag=response.get('ETag', '').strip('\"')
             )
@@ -229,7 +238,9 @@ class COSStorage(BaseStorage):
                     )
                 )
             else:
-                raise StorageError(f"不支持的操作类型: {operation}", "INVALID_OPERATION")
+                raise StorageError(
+                    f"不支持的操作类型: {operation}", "INVALID_OPERATION"
+                )
             
             return url
             
