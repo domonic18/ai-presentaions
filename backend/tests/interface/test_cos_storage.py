@@ -8,7 +8,7 @@ import asyncio
 from datetime import datetime
 from typing import Dict, Any
 
-from app.services.image.cos_storage import COSStorageService
+from app.services.image.storage.cos_storage import COSStorage
 from app.core.config import settings
 
 
@@ -16,7 +16,7 @@ from app.core.config import settings
 def cos_service():
     """创建COS服务实例"""
     try:
-        return COSStorageService()
+        return COSStorage()
     except Exception as e:
         pytest.skip(f"无法创建COS服务实例: {e}")
 

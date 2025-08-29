@@ -1,692 +1,417 @@
-# AI幻灯片助手 - 集成测试指南
+# AI幻灯片助手 - 测试框架指南
 
 ## 概述
 
-本项目采用**真正的集成测试**方法，通过向运行中的后端服务发送实际HTTP请求来测试完整的业务流程。这种方法确保了测试的真实性和有效性，适合CI/CD流程。
+本项目采用**分层测试架构**，包括单元测试和集成测试，确保代码质量和系统稳定性。单元测试快速执行且无外部依赖，集成测试验证真实业务流程。
 
-## 测试特点
+## 测试架构
 
-- ✅ **真实HTTP请求**：不使用Mock，通过requests库向真实服务发送请求
+### 1. 测试分层
+- **单元测试** (`tests/unit/`)：快速执行，无外部依赖，适合CI一级流水线
+- **集成测试** (`tests/interface/`)：真实HTTP请求，测试完整业务流程
+- **AI集成测试**：涉及实际大模型交互的端到端测试
+
+### 2. 测试特点
+
+#### 单元测试特点
+- ✅ **无外部依赖**：不依赖网络、数据库、AI API
+- ✅ **快速执行**：毫秒级响应，适合频繁运行
+- ✅ **Mock机制**：使用统一的Mock工具库
+- ✅ **配置隔离**：独立的环境变量和配置
+
+#### 集成测试特点
+- ✅ **真实HTTP请求**：通过requests库向真实服务发送请求
 - ✅ **完整业务流程**：测试端到端的用户场景
-- ✅ **数据库清理**：每个测试前后自动清理数据，确保测试独立性
+- ✅ **数据库清理**：每个测试前后自动清理数据
 - ✅ **环境隔离**：使用独立的测试数据库
-- ✅ **CI/CD友好**：稳定可靠，适合自动化流程
 
-## 环境要求
-
-### 1. 数据库设置
-确保PostgreSQL服务运行，并且有创建数据库的权限：
-
-```bash
-# 确保PostgreSQL服务运行
-brew services start postgresql  # macOS
-# 或
-sudo systemctl start postgresql  # Linux
-
-# 创建测试数据库（自动执行）
-# 测试框架会自动创建 ai_ppt_test_db 数据库
-```
-
-### 2. 依赖安装
-```bash
-cd backend
-pip install -r requirements.txt
-```
-
-### 3. 启动后端服务
-测试需要真实的后端服务运行：
-
-```bash
-cd backend
-python main.py
-```
-
-服务应该在 `http://localhost:8080` 运行。
-
-## 运行测试
-
-### 方法一：使用测试运行脚本（推荐）
-
-```bash
-cd backend
-
-# 运行所有快速测试（推荐）
-python scripts/run_tests.py fast
-
-# 运行特定类型的测试
-python scripts/run_tests.py unit          # 单元测试
-python scripts/run_tests.py interface     # 接口测试
-python scripts/run_tests.py ai            # AI集成测试
-python scripts/run_tests.py all           # 所有测试
-
-# 运行特定模块的测试
-python scripts/run_tests.py module auth           # 认证模块测试
-python scripts/run_tests.py module integration    # 集成测试
-python scripts/run_tests.py module models         # AI模型测试
-python scripts/run_tests.py module generation     # AI生成测试
-python scripts/run_tests.py module streaming      # 流式生成测试
-
-# 运行覆盖率测试
-python scripts/run_tests.py coverage
-```
-
-### 方法二：直接使用pytest
-
-```bash
-cd backend
-
-# 运行所有测试
-python -m pytest tests/ -v
-
-# 运行特定测试文件
-python -m pytest tests/test_auth.py -v
-
-# 运行特定测试方法
-python -m pytest tests/test_auth.py::TestAuthIntegration::test_user_registration_flow -v
-
-# 运行带标记的测试
-python -m pytest -m auth -v
-python -m pytest -m integration -v
-```
-
-## 测试结构
-
-```
-tests/
-├── conftest.py              # 测试配置和fixtures
-├── test_database.py         # 数据库管理工具
-├── test_basic.py           # 基础功能测试
-├── test_auth.py            # 认证功能测试
-├── test_users.py           # 用户管理测试
-├── test_presentations.py   # 幻灯片管理测试（集成测试）
-├── test_ai_service.py      # AI服务单元测试
-├── test_files.py           # 文件上传测试
-└── README.md               # 本文件
-```
-
-## 测试标记
-
-- `@pytest.mark.integration` - 集成测试
-- `@pytest.mark.unit` - 单元测试
-- `@pytest.mark.auth` - 认证相关测试
-- `@pytest.mark.users` - 用户管理测试
-- `@pytest.mark.presentations` - 幻灯片管理测试
-- `@pytest.mark.models` - AI模型相关测试
-- `@pytest.mark.generation` - AI生成相关测试
-- `@pytest.mark.streaming` - 流式生成测试
-- `@pytest.mark.ai_service` - AI服务单元测试
-- `@pytest.mark.config` - 配置相关测试
-- `@pytest.mark.files` - 文件上传测试
-- `@pytest.mark.slow` - 慢速测试
-
-## Fixtures说明
-
-### 核心Fixtures
-
-- `client`: 测试客户端，封装HTTP请求
-- `clean_database`: 清理测试数据库
-- `db_session`: 直接数据库会话
-
-### 用户相关Fixtures
-
-- `test_user_data`: 测试用户数据
-- `registered_user`: 已注册的测试用户
-- `authenticated_user`: 已认证的测试用户（包含token）
-- `multiple_users`: 多个测试用户
-
-## 编写测试的最佳实践
-
-### 1. 测试类结构
-```python
-@pytest.mark.integration
-@pytest.mark.auth
-class TestAuthIntegration:
-    """认证功能集成测试类"""
-    
-    def test_user_registration_flow(self, client: TestClient):
-        """测试用户注册完整流程"""
-        # 1. 准备测试数据
-        user_data = {...}
-        
-        # 2. 发送请求
-        response = client.post("/auth/register", json=user_data)
-        
-        # 3. 验证响应
-        assert response.status_code == 201
-        
-        # 4. 验证业务逻辑
-        ...
-```
-
-### 2. 使用描述性的测试名称
-- ✅ `test_user_registration_flow`
-- ✅ `test_duplicate_email_registration`
-- ❌ `test_register`
-- ❌ `test_user1`
-
-### 3. 完整的业务流程测试
-```python
-def test_complete_auth_workflow(self, client: TestClient):
-    """测试完整的认证工作流程"""
-    # 1. 注册用户
-    register_response = client.post("/auth/register", json=user_data)
-    assert register_response.status_code == 201
-    
-    # 2. 登录获取token
-    login_response = client.post("/auth/login", data=login_data)
-    assert login_response.status_code == 200
-    
-    # 3. 使用token访问受保护资源
-    client.set_auth_token(token)
-    profile_response = client.get("/users/me")
-    assert profile_response.status_code == 200
-    
-    # 4. 验证数据一致性
-    ...
-```
-
-### 4. 错误场景测试
-```python
-def test_invalid_email_registration(self, client: TestClient):
-    """测试无效邮箱格式注册"""
-    invalid_emails = ["invalid-email", "@example.com", "user@"]
-    
-    for invalid_email in invalid_emails:
-        response = client.post("/auth/register", json={
-            "email": invalid_email, ...
-        })
-        assert response.status_code == 422
-```
-
-## 故障排除
-
-### 常见问题
-
-1. **测试卡住不返回**
-   - 确保后端服务正在运行
-   - 检查数据库连接是否正常
-   - 查看后端服务日志
-
-2. **数据库连接错误**
-   ```bash
-   # 检查PostgreSQL服务状态
-   brew services list | grep postgresql
-   
-   # 重启PostgreSQL服务
-   brew services restart postgresql
-   ```
-
-3. **测试数据污染**
-   ```bash
-   # 手动清理测试数据库
-   python tests/test_database.py truncate
-   ```
-
-4. **端口冲突**
-   - 确保8080端口没有被其他服务占用
-   - 或修改测试配置中的服务器URL
-
-### 调试技巧
-
-1. **查看详细错误信息**
-   ```bash
-   python -m pytest tests/test_auth.py -v -s --tb=long
-   ```
-
-2. **运行单个测试**
-   ```bash
-   python -m pytest tests/test_auth.py::TestAuthIntegration::test_user_registration_flow -v -s
-   ```
-
-3. **查看后端日志**
-   ```bash
-   tail -f workspace/log/backend.log
-   ```
-
-## CI/CD集成
-
-### GitHub Actions示例
-
-```yaml
-name: Integration Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    
-    steps:
-    - uses: actions/checkout@v3
-    
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.11'
-    
-    - name: Install dependencies
-      run: |
-        cd backend
-        pip install -r requirements.txt
-    
-    - name: Start backend service
-      run: |
-        cd backend
-        python main.py &
-        sleep 10
-    
-    - name: Run tests
-      run: |
-        cd backend
-        python scripts/run_tests.py fast
-```
-
-## 测试数据管理
-
-测试框架会自动：
-- 创建独立的测试数据库 `ai_ppt_test_db`
-- 在每个测试前清理数据
-- 在测试后清理数据
-
-手动数据库操作：
-```bash
-cd backend
-
-# 创建测试数据库
-python tests/test_database.py create
-
-# 清理测试数据
-python tests/test_database.py truncate
-
-# 检查测试数据
-python tests/test_database.py check
-
-# 删除测试数据库
-python tests/test_database.py drop
-```
-
-## 新增功能测试说明
-
-### AI模型管理测试 (`TestPresentationModels`)
-
-测试AI模型配置和获取功能：
-
-```bash
-# 运行AI模型相关测试
-python -m pytest -m models -v
-
-# 测试内容包括：
-# - 获取可用模型列表
-# - 模型信息结构验证
-# - 敏感信息过滤
-# - 权限控制
-```
-
-**主要测试点：**
-- ✅ 获取可用AI模型列表 (`GET /presentations/models`)
-- ✅ 验证返回的模型信息结构完整性
-- ✅ 确保API密钥等敏感信息不暴露给客户端
-- ✅ 验证权限控制（需要认证）
-
-### AI生成功能测试 (`TestPresentationGeneration`)
-
-测试AI生成任务的创建和管理：
-
-```bash
-# 运行AI生成相关测试
-python -m pytest -m generation -v
-
-# 测试内容包括：
-# - 创建生成任务
-# - 指定模型生成
-# - 生成状态查询
-# - 访问权限控制
-```
-
-**主要测试点：**
-- ✅ 创建AI生成任务 (`POST /presentations/generate`)
-- ✅ 支持指定模型名称的生成任务
-- ✅ 获取生成任务状态 (`GET /presentations/generate/status/{token}`)
-- ✅ 用户间的访问权限隔离
-- ✅ 参数验证和错误处理
-
-### 流式生成测试 (`TestPresentationStreaming`)
-
-测试实时流式生成功能：
-
-```bash
-# 运行流式生成测试
-python -m pytest -m streaming -v
-
-# 测试内容包括：
-# - 流式响应格式验证
-# - 指定模型的流式生成
-# - 会话管理
-# - 错误处理
-```
-
-**主要测试点：**
-- ✅ 流式生成接口 (`GET /presentations/generate/stream/{token}`)
-- ✅ 验证Server-Sent Events响应格式
-- ✅ 支持模型名称参数
-- ✅ 会话token验证和安全控制
-- ✅ 无效session处理
-
-### AI服务单元测试 (`TestPresentationAIService`)
-
-测试AI服务的核心逻辑：
-
-```bash
-# 运行AI服务单元测试
-python -m pytest -m ai_service -v
-
-# 测试内容包括：
-# - 模型配置管理
-# - 模型查找和验证
-# - 内容生成逻辑
-# - 错误处理机制
-```
-
-**主要测试点：**
-- ✅ 模型配置初始化和验证
-- ✅ 动态模型选择机制
-- ✅ 内容生成流的Mock测试
-- ✅ 错误场景处理
-- ✅ 状态机集成
-
-### 配置管理测试 (`TestAIConfiguration`)
-
-测试AI配置系统：
-
-```bash
-# 运行配置相关测试
-python -m pytest -m config -v
-
-# 测试内容包括：
-# - YAML配置解析
-# - 环境变量替换
-# - 模型过滤逻辑
-# - 默认配置验证
-```
-
-**主要测试点：**
-- ✅ YAML配置文件解析
-- ✅ 环境变量占位符替换
-- ✅ enabled状态过滤机制
-- ✅ 默认模型配置验证
-
-### 测试运行示例
-
-```bash
-# 运行所有新增的AI相关测试
-python -m pytest -m "models or generation or streaming or ai_service or config" -v
-
-# 运行特定功能的测试
-python -m pytest tests/test_presentations.py::TestPresentationModels -v
-python -m pytest tests/test_ai_service.py::TestPresentationAIService -v
-
-# 运行集成测试和单元测试组合
-python -m pytest -m "integration and models" -v  # AI模型集成测试
-python -m pytest -m "unit and ai_service" -v     # AI服务单元测试
-```
-
-### 测试覆盖的新增接口
-
-| 接口 | 方法 | 描述 | 测试类 |
-|------|------|------|--------|
-| `/presentations/models` | GET | 获取可用AI模型列表 | `TestPresentationModels` |
-| `/presentations/generate` | POST | 创建AI生成任务（支持model_name） | `TestPresentationGeneration` |
-| `/presentations/generate/status/{token}` | GET | 获取生成任务状态 | `TestPresentationGeneration` |
-| `/presentations/generate/stream/{token}` | GET | 流式生成内容 | `TestPresentationStreaming` |
-
----
-
-通过这种集成测试方法，我们确保了：
-- 测试反映真实的用户场景
-- 代码覆盖率高且有意义
-- 测试稳定可靠，适合自动化
-- AI功能的完整性和安全性
-- 多模型支持的正确性
-- 易于维护和扩展 
-
-# 测试用例说明文档
-
-## 测试架构重构
-
-根据您的需求，我们已经重构了整个测试架构，实现了清晰的测试分离：
-
-### 1. 测试目录结构
+## 测试目录结构
 
 ```
 backend/tests/
-├── unit/                          # 单元测试 - 快速、无外部依赖
-│   ├── test_ai_service.py           # AI服务配置和逻辑测试
-│   ├── test_image_generation.py     # 图像生成配置和逻辑测试
-│   ├── test_mlflow_integration.py   # MLflow配置测试
-│   └── test_prompt_templates.py     # 提示词模板测试
+├── utils/                        # 统一的测试工具库
+│   ├── mock_utils.py            # Mock工具和装饰器
+│   ├── test_data_utils.py       # 测试数据生成和验证工具
+│   └── database_utils.py        # 数据库工具（集成测试用）
 │
-├── interface/                     # 接口集成测试
-│   ├── test_auth.py                 # 认证接口测试
-│   ├── test_basic.py                # 基础接口测试
-│   ├── test_generation.py           # 生成接口测试（不含AI交互）
-│   ├── test_models.py               # 模型管理接口测试
-│   ├── test_outline_generation.py   # 大纲生成接口测试（不含AI交互）
-│   ├── test_streaming.py            # 流式接口测试（不含AI交互）
-│   │
-│   └── AI集成测试文件（包含实际大模型交互）:
-│       ├── test_ai_integration_image_generation.py
-│       ├── test_ai_integration_mlflow.py
-│       └── test_ai_integration_outline_generation.py
+├── unit/                         # 单元测试 - 快速、无外部依赖
+│   ├── conftest.py              # 单元测试配置
+│   ├── pytest.ini              # pytest配置
+│   ├── run_unit_tests.py        # 单元测试运行脚本
+│   ├── test_cos_storage.py      # COS存储服务测试
+│   ├── test_document_service.py # 文档服务测试
+│   └── test_*.py                # 其他单元测试
 │
-├── conftest.py                    # 测试配置和fixtures
-├── pytest.ini                    # pytest配置
-└── README.md                      # 本文档
+├── interface/                    # 接口集成测试
+│   ├── test_auth.py             # 认证接口测试
+│   ├── test_basic.py            # 基础接口测试
+│   ├── test_generation.py       # 生成接口测试
+│   ├── test_models.py           # 模型管理接口测试
+│   ├── test_outline_generation.py # 大纲生成接口测试
+│   ├── test_streaming.py        # 流式接口测试
+│   └── test_ai_integration_*.py # AI集成测试文件
+│
+├── conftest.py                   # 集成测试配置和fixtures
+├── pytest.ini                   # 主pytest配置
+└── README.md                     # 本文档
 ```
 
-### 2. 测试分类标记
+## 单元测试维护指南
 
-#### 核心标记分类
-- `@pytest.mark.unit` - 单元测试，快速执行，适合CI一级流水线
-- `@pytest.mark.integration` - 集成测试，测试组件间交互
-- `@pytest.mark.ai_interaction` - 涉及实际大模型交互的测试
+### 1. 创建新的单元测试
 
-#### 功能模块标记
-- `@pytest.mark.auth` - 认证相关测试
-- `@pytest.mark.outline` - 大纲生成相关测试
-- `@pytest.mark.image_generation` - 图像生成相关测试
-- `@pytest.mark.mlflow` - MLflow集成相关测试
-- `@pytest.mark.models` - 模型管理相关测试
+#### 文件位置和命名
+```bash
+# 在 tests/unit/ 目录下创建
+tests/unit/test_[模块名].py
 
-#### 特殊标记
-- `@pytest.mark.slow` - 执行时间较长的测试（>10秒）
-- `@pytest.mark.performance` - 性能测试
-- `@pytest.mark.openai` - 需要OpenAI API的测试
+# 示例
+tests/unit/test_user_service.py
+tests/unit/test_presentation_service.py
+```
 
-### 3. 运行测试的方法
+#### 测试类结构
+```python
+"""
+[模块名]单元测试
+遵循项目测试规范：快速执行，无外部依赖
+"""
 
-#### 使用测试运行脚本（推荐）
+import pytest
+from unittest.mock import MagicMock, patch
+
+from app.services.[模块名].[服务名] import [服务类]
+from tests.utils.mock_utils import mock_config, MockBuilder
+
+@pytest.mark.unit
+@pytest.mark.[功能标记]
+class Test[服务类]:
+    """[服务类]单元测试类"""
+    
+    @patch("app.core.config.settings")
+    def test_[测试方法名](self, mock_settings):
+        """测试[功能描述]"""
+        # 设置mock配置
+        mock_settings.[配置项] = "test_value"
+        
+        # 创建服务实例
+        service = [服务类]()
+        
+        # 执行测试
+        result = service.[方法名]()
+        
+        # 验证结果
+        assert result is not None
+```
+
+#### 必需的测试标记
+```python
+@pytest.mark.unit                    # 标记为单元测试
+@pytest.mark.[功能模块]             # 功能模块标记
+```
+
+### 2. 使用Mock工具
+
+#### 配置Mock
+```python
+from tests.utils.mock_utils import mock_config
+
+TEST_CONFIG = {
+    "service": {
+        "api_key": "test_key",
+        "endpoint": "http://test.com"
+    }
+}
+
+@mock_config(TEST_CONFIG)
+def test_service_config(self, mock_settings):
+    # mock_settings 包含测试配置
+    pass
+```
+
+#### 依赖Mock
+```python
+from tests.utils.mock_utils import mock_dependency
+
+@mock_dependency("app.services.external.get_external_service")
+def test_external_service(self, mock_service):
+    # mock_service 是模拟的外部服务
+    pass
+```
+
+#### 使用MockBuilder
+```python
+from tests.utils.mock_utils import MockBuilder
+
+# 创建存储服务mock
+mock_storage = MockBuilder.create_mock_storage()
+
+# 创建数据库仓库mock
+mock_repo = MockBuilder.create_mock_repository()
+
+# 创建通用服务mock
+mock_service = MockBuilder.create_mock_service("UserService")
+```
+
+### 3. 测试数据生成
+
+#### 使用TestDataGenerator
+```python
+from tests.utils.test_data_utils import TestDataGenerator
+
+# 生成用户测试数据
+user_data = TestDataGenerator.generate_user_data(
+    email="test@example.com",
+    name="测试用户"
+)
+
+# 生成演示文稿测试数据
+presentation_data = TestDataGenerator.generate_presentation_data(
+    title="测试演示文稿",
+    user_id="test-user-id"
+)
+```
+
+#### 使用TestDataValidator
+```python
+from tests.utils.test_data_utils import TestDataValidator
+
+# 验证数据结构
+assert TestDataValidator.validate_user_data(user_data)
+assert TestDataValidator.validate_presentation_data(presentation_data)
+```
+
+## 单元测试运行方式
+
+### 1. 使用专用运行脚本（推荐）
 
 ```bash
-# 运行单元测试（快速，适合CI一级流水线）
-python scripts/run_tests.py unit
+# 运行所有单元测试
+python tests/unit/run_unit_tests.py
 
-# 运行接口集成测试（不含AI交互）
-python scripts/run_tests.py interface
+# 运行特定测试文件
+python tests/unit/run_unit_tests.py -p test_cos_storage.py
 
-# 运行AI集成测试（含实际大模型交互，适合CI二级流水线）
-python scripts/run_tests.py ai
+# 生成覆盖率报告
+python tests/unit/run_unit_tests.py --cov
 
-# 运行所有快速测试（单元测试 + 接口测试）
-python scripts/run_tests.py fast
-
-# 运行所有测试
-python scripts/run_tests.py all
-
-# 运行特定模块测试
-python scripts/run_tests.py module auth
-python scripts/run_tests.py module image_generation
-
-# 运行覆盖率测试
-python scripts/run_tests.py coverage
+# 调试模式（失败时启动pdb）
+python tests/unit/run_unit_tests.py --pdb
 ```
 
-#### 使用pytest直接运行
+### 2. 直接使用pytest
 
 ```bash
 # 运行所有单元测试
 pytest tests/unit/ -m unit
 
-# 运行所有接口测试（不含AI交互）
+# 运行特定功能模块测试
+pytest tests/unit/ -m cos_storage
+pytest tests/unit/ -m image_service
+
+# 运行特定测试文件
+pytest tests/unit/test_cos_storage.py
+
+# 详细输出
+pytest tests/unit/ -v
+```
+
+### 3. 环境变量配置
+
+运行脚本自动设置以下环境变量：
+```bash
+TESTING=true                    # 测试模式
+UNIT_TESTING=true              # 单元测试模式
+DB_URL=sqlite:///:memory:      # 内存数据库
+REDIS_URL=                     # 禁用Redis
+COS_SECRET_ID=test_secret_id   # Mock COS配置
+COS_SECRET_KEY=test_secret_key
+COS_BUCKET=test-bucket
+COS_REGION=test-region
+```
+
+## 测试标记系统
+
+### 1. 核心标记分类
+```python
+@pytest.mark.unit              # 单元测试 - 快速执行，无外部依赖
+@pytest.mark.integration       # 集成测试 - 测试组件间交互
+@pytest.mark.ai_interaction    # AI交互测试 - 涉及实际大模型调用
+```
+
+### 2. 功能模块标记
+```python
+@pytest.mark.auth              # 认证相关测试
+@pytest.mark.outline           # 大纲生成相关测试
+@pytest.mark.image_generation  # 图像生成相关测试
+@pytest.mark.image_storage     # 图片存储相关测试
+@pytest.mark.image_service     # 图片服务相关测试
+@pytest.mark.cos_storage       # COS存储相关测试
+@pytest.mark.documents         # 文档管理相关测试
+@pytest.mark.favorites         # 收藏功能相关测试
+@pytest.mark.presentations     # 演示文稿相关测试
+@pytest.mark.slides            # 幻灯片相关测试
+```
+
+### 3. 特殊标记
+```python
+@pytest.mark.asyncio           # 异步测试
+@pytest.mark.slow              # 执行时间较长的测试（>10秒）
+@pytest.mark.performance       # 性能测试
+@pytest.mark.openai            # 需要OpenAI API的测试
+@pytest.mark.mock              # 使用mock的测试
+@pytest.mark.config            # 配置相关测试
+```
+
+## 集成测试运行方式
+
+### 1. 环境准备
+```bash
+# 启动测试环境
+docker-compose -f docker-compose-test.yml up -d
+
+# 等待服务启动
+sleep 30
+```
+
+### 2. 运行测试
+```bash
+# 运行所有集成测试
+pytest tests/interface/ -m integration
+
+# 运行不含AI交互的测试
 pytest tests/interface/ -m "integration and not ai_interaction"
 
-# 运行所有AI集成测试
+# 运行AI集成测试
 pytest tests/interface/ -m ai_interaction
 
-# 运行特定模块的测试
-pytest tests/ -m auth
-pytest tests/ -m outline
-pytest tests/ -m image_generation
-
-# 运行慢速测试
-pytest tests/ -m slow
-
-# 运行性能测试
-pytest tests/ -m performance
+# 运行特定模块测试
+pytest tests/interface/ -m auth
+pytest tests/interface/ -m outline
 ```
 
-### 4. CI/CD流水线配置建议
+## 最佳实践
 
-#### 一级流水线（快速反馈）
+### 1. 单元测试原则
+- **单一职责**：每个测试只验证一个功能点
+- **无外部依赖**：不依赖网络、数据库、外部服务
+- **快速执行**：单个测试应在毫秒级完成
+- **可重复**：测试结果应稳定一致
+
+### 2. Mock使用原则
+- **配置Mock**：使用 `mock_config` 装饰器Mock配置
+- **依赖Mock**：使用 `mock_dependency` 装饰器Mock外部依赖
+- **数据Mock**：使用 `MockBuilder` 创建标准Mock对象
+- **最小Mock**：只Mock必要的部分，保持测试的真实性
+
+### 3. 测试数据管理
+- **动态生成**：使用 `TestDataGenerator` 生成测试数据
+- **数据验证**：使用 `TestDataValidator` 验证数据结构
+- **数据隔离**：每个测试使用独立的测试数据
+- **清理机制**：测试完成后自动清理数据
+
+### 4. 测试组织
+- **按功能分组**：相关测试放在同一个测试类中
+- **命名规范**：测试方法名清晰描述测试内容
+- **文档注释**：每个测试都有清晰的文档字符串
+- **错误处理**：测试异常情况的处理逻辑
+
+## 故障排除
+
+### 1. 单元测试问题
+
+#### 导入错误
+```bash
+# 确保在backend目录下运行
+cd backend
+python tests/unit/run_unit_tests.py
+```
+
+#### Mock不生效
+```python
+# 检查patch路径是否正确
+@patch("app.services.storage.cos_storage.CosS3Client")  # 正确
+@patch("app.services.storage.cos_storage.CosS3Client")  # 错误
+```
+
+#### 配置问题
+```python
+# 确保环境变量设置正确
+os.environ["TESTING"] = "true"
+os.environ["UNIT_TESTING"] = "true"
+```
+
+### 2. 集成测试问题
+
+#### 服务连接失败
+```bash
+# 检查测试服务是否启动
+curl http://localhost:8080/health
+
+# 检查数据库连接
+docker ps | grep postgres
+```
+
+#### 数据库问题
+```bash
+# 清理测试数据库
+docker-compose -f docker-compose-test.yml down -v
+docker-compose -f docker-compose-test.yml up -d
+```
+
+### 3. 常见错误
+
+#### 异步测试被跳过
+```bash
+# 安装pytest-asyncio插件
+pip install pytest-asyncio
+
+# 确保pytest.ini中配置正确
+asyncio_mode = auto
+```
+
+#### 测试标记未定义
+```python
+# 在pytest.ini中添加标记定义
+markers = 
+    new_marker: 新标记的描述
+```
+
+## 持续集成
+
+### 1. CI流水线配置
 ```yaml
-# 运行单元测试 + 基础接口测试
-- python scripts/run_tests.py fast
+# .github/workflows/test.yml
+- name: 运行单元测试
+  run: |
+    cd backend
+    python tests/unit/run_unit_tests.py --cov
+
+- name: 运行集成测试
+  run: |
+    cd backend
+    docker-compose -f docker-compose-test.yml up -d
+    sleep 30
+    pytest tests/interface/ -m "integration and not ai_interaction"
 ```
-- 执行时间：< 5分钟
-- 包含：单元测试 + 接口测试（不含AI交互）
 
-#### 二级流水线（完整测试）
-```yaml
-# 运行AI集成测试
-- python scripts/run_tests.py ai
+### 2. 测试覆盖率
+```bash
+# 生成覆盖率报告
+python tests/unit/run_unit_tests.py --cov
+
+# 查看HTML报告
+open reports/coverage/index.html
 ```
-- 执行时间：10-30分钟
-- 包含：实际大模型交互测试
-
-### 5. 测试用例特点
-
-#### 单元测试（tests/unit/）
-- ✅ 执行速度快（< 5秒）
-- ✅ 无外部依赖（数据库、网络、AI API）
-- ✅ 测试纯逻辑功能
-- ✅ 适合频繁运行
-
-**例如：**
-- 配置加载和验证
-- 模型管理逻辑
-- 提示词模板处理
-- 数据结构验证
-
-#### 接口集成测试（tests/interface/ - 非AI交互）
-- ✅ 测试HTTP接口功能
-- ✅ 验证请求/响应格式
-- ✅ 测试认证和权限
-- ✅ 不调用实际AI API
-- ⏱️ 执行时间适中（< 30秒）
-
-#### AI集成测试（tests/interface/test_ai_integration_*.py）
-- ⚠️ 包含实际大模型API调用
-- ⚠️ 执行时间较长（可能> 60秒）
-- ⚠️ 依赖网络和AI服务可用性
-- 🎯 测试完整的AI功能流程
-
-**例如：**
-- 实际的大纲生成
-- 实际的图像生成
-- MLflow与AI模型的完整集成
-
-### 6. 重构成果
-
-#### ✅ 已实现的目标
-
-1. **单元测试快速执行**
-   - 移除了所有大模型API调用
-   - 平均执行时间 < 3秒
-   - 42个单元测试全部通过
-
-2. **清晰的测试分离**
-   - unit目录：纯单元测试
-   - interface目录：接口集成测试
-   - test_ai_integration_*.py：大模型交互测试
-
-3. **标准化的标记系统**
-   - 使用pytest标记进行测试分类
-   - 支持灵活的测试选择运行
-
-4. **便捷的运行脚本**
-   - 支持不同测试类型的快速执行
-   - 适配CI/CD流水线需求
-
-#### 🎯 适用场景
-
-- **开发阶段**：主要运行 `python scripts/run_tests.py fast`
-- **PR提交**：运行 `python scripts/run_tests.py fast`
-- **集成测试**：运行 `python scripts/run_tests.py ai`
-- **发布前**：运行 `python scripts/run_tests.py all`
-
-### 7. 维护指南
-
-#### 添加新的单元测试
-- 文件位置：`tests/unit/`
-- 必须标记：`@pytest.mark.unit`
-- 要求：不能有外部依赖（网络、数据库、AI API）
-
-#### 添加新的接口测试
-- 文件位置：`tests/interface/`
-- 必须标记：`@pytest.mark.integration`
-- 如果涉及AI交互：另加 `@pytest.mark.ai_interaction`
-
-#### 添加新的AI集成测试
-- 文件位置：`tests/interface/test_ai_integration_*.py`
-- 必须标记：`@pytest.mark.integration` + `@pytest.mark.ai_interaction`
-- 可选标记：`@pytest.mark.slow`（如果执行时间>10秒）
-
-### 8. 故障排除
-
-#### 单元测试失败
-1. 检查是否引入了外部依赖
-2. 确认配置项是否正确
-3. 验证模拟对象设置
-
-#### 接口测试失败
-1. 确认FastAPI服务是否正常启动
-2. 检查数据库连接
-3. 验证认证凭据
-
-#### AI集成测试失败
-1. 检查网络连接
-2. 验证API密钥配置
-3. 确认AI服务可用性
-
----
 
 ## 总结
 
-经过重构，我们实现了：
+本测试框架提供了完整的测试解决方案：
 
-1. **快速单元测试**：42个单元测试，执行时间 < 3秒
-2. **分离的集成测试**：接口测试与AI交互测试完全分离
-3. **灵活的运行方式**：支持多种测试组合
-4. **清晰的维护结构**：便于后续测试用例的添加和维护
+1. **单元测试**：快速、可靠、无外部依赖，适合CI一级流水线
+2. **集成测试**：真实、完整、端到端验证，适合系统级测试
+3. **工具库**：统一的Mock工具、数据生成器、验证器等
+4. **运行脚本**：便捷的测试执行和配置管理
+5. **最佳实践**：清晰的指导原则和故障排除指南
 
-这种架构完全满足了您的需求：单元测试快速稳定，适合CI一级流水线；AI集成测试独立运行，适合二级流水线。 
+通过遵循这些规范，您可以构建高质量、可维护的测试套件，确保代码质量和系统稳定性。
