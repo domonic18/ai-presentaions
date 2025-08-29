@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 import aiohttp
 
-from app.core.config import settings
+from app.core.cos import get_cos_config, validate_cos_config
 from app.core.logging import get_logger
 from .base_storage import (
     BaseStorage, UploadResult, DownloadResult, StorageError
@@ -22,11 +22,11 @@ class COSStorage(BaseStorage):
     """腾讯云COS存储实现"""
     
     def __init__(self):
-        self.config = settings
+        self.config = get_cos_config()
         self.logger = logger
         
         # 验证配置
-        if not self._validate_config():
+        if not validate_cos_config(self.config):
             raise StorageError("COS配置不完整，请检查环境变量", "CONFIG_ERROR")
         
         # 导入腾讯云SDK（延迟导入，避免启动时错误）
@@ -38,25 +38,16 @@ class COSStorage(BaseStorage):
             self._client = None
     
     def _validate_config(self) -> bool:
-        """验证COS配置完整性"""
-        required_fields = [
-            "cos_secret_id", "cos_secret_key", "cos_bucket", "cos_region"
-        ]
-        
-        for field in required_fields:
-            if not getattr(self.config, field, None):
-                logger.error(f"COS配置缺少字段: {field}")
-                return False
-        
-        return True
+        """验证COS配置完整性（已弃用，使用app.core.cos.validate_cos_config）"""
+        return True  # 配置验证已移至app.core.cos模块
     
     def _create_client(self, CosConfig, CosS3Client):
         """创建COS客户端"""
         cos_config = CosConfig(
-            Region=self.config.cos_region,
-            SecretId=self.config.cos_secret_id,
-            SecretKey=self.config.cos_secret_key,
-            Scheme='https'
+            Region=self.config.region,
+            SecretId=self.config.secret_id,
+            SecretKey=self.config.secret_key,
+            Scheme=self.config.scheme
         )
         return CosS3Client(cos_config)
     
@@ -85,7 +76,7 @@ class COSStorage(BaseStorage):
         try:
             # 准备上传参数
             upload_params = {
-                'Bucket': self.config.cos_bucket,
+                'Bucket': self.config.bucket,
                 'Key': key,
                 'Body': data,
                 'ContentType': mime_type
@@ -142,7 +133,7 @@ class COSStorage(BaseStorage):
             response = await loop.run_in_executor(
                 None,
                 lambda: self._client.get_object(
-                    Bucket=self.config.cos_bucket,
+                    Bucket=self.config.bucket,
                     Key=key
                 )
             )
@@ -183,7 +174,7 @@ class COSStorage(BaseStorage):
             await loop.run_in_executor(
                 None,
                 lambda: self._client.delete_object(
-                    Bucket=self.config.cos_bucket,
+                    Bucket=self.config.bucket,
                     Key=key
                 )
             )
@@ -223,7 +214,7 @@ class COSStorage(BaseStorage):
                 url = await loop.run_in_executor(
                     None,
                     lambda: self._client.get_presigned_download_url(
-                        Bucket=self.config.cos_bucket,
+                        Bucket=self.config.bucket,
                         Key=key,
                         Expired=expires
                     )
@@ -232,7 +223,7 @@ class COSStorage(BaseStorage):
                 url = await loop.run_in_executor(
                     None,
                     lambda: self._client.get_presigned_upload_url(
-                        Bucket=self.config.cos_bucket,
+                        Bucket=self.config.bucket,
                         Key=key,
                         Expired=expires
                     )
@@ -267,7 +258,7 @@ class COSStorage(BaseStorage):
             await loop.run_in_executor(
                 None,
                 lambda: self._client.head_object(
-                    Bucket=self.config.cos_bucket,
+                    Bucket=self.config.bucket,
                     Key=key
                 )
             )
@@ -295,7 +286,7 @@ class COSStorage(BaseStorage):
             response = await loop.run_in_executor(
                 None,
                 lambda: self._client.head_object(
-                    Bucket=self.config.cos_bucket,
+                    Bucket=self.config.bucket,
                     Key=key
                 )
             )

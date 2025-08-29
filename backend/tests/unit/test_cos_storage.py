@@ -15,18 +15,20 @@ from tests.utils.mock_utils import MockBuilder
 class TestCOSStorage:
     """COS存储服务单元测试类"""
     
-    @patch("app.core.config.settings")
-    def test_cos_storage_initialization(self, mock_settings):
+    @patch("app.services.image.storage.cos_storage.get_cos_config")
+    def test_cos_storage_initialization(self, mock_get_cos_config):
         """测试COS存储服务初始化"""
         # 设置mock配置
-        mock_settings.cos_secret_id = "test_secret_id"
-        mock_settings.cos_secret_key = "test_secret_key"
-        mock_settings.cos_bucket = "test-bucket"
-        mock_settings.cos_region = "test-region"
-        mock_settings.cos_scheme = "https"
-        mock_settings.cos_timeout = 60
-        mock_settings.cos_max_retries = 3
-        mock_settings.cos_url_expires = 3600
+        mock_cos_config = MagicMock()
+        mock_cos_config.secret_id = "test_secret_id"
+        mock_cos_config.secret_key = "test_secret_key"
+        mock_cos_config.bucket = "test-bucket"
+        mock_cos_config.region = "test-region"
+        mock_cos_config.scheme = "https"
+        mock_cos_config.timeout = 60
+        mock_cos_config.max_retries = 3
+        mock_cos_config.url_expires = 3600
+        mock_get_cos_config.return_value = mock_cos_config
         
         service = COSStorage()
         assert service is not None
@@ -34,26 +36,28 @@ class TestCOSStorage:
         assert hasattr(service, 'logger')
         
         # 验证配置是否正确加载
-        assert service.config.cos_secret_id == "test_secret_id"
-        assert service.config.cos_secret_key == "test_secret_key"
-        assert service.config.cos_bucket == "test-bucket"
-        assert service.config.cos_region == "test-region"
+        assert service.config.secret_id == "test_secret_id"
+        assert service.config.secret_key == "test_secret_key"
+        assert service.config.bucket == "test-bucket"
+        assert service.config.region == "test-region"
     
     @pytest.mark.asyncio
-    @patch("app.core.config.settings")
+    @patch("app.services.image.storage.cos_storage.get_cos_config")
     @patch("qcloud_cos.CosS3Client")
     @patch("qcloud_cos.CosConfig")
-    async def test_upload(self, mock_cos_config, mock_cos_client_class, mock_settings):
+    async def test_upload(self, mock_cos_config, mock_cos_client_class, mock_get_cos_config):
         """测试文件上传功能"""
         # 设置mock配置
-        mock_settings.cos_secret_id = "test_secret_id"
-        mock_settings.cos_secret_key = "test_secret_key"
-        mock_settings.cos_bucket = "test-bucket"
-        mock_settings.cos_region = "test-region"
-        mock_settings.cos_scheme = "https"
-        mock_settings.cos_timeout = 60
-        mock_settings.cos_max_retries = 3
-        mock_settings.cos_url_expires = 3600
+        mock_cos_config_obj = MagicMock()
+        mock_cos_config_obj.secret_id = "test_secret_id"
+        mock_cos_config_obj.secret_key = "test_secret_key"
+        mock_cos_config_obj.bucket = "test-bucket"
+        mock_cos_config_obj.region = "test-region"
+        mock_cos_config_obj.scheme = "https"
+        mock_cos_config_obj.timeout = 60
+        mock_cos_config_obj.max_retries = 3
+        mock_cos_config_obj.url_expires = 3600
+        mock_get_cos_config.return_value = mock_cos_config_obj
         
         # 准备测试数据
         mock_client = MagicMock()
@@ -79,26 +83,30 @@ class TestCOSStorage:
         assert mock_client.put_object.called
     
     @pytest.mark.asyncio
-    @patch("app.core.config.settings")
+    @patch("app.services.image.storage.cos_storage.get_cos_config")
     @patch("qcloud_cos.CosS3Client")
     @patch("qcloud_cos.CosConfig")
-    async def test_download(self, mock_cos_config, mock_cos_client_class, mock_settings):
+    async def test_download(self, mock_cos_config, mock_cos_client_class, mock_get_cos_config):
         """测试文件下载功能"""
         # 设置mock配置
-        mock_settings.cos_secret_id = "test_secret_id"
-        mock_settings.cos_secret_key = "test_secret_key"
-        mock_settings.cos_bucket = "test-bucket"
-        mock_settings.cos_region = "test-region"
-        mock_settings.cos_scheme = "https"
-        mock_settings.cos_timeout = 60
-        mock_settings.cos_max_retries = 3
-        mock_settings.cos_url_expires = 3600
+        mock_cos_config_obj = MagicMock()
+        mock_cos_config_obj.secret_id = "test_secret_id"
+        mock_cos_config_obj.secret_key = "test_secret_key"
+        mock_cos_config_obj.bucket = "test-bucket"
+        mock_cos_config_obj.region = "test-region"
+        mock_cos_config_obj.scheme = "https"
+        mock_cos_config_obj.timeout = 60
+        mock_cos_config_obj.max_retries = 3
+        mock_cos_config_obj.url_expires = 3600
+        mock_get_cos_config.return_value = mock_cos_config_obj
         
         # 准备测试数据
         mock_client = MagicMock()
         mock_response = MagicMock()
-        mock_response.get.return_value = b"test file content"
-        mock_response.__getitem__.return_value = "text/plain"
+        mock_body = MagicMock()
+        mock_body.read.return_value = b"test file content"
+        mock_response.__getitem__.side_effect = lambda key: mock_body if key == 'Body' else "text/plain"
+        mock_response.get.return_value = "text/plain"
         mock_client.get_object.return_value = mock_response
         mock_cos_client_class.return_value = mock_client
         
@@ -111,24 +119,28 @@ class TestCOSStorage:
         
         # 验证结果
         assert result is not None
-        assert result.key == file_key
+        assert result.data == b"test file content"
+        assert result.size == len(b"test file content")
+        assert result.mime_type == "text/plain"
         assert mock_client.get_object.called
     
     @pytest.mark.asyncio
-    @patch("app.core.config.settings")
+    @patch("app.services.image.storage.cos_storage.get_cos_config")
     @patch("qcloud_cos.CosS3Client")
     @patch("qcloud_cos.CosConfig")
-    async def test_delete(self, mock_cos_config, mock_cos_client_class, mock_settings):
+    async def test_delete(self, mock_cos_config, mock_cos_client_class, mock_get_cos_config):
         """测试删除文件功能"""
         # 设置mock配置
-        mock_settings.cos_secret_id = "test_secret_id"
-        mock_settings.cos_secret_key = "test_secret_key"
-        mock_settings.cos_bucket = "test-bucket"
-        mock_settings.cos_region = "test-region"
-        mock_settings.cos_scheme = "https"
-        mock_settings.cos_timeout = 60
-        mock_settings.cos_max_retries = 3
-        mock_settings.cos_url_expires = 3600
+        mock_cos_config_obj = MagicMock()
+        mock_cos_config_obj.secret_id = "test_secret_id"
+        mock_cos_config_obj.secret_key = "test_secret_key"
+        mock_cos_config_obj.bucket = "test-bucket"
+        mock_cos_config_obj.region = "test-region"
+        mock_cos_config_obj.scheme = "https"
+        mock_cos_config_obj.timeout = 60
+        mock_cos_config_obj.max_retries = 3
+        mock_cos_config_obj.url_expires = 3600
+        mock_get_cos_config.return_value = mock_cos_config_obj
         
         # 准备测试数据
         mock_client = MagicMock()
