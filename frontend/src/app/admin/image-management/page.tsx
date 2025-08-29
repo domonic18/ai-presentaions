@@ -1,6 +1,6 @@
 "use client";
 
-import { generateImageAction } from "@/app/_actions/image/generate";
+import { generateImageAction, ImageModelList } from "@/app/_actions/image/generate";
 import { getModelsByType } from "@/app/_actions/models/modelActions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL, API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -69,10 +69,40 @@ interface ApiTestResult {
   operation: string;
   timestamp: Date;
   status: "success" | "error" | "loading";
-  request?: any;
-  response?: any;
+  request?: Record<string, unknown>;
+  response?: Record<string, unknown>;
   error?: string;
   duration?: number;
+}
+
+interface ApiResponse {
+  success?: boolean;
+  data?: {
+    items?: ImageItem[];
+    total?: number;
+    page?: number;
+    limit?: number;
+  };
+  message?: string;
+  error?: string;
+}
+
+interface ImageListResponse {
+  success: boolean;
+  data?: {
+    items: ImageItem[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+  status?: number;
+}
+
+interface ApiCallResult {
+  success: boolean;
+  data?: Record<string, unknown>;
+  status?: number;
+  error?: string;
 }
 
 export default function ImageManagementTestPage() {
@@ -82,7 +112,6 @@ export default function ImageManagementTestPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState("");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [userUploadPrompt, setUserUploadPrompt] = useState("");
   const [searchPrompt, setSearchPrompt] = useState("");
   const [imageList, setImageList] = useState<ImageItem[]>([]);
   
@@ -133,9 +162,9 @@ export default function ImageManagementTestPage() {
     operation: string,
     method: string,
     endpoint: string,
-    body?: any,
+    body?: Record<string, unknown> | FormData,
     customHeaders?: Record<string, string>
-  ) => {
+  ): Promise<ApiCallResult> => {
     const resultId = `${Date.now()}-${Math.random()}`;
     const startTime = Date.now();
     
@@ -162,7 +191,7 @@ export default function ImageManagementTestPage() {
       });
 
       const duration = Date.now() - startTime;
-      let responseData;
+      let responseData: Record<string, unknown>;
 
       try {
         responseData = await response.json();
@@ -198,7 +227,7 @@ export default function ImageManagementTestPage() {
 
     setIsLoading(true);
     try {
-      const result = await generateImageAction(generatePrompt.trim(), selectedModel as any);
+      const result = await generateImageAction(generatePrompt.trim(), selectedModel as ImageModelList);
       
       addTestResult({
         operation: "生成图片",
@@ -239,7 +268,7 @@ export default function ImageManagementTestPage() {
     const result = await makeApiCall(
       "上传图片",
       "POST",
-      "/api/v1/images/upload",
+      API_ENDPOINTS.IMAGES.UPLOAD,
       formData
     );
 
@@ -255,37 +284,6 @@ export default function ImageManagementTestPage() {
     }
   };
 
-  const handleUserUploadImage = async () => {
-    if (!uploadedFile) {
-      toast.error("请选择图片文件");
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append("file", uploadedFile);
-    if (userUploadPrompt) {
-      formData.append("prompt", userUploadPrompt);
-    }
-
-    const result = await makeApiCall(
-      "用户上传图片",
-      "POST",
-      "/api/v1/images/user/upload",
-      formData
-    );
-
-    if (result.success) {
-      toast.success("用户图片上传成功");
-      setUploadedFile(null);
-      setUserUploadPrompt("");
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-      await loadImageList();
-    } else {
-      toast.error("用户上传失败");
-    }
-  };
 
   const handleDeleteImage = async () => {
     if (!selectedImageId) {
@@ -296,7 +294,7 @@ export default function ImageManagementTestPage() {
     const result = await makeApiCall(
       "删除图片",
       "DELETE",
-      `/api/v1/images/${selectedImageId}`
+      API_ENDPOINTS.IMAGES.DELETE(selectedImageId)
     );
 
     if (result.success) {
@@ -317,7 +315,7 @@ export default function ImageManagementTestPage() {
     const result = await makeApiCall(
       "获取图片URL",
       "GET",
-      `/api/v1/images/${selectedImageId}/url?expires=3600`
+      `${API_ENDPOINTS.IMAGES.URL(selectedImageId)}?expires=3600`
     );
 
     if (result.success) {
@@ -332,30 +330,36 @@ export default function ImageManagementTestPage() {
     const result = await makeApiCall(
       "获取图片列表",
       "GET",
-      "/api/v1/images/list?limit=20"
+      `${API_ENDPOINTS.IMAGES.LIST}?limit=20`
     );
 
     console.log("图片列表API响应:", result);
     
-    if (result.success && result.data?.data?.items) {
-      console.log("图片列表数据:", result.data.data.items);
-      console.log("图片数量:", result.data.data.items.length);
+    if (result.success && result.data && typeof result.data === 'object' && 'data' in result.data) {
+      const responseData = result.data as { data?: { items?: ImageItem[] } };
+      const items = responseData.data?.items;
       
-      // 详细检查每个图片的URL
-      result.data.data.items.forEach((image: any, index: number) => {
-        console.log(`图片 ${index + 1}:`, {
-          id: image.id,
-          url: image.url,
-          prompt: image.prompt,
-          storage_type: image.storage_type,
-          cos_key: image.cos_key,
-          image_url: image.image_url
+      if (items && Array.isArray(items)) {
+        console.log("图片列表数据:", items);
+        console.log("图片数量:", items.length);
+        
+        // 详细检查每个图片的URL
+        items.forEach((image: ImageItem, index: number) => {
+          console.log(`图片 ${index + 1}:`, {
+            id: image.id,
+            url: image.url,
+            prompt: image.prompt,
+            storage_type: image.storage_type,
+            cos_key: image.cos_key
+          });
         });
-      });
-      
-      setImageList(result.data.data.items);
+        
+        setImageList(items);
+      } else {
+        console.log("图片列表为空或格式不正确", result);
+      }
     } else {
-      console.log("获取图片列表失败或为空", result);
+      console.log("获取图片列表失败", result);
     }
   };
 
@@ -369,11 +373,11 @@ export default function ImageManagementTestPage() {
     const result = await makeApiCall(
       "智能图片搜索",
       "POST",
-      "/api/v1/images/search",
+      API_ENDPOINTS.IMAGES.SEARCH,
       {
         prompt: searchPrompt.trim(),
-        limit: 10,
-        similarity_threshold: 0.7,
+        model_name: selectedModel || "dall-e-3",
+        limit: 10
       }
     );
 
@@ -578,34 +582,6 @@ export default function ImageManagementTestPage() {
                     </div>
                   </div>
 
-                  <Separator />
-
-                  {/* 用户上传图片 (创建数据库记录) */}
-                  <div className="space-y-4">
-                    <h3 className="font-medium">2.1 用户上传图片 (User Upload - 创建数据库记录)</h3>
-                    <div className="space-y-3">
-                      <div>
-                        <Label>图片描述 (可选)</Label>
-                        <Input
-                          placeholder="输入图片描述或提示词"
-                          value={userUploadPrompt}
-                          onChange={(e) => setUserUploadPrompt(e.target.value)}
-                        />
-                      </div>
-                      <Button
-                        onClick={handleUserUploadImage}
-                        disabled={!uploadedFile}
-                        variant="default"
-                        className="w-full"
-                      >
-                        <Upload className="h-4 w-4 mr-2" />
-                        用户上传图片 (创建记录)
-                      </Button>
-                      <p className="text-xs text-muted-foreground">
-                        此操作会将图片上传到COS并在数据库中创建记录，图片将出现在列表中
-                      </p>
-                    </div>
-                  </div>
 
                   <Separator />
 
@@ -993,13 +969,13 @@ export default function ImageManagementTestPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2 text-xs font-mono">
-                <div>图片生成: POST /api/v1/images/generate</div>
-                <div>图片上传: POST /api/v1/images/upload</div>
-                <div>用户图片上传: POST /api/v1/images/user/upload</div>
-                <div>图片列表: GET /api/v1/images/list</div>
-                <div>获取URL: GET /api/v1/images/[id]/url</div>
-                <div>删除图片: DELETE /api/v1/images/[id]</div>
-                <div>智能搜索: POST /api/v1/images/search</div>
+                <div>图片生成: POST {API_ENDPOINTS.IMAGES.GENERATE}</div>
+                <div>图片上传: POST {API_ENDPOINTS.IMAGES.UPLOAD}</div>
+                <div>图片列表: GET {API_ENDPOINTS.IMAGES.LIST}</div>
+                <div>获取URL: GET {API_ENDPOINTS.IMAGES.URL('[id]')}</div>
+                <div>删除图片: DELETE {API_ENDPOINTS.IMAGES.DELETE('[id]')}</div>
+                <div>智能搜索: POST {API_ENDPOINTS.IMAGES.SEARCH}</div>
+                <div>相似搜索: POST {API_ENDPOINTS.IMAGES.SEARCH_SIMILAR}</div>
               </div>
             </CardContent>
           </Card>

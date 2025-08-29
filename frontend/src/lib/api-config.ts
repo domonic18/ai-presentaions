@@ -75,9 +75,20 @@ export const API_ENDPOINTS = {
         ? `${baseUrl}?access_token=${encodeURIComponent(accessToken)}`
         : baseUrl;
     },
-    // 图片生成API
-    GENERATE: `${API_BASE_URL}/api/v1/images/generate`,
+    // 图片生成API（带尾斜杠）
+    GENERATE: `${API_BASE_URL}/api/v1/images/generate/`,
     GENERATE_DIRECT: `${API_BASE_URL}/api/v1/images/generate/direct`,
+    // 图片CRUD操作
+    LIST: `${API_BASE_URL}/api/v1/images/`,
+    DETAIL: (id: string) => `${API_BASE_URL}/api/v1/images/${id}`,
+    DELETE: (id: string) => `${API_BASE_URL}/api/v1/images/${id}`,
+    URL: (id: string) => `${API_BASE_URL}/api/v1/images/${id}/url`,
+    // 图片上传
+    UPLOAD: `${API_BASE_URL}/api/v1/images/upload/`,
+    // 图片搜索（带尾斜杠）
+    SEARCH: `${API_BASE_URL}/api/v1/images/search/`,
+    SEARCH_SIMILAR: `${API_BASE_URL}/api/v1/images/search/similar`,
+    SEARCH_STATISTICS: `${API_BASE_URL}/api/v1/images/search/statistics`,
     // 存储统计
     STORAGE_STATS: `${API_BASE_URL}/api/v1/images/storage/stats`,
   },
