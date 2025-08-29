@@ -32,7 +32,7 @@ class TestImagesIntegration:
         test_image = io.BytesIO(b"fake_image_data")
         files = {"file": ("test.jpg", test_image, "image/jpeg")}
         
-        response = client.post("/images/upload", files=files)
+        response = client.post("/images/upload/", files=files)
         assert response.status_code == 403
         assert "Not authenticated" in response.json()["detail"]
 
@@ -42,7 +42,7 @@ class TestImagesIntegration:
         files = {"file": ("test.jpg", test_image, "image/jpeg")}
         headers = {"Authorization": "Bearer invalid_token"}
         
-        response = client.post("/images/upload", files=files, headers=headers)
+        response = client.post("/images/upload/", files=files, headers=headers)
         assert response.status_code == 401
 
     def test_upload_empty_file(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
@@ -53,7 +53,7 @@ class TestImagesIntegration:
         empty_file = io.BytesIO(b"")
         files = {"file": ("empty.jpg", empty_file, "image/jpeg")}
         
-        response = client.post("/images/upload", files=files)
+        response = client.post("/images/upload/", files=files)
         assert response.status_code == 422
         # FastAPI returns 422 for validation errors
 
@@ -65,7 +65,7 @@ class TestImagesIntegration:
         test_file = io.BytesIO(b"fake_data")
         files = {"file": ("test.txt", test_file, "text/plain")}
         
-        response = client.post("/images/upload", files=files)
+        response = client.post("/images/upload/", files=files)
         assert response.status_code == 422
         # FastAPI returns 422 for validation errors
 
@@ -162,7 +162,7 @@ class TestImagesIntegration:
         test_file = io.BytesIO(large_data)
         files = {"file": ("large_test.jpg", test_file, "image/jpeg")}
         
-        response = client.post("/images/upload", files=files)
+        response = client.post("/images/upload/", files=files)
         # FastAPI returns 422 for validation errors
         assert response.status_code == 422
 

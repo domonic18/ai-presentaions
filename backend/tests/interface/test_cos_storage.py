@@ -35,20 +35,20 @@ class TestCOSStorageIntegration:
         assert hasattr(cos_service, 'logger')
         
         # 验证配置属性
-        assert hasattr(cos_service.config, 'cos_bucket')
-        assert hasattr(cos_service.config, 'cos_region')
-        assert hasattr(cos_service.config, 'cos_scheme')
+        assert hasattr(cos_service.config, 'bucket')
+        assert hasattr(cos_service.config, 'region')
+        assert hasattr(cos_service.config, 'scheme')
     
     @pytest.mark.asyncio
     async def test_cos_service_methods_exist(self, cos_service):
         """测试COS服务方法存在性"""
         # 验证服务方法
-        assert hasattr(cos_service, 'upload_image')
-        assert hasattr(cos_service, 'download_image')
-        assert hasattr(cos_service, 'delete_image')
-        assert hasattr(cos_service, 'generate_presigned_url')
-        assert hasattr(cos_service, 'list_images')
-        assert hasattr(cos_service, 'image_exists')
+        assert hasattr(cos_service, 'upload')
+        assert hasattr(cos_service, 'download')
+        assert hasattr(cos_service, 'delete')
+        assert hasattr(cos_service, 'generate_url')
+        assert hasattr(cos_service, 'exists')
+        assert hasattr(cos_service, 'get_metadata')
     
     @pytest.mark.asyncio
     async def test_cos_config_integration(self):
