@@ -177,7 +177,7 @@ ai_ppt_assistant/
 ## 后台管理与默认管理员
 
 - 默认管理员账号在后端启动时自动创建（若不存在）：
-  - 邮箱：`admin@ai-ppt.local`
+  - 邮箱：`user@ai-ppt.com`
   - 密码：`admin123`
   - 角色：`ADMIN`
   - 超级权限：`is_superuser = true`

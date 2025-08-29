@@ -107,7 +107,7 @@ def truncate_test_tables():
             # 按照依赖关系逆序删除数据 - 新的数据库结构
             # 删除依赖表数据
             conn.execute(text("TRUNCATE TABLE favorite_documents RESTART IDENTITY CASCADE"))
-            conn.execute(text("TRUNCATE TABLE generated_images RESTART IDENTITY CASCADE"))
+            conn.execute(text("TRUNCATE TABLE images RESTART IDENTITY CASCADE"))
             conn.execute(text("TRUNCATE TABLE presentations RESTART IDENTITY CASCADE"))
             conn.execute(text("TRUNCATE TABLE base_documents RESTART IDENTITY CASCADE"))
             conn.execute(text("TRUNCATE TABLE custom_themes RESTART IDENTITY CASCADE"))
@@ -157,10 +157,10 @@ def check_test_database():
             favorite_count = result.scalar()
             print(f"📊 收藏文档表记录数: {favorite_count}")
             
-            # 检查生成图片表
-            result = conn.execute(text("SELECT COUNT(*) FROM generated_images"))
+            # 检查图片表
+            result = conn.execute(text("SELECT COUNT(*) FROM images"))
             image_count = result.scalar()
-            print(f"📊 生成图片表记录数: {image_count}")
+            print(f"📊 图片表记录数: {image_count}")
             
     except Exception as e:
         print(f"❌ 检查测试数据库失败: {e}")
