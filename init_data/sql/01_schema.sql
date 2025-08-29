@@ -78,22 +78,35 @@ CREATE TABLE IF NOT EXISTS favorite_documents (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 7. 生成图片表
-CREATE TABLE IF NOT EXISTS generated_images (
+-- 7. 图片表（统一管理生成和上传的图片）
+CREATE TABLE IF NOT EXISTS images (
     id VARCHAR(30) PRIMARY KEY,
     user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    prompt TEXT NOT NULL,
+    prompt TEXT,
     image_url TEXT NOT NULL,
-    local_path TEXT,
-    access_url TEXT,
-    is_local_stored BOOLEAN NOT NULL DEFAULT false,
-    model_name VARCHAR(100) NOT NULL,
+    prompt_hash VARCHAR(64),
+    cos_key TEXT,
+    cos_bucket VARCHAR(100),
+    cos_region VARCHAR(50),
+    source_type VARCHAR(20) NOT NULL DEFAULT 'generated',
+    model_name VARCHAR(100),
     width INTEGER,
     height INTEGER,
     file_size INTEGER,
     mime_type VARCHAR(50),
+    original_filename VARCHAR(255),
+    description TEXT,
+    tags JSONB,
+    is_public BOOLEAN DEFAULT FALSE,
+    storage_status VARCHAR(20) DEFAULT 'active',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    
+    CONSTRAINT chk_source_type CHECK (source_type IN ('generated', 'uploaded')),
+    CONSTRAINT chk_storage_status CHECK (storage_status IN ('active', 'deleted', 'archived')),
+    CONSTRAINT check_cos_completeness CHECK (
+        (cos_key IS NULL AND cos_bucket IS NULL AND cos_region IS NULL) OR
+        (cos_key IS NOT NULL AND cos_bucket IS NOT NULL AND cos_region IS NOT NULL)
+    )
 );
 
 -- 8. 创建索引
@@ -130,9 +143,34 @@ CREATE INDEX IF NOT EXISTS idx_favorite_documents_user_id ON favorite_documents 
 
 CREATE INDEX IF NOT EXISTS idx_favorite_documents_created_at ON favorite_documents (created_at);
 
--- 生成图片表索引
-CREATE INDEX IF NOT EXISTS idx_generated_images_user_id ON generated_images (user_id);
+-- 图片表索引
+CREATE INDEX IF NOT EXISTS idx_images_user_id ON images (user_id);
 
-CREATE INDEX IF NOT EXISTS idx_generated_images_created_at ON generated_images (created_at);
+CREATE INDEX IF NOT EXISTS idx_images_created_at ON images (created_at);
 
-CREATE INDEX IF NOT EXISTS idx_generated_images_model_name ON generated_images (model_name);
+CREATE INDEX IF NOT EXISTS idx_images_model_name ON images (model_name);
+
+CREATE INDEX IF NOT EXISTS idx_images_user_source ON images (user_id, source_type);
+
+CREATE INDEX IF NOT EXISTS idx_images_public ON images (is_public) WHERE is_public = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_images_tags ON images USING GIN(tags);
+
+CREATE INDEX IF NOT EXISTS idx_images_storage_status ON images (storage_status);
+
+CREATE INDEX IF NOT EXISTS idx_images_prompt_hash ON images (prompt_hash);
+
+-- COS相关索引
+CREATE INDEX IF NOT EXISTS idx_images_user_prompt ON images(user_id, prompt_hash);
+
+CREATE INDEX IF NOT EXISTS idx_images_cos_info ON images(cos_bucket, cos_region);
+
+-- 9. 表和字段注释
+-- 图片表注释
+COMMENT ON TABLE images IS '图片管理表 - 支持生成和上传的图片';
+COMMENT ON COLUMN images.source_type IS '图片来源类型: generated(生成), uploaded(上传)';
+COMMENT ON COLUMN images.original_filename IS '用户上传图片的原始文件名';
+COMMENT ON COLUMN images.description IS '用户为图片添加的描述';
+COMMENT ON COLUMN images.tags IS '图片标签，JSON格式';
+COMMENT ON COLUMN images.is_public IS '是否为公开图片';
+COMMENT ON COLUMN images.storage_status IS '存储状态: active(活跃), deleted(已删除), archived(已归档)';

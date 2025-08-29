@@ -8,8 +8,8 @@ INSERT INTO
     users (
         id,
         email,
-        full_name,
-        hashed_password,
+        name,
+        password,
         is_active,
         is_superuser,
         preferences
@@ -35,8 +35,8 @@ INSERT INTO
     users (
         id,
         email,
-        full_name,
-        hashed_password,
+        name,
+        password,
         is_active,
         is_superuser,
         preferences
@@ -195,3 +195,59 @@ BEGIN
         ARRAY['欢迎', '功能介绍', '开始使用']
     );
 END $$;
+
+-- 5. 创建COS相关视图
+-- 视图：方便查询COS存储的图片
+CREATE OR REPLACE VIEW cos_images_view AS
+SELECT 
+    id,
+    user_id,
+    prompt,
+    prompt_hash,
+    cos_key,
+    cos_bucket,
+    cos_region,
+    model_name,
+    width,
+    height,
+    file_size,
+    mime_type,
+    source_type,
+    storage_status,
+    created_at,
+    -- 判断是否为COS存储的图片
+    CASE 
+        WHEN cos_key IS NOT NULL AND cos_bucket IS NOT NULL THEN true
+        ELSE false
+    END as is_cos_stored
+FROM images
+WHERE cos_key IS NOT NULL;
+
+-- 视图：用于监控存储使用情况
+CREATE OR REPLACE VIEW image_storage_stats AS
+SELECT 
+    COUNT(*) as total_images,
+    COUNT(*) FILTER (WHERE cos_key IS NOT NULL) as cos_images_count,
+    COUNT(*) FILTER (WHERE source_type = 'uploaded') as uploaded_images_count,
+    COUNT(*) FILTER (WHERE source_type = 'generated') as generated_images_count,
+    COUNT(*) FILTER (WHERE storage_status = 'active') as active_images_count,
+    COUNT(*) FILTER (WHERE storage_status = 'deleted') as deleted_images_count,
+    COUNT(*) FILTER (WHERE storage_status = 'archived') as archived_images_count,
+    -- 按模型统计
+    model_name,
+    COUNT(*) as model_usage_count
+FROM images
+GROUP BY model_name;
+
+-- 视图：索引使用统计
+CREATE OR REPLACE VIEW index_usage_stats AS
+SELECT 
+    schemaname,
+    relname as table_name,
+    indexrelname as index_name,
+    idx_scan as index_scans,
+    idx_tup_read as tuples_read,
+    idx_tup_fetch as tuples_fetched
+FROM pg_stat_user_indexes
+WHERE relname = 'images'
+ORDER BY idx_scan DESC;
