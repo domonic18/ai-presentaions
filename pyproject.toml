@@ -41,6 +41,9 @@ markers = [
     "auth: 认证相关测试",
     "outline: 大纲生成相关测试",
     "image_generation: 图像生成相关测试",
+    "image_storage: 图片存储相关测试",
+    "image_model: 图片数据模型相关测试",
+    "image_service: 图片服务相关测试",
     "mlflow: MLflow集成相关测试",
     "models: 模型管理相关测试",
     "generation: 内容生成相关测试",
@@ -72,6 +75,9 @@ markers = [
     # 跳过条件标记
     "skip_if_no_models: 如果没有可用模型则跳过",
     "requires_auth: 需要认证的测试",
+    
+    # 异步测试标记
+    "asyncio: 异步测试",
 ]
 
 # 测试执行配置
