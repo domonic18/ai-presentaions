@@ -36,7 +36,7 @@ class User(Base):
     base_documents = relationship("BaseDocument", back_populates="user", cascade="all, delete-orphan")
     custom_themes = relationship("CustomTheme", back_populates="user", cascade="all, delete-orphan")
     favorite_documents = relationship("FavoriteDocument", back_populates="user", cascade="all, delete-orphan")
-    generated_images = relationship("Image", back_populates="user", cascade="all, delete-orphan")
+    images = relationship("Image", back_populates="user", cascade="all, delete-orphan")
     
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email})>" 
