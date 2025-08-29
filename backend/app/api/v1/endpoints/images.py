@@ -118,7 +118,6 @@ async def list_images(
             ).dict()
         )
 
-
 @router.get(
     "/list",
     response_model=StandardResponse,
@@ -147,10 +146,6 @@ async def list_images_via_list_endpoint(
     """
     # 直接调用主要的列表函数
     return await list_images(skip, limit, current_user, db)
-
-
-
-
 
 
 @router.get(
@@ -273,10 +268,6 @@ async def get_image_access_url(
                 error_details={"image_id": image_id}
             ).dict()
         )
-
-
-
-
 
 
 @router.get(

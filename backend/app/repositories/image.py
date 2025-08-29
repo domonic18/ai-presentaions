@@ -38,9 +38,6 @@ class GeneratedImageRepository(BaseRepository):
             model_name=create_data.model_name,
             width=create_data.width,
             height=create_data.height,
-            local_path=create_data.local_path,
-            access_url=create_data.access_url,
-            is_local_stored=create_data.is_local_stored,
             file_size=create_data.file_size,
             mime_type=create_data.mime_type,
             cos_key=create_data.cos_key,
@@ -240,38 +237,8 @@ class GeneratedImageRepository(BaseRepository):
         Returns:
             (图片列表, 总数)
         """
-        # 构建查询条件：同时有COS和本地存储的图片
-        stmt = (
-            select(GeneratedImage)
-            .where(GeneratedImage.cos_key.isnot(None))
-            .where(GeneratedImage.is_local_stored == True)
-        )
-        
-        # 如果指定了用户ID，添加用户过滤
-        if user_id:
-            stmt = stmt.where(GeneratedImage.user_id == user_id)
-        
-        # 按创建时间排序
-        stmt = stmt.order_by(desc(GeneratedImage.created_at)).offset(skip).limit(limit)
-        
-        # 执行查询
-        result = await self.db.execute(stmt)
-        images = result.scalars().all()
-        
-        # 构建计数查询
-        count_stmt = (
-            select(count(GeneratedImage.id))
-            .where(GeneratedImage.cos_key.isnot(None))
-            .where(GeneratedImage.is_local_stored == True)
-        )
-        
-        if user_id:
-            count_stmt = count_stmt.where(GeneratedImage.user_id == user_id)
-        
-        count_result = await self.db.execute(count_stmt)
-        total = count_result.scalar()
-        
-        return list(images), total
+        # 在当前模型中，没有混合存储的概念，返回空列表
+        return [], 0
     
     async def update_cos_info(
         self, 
@@ -323,18 +290,11 @@ class GeneratedImageRepository(BaseRepository):
         cos_result = await self.db.execute(cos_stmt)
         cos_images_count = cos_result.scalar() or 0
         
-        # 本地存储的图片数
-        local_stmt = select(count(GeneratedImage.id)).where(GeneratedImage.is_local_stored == True)
-        local_result = await self.db.execute(local_stmt)
-        local_images_count = local_result.scalar() or 0
+        # 本地存储的图片数（当前模型不支持本地存储）
+        local_images_count = 0
         
-        # 混合存储的图片数
-        hybrid_stmt = select(count(GeneratedImage.id)).where(
-            GeneratedImage.cos_key.isnot(None),
-            GeneratedImage.is_local_stored == True
-        )
-        hybrid_result = await self.db.execute(hybrid_stmt)
-        hybrid_images_count = hybrid_result.scalar() or 0
+        # 混合存储的图片数（当前模型不支持混合存储）
+        hybrid_images_count = 0
         
         # 按模型统计
         model_stmt = select(
@@ -350,7 +310,7 @@ class GeneratedImageRepository(BaseRepository):
             'cos_images_count': cos_images_count,
             'local_images_count': local_images_count,
             'hybrid_images_count': hybrid_images_count,
-            'url_only_images_count': total_images - cos_images_count - local_images_count + hybrid_images_count,
+            'url_only_images_count': total_images - cos_images_count,
             'model_stats': model_stats
         }
     
@@ -372,13 +332,8 @@ class GeneratedImageRepository(BaseRepository):
     
     async def count_local_stored_images(self, user_id: str) -> int:
         """统计用户本地存储的图片数量"""
-        stmt = (
-            select(count(GeneratedImage.id))
-            .where(GeneratedImage.user_id == user_id)
-            .where(GeneratedImage.is_local_stored == True)
-        )
-        result = await self.db.execute(stmt)
-        return result.scalar() or 0
+        # 在当前模型中，没有本地存储的概念，返回0
+        return 0
     
     async def get_all_generated_images(
         self, 
