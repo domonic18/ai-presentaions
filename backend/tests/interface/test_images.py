@@ -87,7 +87,7 @@ class TestImagesIntegration:
         
         response = client.get("/images/nonexistent_image_id/url")
         assert response.status_code == 404
-        assert "图片不存在" in response.json()["detail"]
+        assert "图片不存在" in response.json()["detail"]["message"]
 
     def test_generate_image_requires_authentication(self, client: HTTPTestClient):
         """测试图片生成需要认证"""
@@ -98,7 +98,7 @@ class TestImagesIntegration:
             "height": 512
         }
         
-        response = client.post("/images/generate", json=request_data)
+        response = client.post("/images/generate/", json=request_data)
         assert response.status_code == 403
         assert "Not authenticated" in response.json()["detail"]
 
@@ -112,7 +112,7 @@ class TestImagesIntegration:
         }
         headers = {"Authorization": "Bearer invalid_token"}
         
-        response = client.post("/images/generate", json=request_data, headers=headers)
+        response = client.post("/images/generate/", json=request_data, headers=headers)
         assert response.status_code == 401
 
     def test_generate_image_with_invalid_parameters(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
@@ -125,7 +125,7 @@ class TestImagesIntegration:
             "model_name": "test_model"
         }
         
-        response = client.post("/images/generate", json=request_data)
+        response = client.post("/images/generate/", json=request_data)
         assert response.status_code == 422
 
     def test_generate_image_with_missing_parameters(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
@@ -137,7 +137,7 @@ class TestImagesIntegration:
             "model_name": "test_model"
         }
         
-        response = client.post("/images/generate", json=request_data)
+        response = client.post("/images/generate/", json=request_data)
         assert response.status_code == 422
 
     def test_image_access_url_expires_parameter(self, authenticated_user: Dict[str, Any], client: HTTPTestClient):
@@ -178,7 +178,7 @@ class TestImagesIntegration:
             "height": 512
         }
         
-        response = client.post("/images/generate", json=request_data)
+        response = client.post("/images/generate/", json=request_data)
         assert response.status_code == 422
 
     def test_cors_headers_for_image_endpoints(self, client: HTTPTestClient):
@@ -202,7 +202,7 @@ class TestImagesIntegration:
             "guidance_scale": 7.5
         }
         
-        response = client.post("/images/generate", json=request_data)
+        response = client.post("/images/generate/", json=request_data)
         
         # 如果成功，检查响应格式
         if response.status_code == 200:
@@ -253,12 +253,12 @@ class TestImagesIntegration:
         # 即使没有图片，也应该返回成功的响应
         if response.status_code == 200:
             data = response.json()
-            assert data["success"] is True
+            assert data["status"] == "success"
             assert "data" in data
             assert data["data"]["items"] == []
-            assert data["data"]["total"] == 0
-            assert data["data"]["skip"] == 0
-            assert data["data"]["limit"] == 20
+            assert data["data"]["pagination"]["total"] == 0
+            assert data["data"]["pagination"]["skip"] == 0
+            assert data["data"]["pagination"]["limit"] == 20
         else:
             # 如果失败，检查错误格式
             assert response.status_code in [400, 500]
