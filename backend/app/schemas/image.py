@@ -18,7 +18,6 @@ class ImageBase(BaseModel):
     height: Optional[int] = Field(None, gt=0, description="图片高度")
     file_size: Optional[int] = Field(None, description="文件大小（字节）")
     mime_type: Optional[str] = Field(None, description="MIME类型")
-    file_hash: Optional[str] = Field(None, description="文件内容哈希值")
     
     # COS存储相关字段
     cos_key: Optional[str] = Field(None, description="COS对象键")

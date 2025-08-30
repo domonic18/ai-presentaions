@@ -125,10 +125,7 @@ class BaseImageService:
         
         if image.cos_key:
             # COS存储图片，生成预签名URL
-            return self.cos_storage.generate_presigned_url(image.cos_key, expires=expires)
-        elif image.access_url:
-            # 本地存储图片
-            return image.access_url
+            return await self.cos_storage.generate_url(image.cos_key, expires=expires)
         else:
             return None
     

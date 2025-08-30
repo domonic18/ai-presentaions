@@ -2,7 +2,6 @@
 图片上传服务 - 处理用户上传图片的业务逻辑
 """
 
-import hashlib
 from datetime import datetime
 from typing import Dict, Any, Optional
 from fastapi import HTTPException, status, UploadFile
@@ -74,32 +73,7 @@ class ImageUploadService:
                     detail="文件大小超过10MB限制"
                 )
             
-            # 生成文件哈希
-            file_hash = hashlib.sha256(file_content).hexdigest()
-            
-            # 检查是否已存在相同文件
-            existing_image = await self.repository.get_image_by_hash(file_hash, user_id)
-            if existing_image:
-                logger.info(
-                    "找到重复图片，直接返回",
-                    extra_data={
-                        "image_id": existing_image.id,
-                        "file_hash": file_hash
-                    },
-                    user_id=user_id,
-                    operation="upload_user_image_duplicate"
-                )
-                
-                # 生成访问URL
-                access_url = self._generate_image_url(existing_image)
-                
-                return {
-                    "success": True,
-                    "image_id": existing_image.id,
-                    "url": access_url,
-                    "reused": True,
-                    "message": "图片已存在，直接复用"
-                }
+            # 不再计算文件哈希和检查重复文件，直接上传新文件
             
             # 生成COS存储路径
             from app.core.cos import get_cos_config
@@ -108,7 +82,7 @@ class ImageUploadService:
                 cos_config,
                 user_id=user_id,
                 date_str=datetime.now().strftime("%Y%m%d"),
-                filename=f"uploaded_{file_hash[:16]}_{file.filename}"
+                filename=f"uploaded_{datetime.now().strftime('%H%M%S')}_{file.filename}"
             )
             
             # 上传到COS
@@ -120,8 +94,7 @@ class ImageUploadService:
                     metadata={
                         "original_filename": file.filename,
                         "upload_type": "user_upload",
-                        "user_id": user_id,
-                        "file_hash": file_hash
+                        "user_id": user_id
                     }
                 )
                 
@@ -140,7 +113,6 @@ class ImageUploadService:
                 height=None,
                 file_size=len(file_content),
                 mime_type=file.content_type,
-                file_hash=file_hash,
                 cos_key=upload_result.key,
                 cos_bucket=upload_result.bucket,
                 cos_region=upload_result.region,
@@ -153,7 +125,7 @@ class ImageUploadService:
             image = await self.repository.create_image(create_data, user_id)
             
             # 生成访问URL
-            access_url = self.cos_storage.generate_presigned_url(cos_key)
+            access_url = await self.cos_storage.generate_url(cos_key)
             
             logger.info(
                 "用户图片上传成功",
@@ -189,7 +161,7 @@ class ImageUploadService:
             raise
     
     
-    def generate_presigned_upload_url(
+    async def generate_presigned_upload_url(
         self, 
         cos_key: str, 
         expires: int = 3600,
@@ -206,7 +178,7 @@ class ImageUploadService:
         Returns:
             str: 预签名URL
         """
-        return self.cos_storage.generate_presigned_url(cos_key, expires=expires, operation=operation)
+        return await self.cos_storage.generate_url(cos_key, expires=expires, operation=operation)
     
     def _validate_file_type(self, content_type: str) -> bool:
         """验证文件类型是否为支持的图片格式"""
@@ -219,14 +191,6 @@ class ImageUploadService:
         ]
         return content_type in supported_types
     
-    def _generate_image_url(self, image: Image) -> str:
-        """生成图片访问URL"""
-        if image.cos_key:
-            return self.cos_storage.generate_presigned_url(image.cos_key)
-        elif image.access_url:
-            return image.access_url
-        else:
-            return ""
     
     async def get_upload_statistics(self, user_id: str) -> Dict[str, Any]:
         """获取用户上传统计信息"""

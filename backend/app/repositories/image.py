@@ -40,7 +40,6 @@ class ImageRepository(BaseRepository):
             height=create_data.height,
             file_size=create_data.file_size,
             mime_type=create_data.mime_type,
-            file_hash=create_data.file_hash,
             cos_key=create_data.cos_key,
             cos_bucket=create_data.cos_bucket,
             cos_region=create_data.cos_region,
@@ -63,14 +62,6 @@ class ImageRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
     
-    async def get_image_by_hash(self, file_hash: str, user_id: str) -> Optional[Image]:
-        """根据文件哈希获取图片"""
-        stmt = select(Image).where(
-            Image.file_hash == file_hash,
-            Image.user_id == user_id
-        )
-        result = await self.db.execute(stmt)
-        return result.scalar_one_or_none()
     
     async def update_image(self, image_id: str, update_data: Dict[str, Any]) -> Optional[Image]:
         """更新图片记录"""

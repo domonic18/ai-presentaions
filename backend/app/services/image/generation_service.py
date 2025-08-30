@@ -78,7 +78,7 @@ class ImageGenerationService:
                 # 为复用的图片生成新的预签名URL
                 access_url = best_match.get('url', '')
                 if best_match.get('cos_key'):
-                    access_url = self.cos_storage.generate_presigned_url(best_match['cos_key'])
+                    access_url = await self.cos_storage.generate_url(best_match['cos_key'])
                 
                 image_info = ImageGenerationImageInfo(
                     id=best_match["id"],
@@ -345,7 +345,7 @@ class ImageGenerationService:
         
         # 生成访问URL
         if cos_key:
-            access_url = self.cos_storage.generate_presigned_url(cos_key)
+            access_url = await self.cos_storage.generate_url(cos_key)
             expires_at = datetime.now().replace(microsecond=0) + timedelta(hours=1)
         else:
             access_url = image_url  # 使用原始URL

@@ -40,7 +40,6 @@ class Image(Base):
     height = Column(Integer, nullable=True)
     file_size = Column(Integer, nullable=True)  # 文件大小（字节）
     mime_type = Column(String(50), nullable=True)  # MIME类型
-    file_hash = Column(String(64), nullable=True, index=True)  # 文件内容哈希值
     
     # 用户上传图片相关字段
     original_filename = Column(String(255), nullable=True)  # 用户上传的原始文件名
@@ -101,7 +100,6 @@ class Image(Base):
             'cos_key': self.cos_key,
             'cos_bucket': self.cos_bucket,
             'cos_region': self.cos_region,
-            'file_hash': self.file_hash,
         }
 
 
