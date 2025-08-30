@@ -1,5 +1,5 @@
 """
-腾讯云MetaInsight集成服务
+腾讯云MetaInsight搜索提供商
 提供高级语义搜索和图像理解能力
 """
 
@@ -12,13 +12,14 @@ from app.repositories.image import ImageRepository
 from app.services.image.storage.cos_storage import COSStorage
 from app.core.config import settings
 from app.core.logging import get_logger
-from .base_search import BaseSearchService, SearchResult
+
+from .base import BaseSearchProvider, SearchResult
 
 logger = get_logger(__name__)
 
 
-class MetaInsightService(BaseSearchService):
-    """腾讯云MetaInsight集成服务"""
+class MetaInsightProvider(BaseSearchProvider):
+    """腾讯云MetaInsight搜索提供商"""
     
     def __init__(self, db: AsyncSession, cos_service: Optional[COSStorage] = None):
         super().__init__(db)
@@ -33,7 +34,7 @@ class MetaInsightService(BaseSearchService):
         # 搜索配置
         self.default_confidence_threshold = 0.7
         self.max_results = 50
-        
+    
     def _check_meta_insight_availability(self) -> bool:
         """检查MetaInsight服务是否可用"""
         try:

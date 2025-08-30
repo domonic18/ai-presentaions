@@ -208,8 +208,8 @@ async def search_similar_images(
         search_service = ImageSearchService(db)
         
         # 首先获取参考图片信息
-        from app.services.image.service import GeneratedImageService
-        image_service = GeneratedImageService(db)
+        from app.services.image.base_service import BaseImageService
+        image_service = BaseImageService(db)
         reference_image = await image_service.get_generated_image_by_id(image_id, current_user.id)
         
         if not reference_image:

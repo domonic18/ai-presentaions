@@ -1,10 +1,10 @@
 """
-搜索基类
-定义搜索服务的统一接口和通用功能
+搜索提供商基类
+定义搜索服务的统一接口
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -21,7 +21,7 @@ class SearchResult:
         score: float,
         match_type: str,
         confidence: float,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[dict] = None
     ):
         self.image_id = image_id
         self.score = score
@@ -29,7 +29,7 @@ class SearchResult:
         self.confidence = confidence
         self.metadata = metadata or {}
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict:
         """转换为字典格式"""
         return {
             "image_id": self.image_id,
@@ -40,8 +40,8 @@ class SearchResult:
         }
 
 
-class BaseSearchService(ABC):
-    """搜索服务基类"""
+class BaseSearchProvider(ABC):
+    """搜索提供商基类"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -56,7 +56,7 @@ class BaseSearchService(ABC):
         **kwargs
     ) -> List[SearchResult]:
         """
-        搜索图片
+        文本搜索
         
         Args:
             query: 搜索查询
@@ -108,30 +108,6 @@ class BaseSearchService(ABC):
             raise ValueError("搜索查询不能为空")
         
         return True
-    
-    def _calculate_relevance_score(
-        self,
-        base_score: float,
-        boost_factors: Optional[Dict[str, float]] = None
-    ) -> float:
-        """
-        计算相关性分数
-        
-        Args:
-            base_score: 基础分数
-            boost_factors: 提升因子
-            
-        Returns:
-            最终分数
-        """
-        if boost_factors is None:
-            return base_score
-        
-        final_score = base_score
-        for factor, weight in boost_factors.items():
-            final_score *= (1 + weight)
-        
-        return min(final_score, 1.0)
     
     async def _log_search_activity(
         self,

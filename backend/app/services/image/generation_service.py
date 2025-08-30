@@ -16,7 +16,7 @@ from app.schemas.image_generation import (
     ImageGenerationImageInfo
 )
 from app.services.generation.image_generator import ImageGenerator
-from app.services.image.intelligent_search import IntelligentImageSearchService
+from app.services.image.search.providers import MetaInsightProvider
 from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
 
@@ -30,7 +30,7 @@ class ImageGenerationService:
         self.db = db
         self.repository = ImageRepository(db)
         self.image_generator = ImageGenerator()
-        self.intelligent_search = IntelligentImageSearchService(db)
+        self.search_provider = MetaInsightProvider(db)
         self.cos_storage = COSStorage()
     
     
@@ -52,14 +52,27 @@ class ImageGenerationService:
             )
             
             # 第一步：智能检索已存在的图片
-            existing_images = await self.intelligent_search.search_existing_images(
-                prompt=request.prompt,
-                model_name=request.model_name,
+            search_results = await self.search_provider.search(
+                query=request.prompt,
                 user_id=user_id,
-                width=request.width,
-                height=request.height,
                 limit=3
             )
+            
+            # 转换搜索结果格式
+            existing_images = []
+            for result in search_results:
+                image = await self.repository.get_image_by_id(result.image_id)
+                if image:
+                    existing_images.append({
+                        "id": image.id,
+                        "prompt": image.prompt,
+                        "model_name": image.model_name,
+                        "width": image.width,
+                        "height": image.height,
+                        "score": result.score,
+                        "match_type": result.match_type,
+                        "confidence": result.confidence
+                    })
             
             if existing_images:
                 # 找到匹配的图片，直接返回
