@@ -488,8 +488,10 @@ export default function ImageManagementPage() {
                 {filteredImages.map((image) => (
                   <div
                     key={image.id}
-                    className={`relative group border rounded-lg overflow-hidden cursor-pointer transition-all hover:shadow-lg ${
-                      selectedImages.includes(image.id) ? 'ring-2 ring-primary' : ''
+                    className={`relative group border-2 rounded-lg overflow-hidden cursor-pointer transition-all hover:shadow-lg ${
+                      selectedImages.includes(image.id) 
+                        ? 'ring-4 ring-primary border-primary shadow-xl scale-[1.02]' 
+                        : 'border-muted hover:border-primary/30'
                     }`}
                     onClick={() => toggleSelectImage(image.id)}
                   >
@@ -509,11 +511,13 @@ export default function ImageManagementPage() {
                       )}
                     </div>
                     <div className="absolute top-2 left-2">
-                      <div className={`w-5 h-5 rounded border-2 border-white shadow-sm transition-all ${
-                        selectedImages.includes(image.id) ? 'bg-primary' : 'bg-white/80'
+                      <div className={`w-6 h-6 rounded-full border-2 border-white shadow-lg transition-all flex items-center justify-center ${
+                        selectedImages.includes(image.id) 
+                          ? 'bg-primary ring-2 ring-primary-foreground/50' 
+                          : 'bg-background/90 backdrop-blur-sm border-background/50'
                       }`}>
                         {selectedImages.includes(image.id) && (
-                          <Check className="h-3 w-3 text-white absolute top-0.5 left-0.5" />
+                          <Check className="h-4 w-4 text-primary-foreground font-bold" />
                         )}
                       </div>
                     </div>
@@ -565,16 +569,20 @@ export default function ImageManagementPage() {
                 {filteredImages.map((image) => (
                   <div
                     key={image.id}
-                    className={`flex items-center gap-4 p-3 border rounded-lg cursor-pointer transition-all hover:bg-muted/50 ${
-                      selectedImages.includes(image.id) ? 'ring-2 ring-primary bg-muted/30' : ''
+                    className={`flex items-center gap-4 p-4 border-2 rounded-xl cursor-pointer transition-all duration-200 hover:bg-muted/60 ${
+                      selectedImages.includes(image.id) 
+                        ? 'ring-4 ring-primary border-primary bg-primary/10 shadow-md' 
+                        : 'border-muted hover:border-primary/30'
                     }`}
                     onClick={() => toggleSelectImage(image.id)}
                   >
-                    <div className={`w-5 h-5 rounded border-2 transition-all ${
-                      selectedImages.includes(image.id) ? 'bg-primary border-primary' : 'border-gray-300'
+                    <div className={`w-6 h-6 rounded-full border-2 transition-all flex items-center justify-center ${
+                      selectedImages.includes(image.id) 
+                        ? 'bg-primary border-primary ring-2 ring-primary-foreground/50' 
+                        : 'border-muted-foreground/50 bg-background/80'
                     }`}>
                       {selectedImages.includes(image.id) && (
-                        <Check className="h-3 w-3 text-white absolute" />
+                        <Check className="h-4 w-4 text-primary-foreground font-bold" />
                       )}
                     </div>
                     <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
