@@ -231,7 +231,7 @@ async def get_presigned_upload_url(
         
         # 生成预签名上传URL
         expires_in = 3600  # 1小时
-        upload_url = image_service.generate_presigned_upload_url(
+        upload_url = await image_service.generate_presigned_upload_url(
             cos_key, 
             expires=expires_in,
             operation="put"

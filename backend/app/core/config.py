@@ -90,6 +90,13 @@ class Settings(BaseSettings):
     cos_enable_monitoring: bool = True
     cos_log_requests: bool = True
     
+    # ==================== MetaInsight搜索配置 ====================
+    meta_insight_dataset_name: str = "ai-presentations"
+    meta_insight_app_id: str = ""
+    meta_insight_timeout: int = 30
+    meta_insight_max_results: int = 100
+    meta_insight_default_threshold: int = 50
+    
     # ==================== AI模型加密配置 ====================
     models_encryption_key: Optional[str] = None
     

@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.logging import get_logger
 
 from .base import BaseSearchProvider, SearchResult
+from .meta_insight_client import MetaInsightAPIClient
 
 logger = get_logger(__name__)
 
@@ -32,8 +33,11 @@ class MetaInsightProvider(BaseSearchProvider):
         self.enabled = self._check_meta_insight_availability()
         
         # 搜索配置
-        self.default_confidence_threshold = 0.7
-        self.max_results = 50
+        self.default_confidence_threshold = settings.meta_insight_default_threshold / 100.0
+        self.max_results = settings.meta_insight_max_results
+        
+        # 初始化API客户端
+        self.api_client = MetaInsightAPIClient() if self.enabled else None
     
     def _check_meta_insight_availability(self) -> bool:
         """检查MetaInsight服务是否可用"""
@@ -53,6 +57,10 @@ class MetaInsightProvider(BaseSearchProvider):
                 
             if not settings.cos_bucket:
                 logger.warning("MetaInsight配置缺失: cos_bucket")
+                return False
+            
+            if not settings.meta_insight_dataset_name:
+                logger.warning("MetaInsight配置缺失: meta_insight_dataset_name")
                 return False
             
             logger.info("MetaInsight服务配置检查通过")
@@ -108,11 +116,15 @@ class MetaInsightProvider(BaseSearchProvider):
                 operation="meta_insight_search_start"
             )
             
-            # TODO: 实际的MetaInsight API调用
-            # 这里先实现模拟逻辑，后续需要集成真实的SDK
-            results = await self._simulate_meta_insight_search(
-                query, user_id, limit, confidence_threshold, search_type
+            # 调用MetaInsight API进行图像搜索（基于文本描述）
+            api_results = await self.api_client.search_by_text(
+                text=query,
+                limit=limit,
+                match_threshold=int(confidence_threshold * 100)
             )
+            
+            # 转换API结果为内部格式
+            results = await self._convert_api_results_to_search_results(api_results, search_type)
             
             duration_ms = (time.time() - start_time) * 1000
             
@@ -181,10 +193,18 @@ class MetaInsightProvider(BaseSearchProvider):
                 )
                 return []
             
-            # TODO: 实际的MetaInsight以图搜图API调用
-            results = await self._simulate_meta_insight_visual_search(
-                reference_image, user_id, limit, confidence_threshold
+            # 构建COS URI
+            cos_uri = self.api_client._build_cos_uri(reference_image.cos_key)
+            
+            # 调用MetaInsight API进行以图搜图
+            api_results = await self.api_client.search_by_image(
+                image_uri=cos_uri,
+                limit=limit,
+                match_threshold=int(confidence_threshold * 100)
             )
+            
+            # 转换API结果为内部格式
+            results = await self._convert_api_results_to_search_results(api_results, "visual")
             
             duration_ms = (time.time() - start_time) * 1000
             
@@ -206,6 +226,106 @@ class MetaInsightProvider(BaseSearchProvider):
                 operation="meta_insight_similar_search_error"
             )
             return []
+    
+    async def _convert_api_results_to_search_results(
+        self,
+        api_results: List[Dict[str, Any]],
+        search_type: str
+    ) -> List[SearchResult]:
+        """
+        将MetaInsight API结果转换为内部SearchResult格式
+        
+        Args:
+            api_results: MetaInsight API返回的结果
+            search_type: 搜索类型
+            
+        Returns:
+            转换后的SearchResult列表
+        """
+        search_results = []
+        
+        for api_result in api_results:
+            try:
+                # 从COS URI中提取COS key
+                cos_uri = api_result.get("URI", "")
+                cos_key = self._extract_cos_key_from_uri(cos_uri)
+                
+                if not cos_key:
+                    logger.warning(f"无法从URI中提取COS key: {cos_uri}")
+                    continue
+                
+                # 根据COS key查找对应的图片记录
+                image = await self.repository.get_image_by_cos_key(cos_key)
+                if not image:
+                    logger.warning(f"未找到COS key对应的图片记录: {cos_key}")
+                    continue
+                
+                # 获取分数并转换为0-1范围的置信度
+                score = api_result.get("Score", 0)
+                confidence = score / 100.0 if score > 0 else 0.0
+                
+                # 创建SearchResult对象
+                search_result = SearchResult(
+                    image_id=image.id,
+                    score=score,
+                    match_type=f"meta_insight_{search_type}",
+                    confidence=confidence,
+                    metadata={
+                        "cos_uri": cos_uri,
+                        "cos_key": cos_key,
+                        "search_type": search_type,
+                        "api_score": score,
+                        "real_api": True
+                    }
+                )
+                
+                search_results.append(search_result)
+                
+            except Exception as e:
+                logger.error(
+                    f"转换API结果失败: {e}",
+                    extra_data={
+                        "api_result": api_result,
+                        "search_type": search_type
+                    }
+                )
+                continue
+        
+        # 按分数排序
+        search_results.sort(key=lambda x: x.score, reverse=True)
+        
+        return search_results
+    
+    def _extract_cos_key_from_uri(self, cos_uri: str) -> Optional[str]:
+        """
+        从COS URI中提取COS key
+        
+        Args:
+            cos_uri: COS URI，格式如 cos://bucket-appid/path/to/file
+            
+        Returns:
+            提取的COS key
+        """
+        try:
+            if not cos_uri.startswith("cos://"):
+                return None
+            
+            # 移除 cos:// 前缀
+            path = cos_uri[6:]
+            
+            # 分割bucket和key部分
+            if "/" not in path:
+                return None
+            
+            # 第一个/后面的就是key
+            first_slash_index = path.index("/")
+            cos_key = path[first_slash_index + 1:]
+            
+            return cos_key if cos_key else None
+            
+        except Exception as e:
+            logger.error(f"提取COS key失败: {e}", extra_data={"cos_uri": cos_uri})
+            return None
     
     async def _simulate_meta_insight_search(
         self,
@@ -481,22 +601,32 @@ class MetaInsightProvider(BaseSearchProvider):
     async def health_check(self) -> Dict[str, Any]:
         """MetaInsight服务健康检查"""
         try:
-            # TODO: 实际的服务健康检查
-            # - 检查COS连接
-            # - 检查MetaInsight API可用性
-            # - 验证权限配置
+            if not self.enabled or not self.api_client:
+                return {
+                    "status": "disabled",
+                    "enabled": False,
+                    "region": self.region,
+                    "bucket": self.bucket,
+                    "timestamp": time.time(),
+                    "error": "服务未启用或配置不完整"
+                }
+            
+            # 检查API连通性
+            api_healthy = await self.api_client.health_check()
             
             return {
-                "status": "healthy" if self.enabled else "disabled",
+                "status": "healthy" if api_healthy else "error",
                 "enabled": self.enabled,
+                "api_healthy": api_healthy,
                 "region": self.region,
                 "bucket": self.bucket,
+                "dataset_name": settings.meta_insight_dataset_name,
                 "timestamp": time.time(),
                 "version": "1.0.0",
                 "features": {
                     "semantic_search": True,
                     "visual_search": True,
-                    "hybrid_search": True,
+                    "hybrid_search": False,  # 当前不支持混合搜索
                     "batch_analysis": False  # 未来功能
                 }
             }

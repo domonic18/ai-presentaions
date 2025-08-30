@@ -10,6 +10,7 @@ from datetime import datetime
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.services.image.search_service import ImageSearchService
+from app.services.image.base_service import BaseImageService
 from app.schemas.image_search import (
     ImageSearchRequest,
     ImageSearchResponse,
@@ -208,7 +209,6 @@ async def search_similar_images(
         search_service = ImageSearchService(db)
         
         # 首先获取参考图片信息
-        from app.services.image.base_service import BaseImageService
         image_service = BaseImageService(db)
         reference_image = await image_service.get_generated_image_by_id(image_id, current_user.id)
         
