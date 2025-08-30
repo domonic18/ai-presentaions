@@ -4,10 +4,9 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, Upload, Trash2, Search, ImageIcon } from "lucide-react";
+import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, MoreVertical, Plus, X, Check } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { API_BASE_URL } from "@/lib/api-config";
@@ -41,46 +40,71 @@ interface ApiResponse {
   message?: string;
 }
 
+interface LogEntry {
+  timestamp: string;
+  level: 'info' | 'success' | 'warning' | 'error';
+  message: string;
+  details?: any;
+}
+
 export default function ImageManagementPage() {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [filterTerm, setFilterTerm] = useState("");
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'generated' | 'uploaded'>('all');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [showUploadArea, setShowUploadArea] = useState(false);
+
+  const addLog = (level: LogEntry['level'], message: string, details?: any) => {
+    const newLog: LogEntry = {
+      timestamp: new Date().toLocaleTimeString(),
+      level,
+      message,
+      details
+    };
+    setLogs(prev => [newLog, ...prev.slice(0, 49)]);  // 保留最近50条日志
+  };
 
   const loadImages = async () => {
     try {
       setLoading(true);
+      addLog('info', '开始加载图片列表');
+      
       const response = await fetch(`${API_BASE_URL}/api/v1/images/?limit=50`, {
         headers: authClient.getAuthHeaders(),
       });
 
       const data: ApiResponse = await response.json();
+      addLog('info', `API响应: ${response.status}`, data);
       
       if (data.status === "success" && data.data) {
-        console.log("图片数据:", data.data.items);
         setImages(data.data.items);
+        addLog('success', `成功加载 ${data.data.items.length} 张图片`);
         toast.success(`加载了 ${data.data.items.length} 张图片`);
       } else {
+        addLog('error', `加载失败: ${data.message}`);
         toast.error(data.message || "获取图片列表失败");
       }
     } catch (error) {
+      addLog('error', '网络错误', error);
       toast.error("加载图片列表失败");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleUpload = async () => {
-    if (!selectedFile) {
-      toast.error("请选择图片文件");
-      return;
-    }
-
+  const handleUpload = async (file: File) => {
     try {
       setUploading(true);
+      addLog('info', `开始上传文件: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
+      
       const formData = new FormData();
-      formData.append("file", selectedFile);
+      formData.append("file", file);
 
       const response = await fetch(`${API_BASE_URL}/api/v1/images/upload/`, {
         method: "POST",
@@ -89,198 +113,540 @@ export default function ImageManagementPage() {
       });
 
       const data = await response.json();
+      addLog('info', `上传API响应: ${response.status}`, data);
       
       if (data.status === "success") {
+        addLog('success', '文件上传成功');
         toast.success("图片上传成功");
         setSelectedFile(null);
+        setShowUploadArea(false);
         await loadImages();
       } else {
+        addLog('error', `上传失败: ${data.message}`);
         toast.error(data.message || "上传失败");
       }
     } catch (error) {
+      addLog('error', '上传网络错误', error);
       toast.error("上传失败");
     } finally {
       setUploading(false);
     }
   };
 
-  const handleDelete = async (imageId: string) => {
-    if (!confirm("确定要删除这张图片吗？")) return;
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/${imageId}`, {
-        method: "DELETE",
-        headers: authClient.getAuthHeaders(),
-      });
-
-      const data = await response.json();
-      
-      if (data.status === "success") {
-        toast.success("图片删除成功");
-        await loadImages();
-      } else {
-        toast.error(data.message || "删除失败");
-      }
-    } catch (error) {
-      toast.error("删除失败");
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      addLog('info', `选择文件: ${file.name}`);
     }
   };
 
-  const filteredImages = images.filter(image =>
-    (image.prompt || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (image.model_name || "").toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      setSelectedFile(file);
+      addLog('info', `拖拽文件: ${file.name}`);
+    } else {
+      toast.error('请选择有效的图片文件');
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+  };
+
+  const handleDelete = async (imageIds: string[]) => {
+    if (!confirm(`确定要删除 ${imageIds.length} 张图片吗？`)) return;
+
+    addLog('info', `开始删除 ${imageIds.length} 张图片`);
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const imageId of imageIds) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/images/${imageId}`, {
+          method: "DELETE",
+          headers: authClient.getAuthHeaders(),
+        });
+
+        const data = await response.json();
+        
+        if (data.status === "success") {
+          successCount++;
+          addLog('success', `删除图片成功: ${imageId}`);
+        } else {
+          errorCount++;
+          addLog('error', `删除图片失败: ${imageId} - ${data.message}`);
+        }
+      } catch (error) {
+        errorCount++;
+        addLog('error', `删除图片网络错误: ${imageId}`, error);
+      }
+    }
+
+    if (successCount > 0) {
+      toast.success(`成功删除 ${successCount} 张图片`);
+    }
+    if (errorCount > 0) {
+      toast.error(`${errorCount} 张图片删除失败`);
+    }
+    
+    setSelectedImages([]);
+    await loadImages();
+  };
+
+  const toggleSelectImage = (imageId: string) => {
+    setSelectedImages(prev => 
+      prev.includes(imageId) 
+        ? prev.filter(id => id !== imageId)
+        : [...prev, imageId]
+    );
+  };
+
+  const selectAllImages = () => {
+    if (selectedImages.length === filteredImages.length) {
+      setSelectedImages([]);
+    } else {
+      setSelectedImages(filteredImages.map(img => img.id));
+    }
+  };
+
+  const filteredImages = images.filter(image => {
+    // 来源过滤
+    if (sourceFilter !== 'all' && image.source_type !== sourceFilter) {
+      return false;
+    }
+    // 文本过滤
+    if (filterTerm) {
+      const searchStr = filterTerm.toLowerCase();
+      return (
+        (image.prompt || "").toLowerCase().includes(searchStr) ||
+        (image.model_name || "").toLowerCase().includes(searchStr)
+      );
+    }
+    return true;
+  });
+
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes) return 'Unknown';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  };
+
+  const getLogColor = (level: LogEntry['level']) => {
+    switch (level) {
+      case 'success': return 'text-green-600';
+      case 'error': return 'text-red-600';
+      case 'warning': return 'text-yellow-600';
+      default: return 'text-gray-600';
+    }
+  };
 
   useEffect(() => {
     loadImages();
+    addLog('info', '页面初始化完成');
   }, []);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">图片管理</h1>
-        <p className="text-muted-foreground">管理用户上传和生成的图片</p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 上传区域 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>上传图片</CardTitle>
-            <CardDescription>上传新的图片文件到COS存储</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label>选择图片文件</Label>
-              <Input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              />
-              {selectedFile && (
-                <p className="text-sm text-muted-foreground mt-1">
-                  已选择: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-                </p>
-              )}
-            </div>
+    <div className="flex h-[calc(100vh-6rem)] gap-6">
+      {/* 主内容区域 */}
+      <div className="flex-1 space-y-6">
+        {/* 页面标题和工具栏 */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">图片管理</h1>
+            <p className="text-muted-foreground">管理用户上传和生成的图片</p>
+          </div>
+          <div className="flex items-center gap-3">
             <Button
-              onClick={handleUpload}
-              disabled={!selectedFile || uploading}
-              className="w-full"
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
             >
-              {uploading ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 mr-2" />
-              )}
-              {uploading ? "上传中..." : "上传图片"}
+              {viewMode === 'grid' ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
             </Button>
-          </CardContent>
-        </Card>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadImages}
+              disabled={loading}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+              刷新
+            </Button>
+            <Button onClick={() => setShowUploadArea(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              上传图片
+            </Button>
+          </div>
+        </div>
 
-        {/* 搜索区域 */}
+        {/* 过滤和操作栏 */}
         <Card>
-          <CardHeader>
-            <CardTitle>搜索图片</CardTitle>
-            <CardDescription>按提示词或模型名称搜索图片</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div>
-                <Label>搜索关键词</Label>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="flex-1">
                 <Input
-                  placeholder="输入提示词或模型名称..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="按描述或模型名过滤..."
+                  value={filterTerm}
+                  onChange={(e) => setFilterTerm(e.target.value)}
+                  className="max-w-sm"
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  找到 {filteredImages.length} 张图片
-                </span>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={loadImages}
-                  disabled={loading}
+              <div className="flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value as any)}
+                  className="px-3 py-2 border rounded-md bg-background"
                 >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                  {loading ? '刷新中...' : '刷新'}
-                </Button>
+                  <option value="all">所有类型</option>
+                  <option value="uploaded">用户上传</option>
+                  <option value="generated">AI生成</option>
+                </select>
               </div>
+              <div className="text-sm text-muted-foreground">
+                共 {filteredImages.length} 张图片
+              </div>
+              {selectedImages.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    已选择 {selectedImages.length} 张
+                  </span>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleDelete(selectedImages)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    删除选中
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
-      </div>
 
-      {/* 图片列表 */}
-      <Card>
-        <CardHeader>
-          <CardTitle>图片列表</CardTitle>
-          <CardDescription>所有已上传和生成的图片</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="space-y-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-32 w-full" />
-              ))}
+        {/* 图片区域 */}
+        <Card className="flex-1">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>图片库</CardTitle>
+              <CardDescription>点击图片可以选中，支持批量操作</CardDescription>
             </div>
-          ) : filteredImages.length === 0 ? (
-            <div className="text-center py-12">
-              <ImageIcon className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground">暂无图片</p>
-              {searchTerm && (
-                <p className="text-sm mt-2">尝试调整搜索关键词</p>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredImages.map((image) => (
-                <div key={image.id} className="border rounded-lg p-4 space-y-3">
-                  <div className="aspect-video bg-muted rounded-md flex items-center justify-center">
-                    {image.image_url ? (
-                      <img
-                        src={image.image_url}
-                        alt={image.prompt || "图片"}
-                        className="w-full h-full object-cover rounded-md"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium line-clamp-2">{image.prompt || "无描述"}</p>
-                    
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <Badge variant="outline">{image.model_name || "未知模型"}</Badge>
-                      <span>{new Date(image.created_at).toLocaleDateString()}</span>
+            {filteredImages.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={selectAllImages}
+              >
+                <Check className="h-4 w-4 mr-2" />
+                {selectedImages.length === filteredImages.length ? '取消全选' : '全选'}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="flex-1 overflow-auto">
+            {loading ? (
+              <div className={`grid gap-4 ${viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-1'}`}>
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <Skeleton key={i} className={viewMode === 'grid' ? "aspect-square" : "h-20"} />
+                ))}
+              </div>
+            ) : filteredImages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-center">
+                <ImageIcon className="h-16 w-16 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium mb-2">暂无图片</h3>
+                <p className="text-muted-foreground mb-4">
+                  {filterTerm || sourceFilter !== 'all' ? '没有符合条件的图片' : '开始上传您的第一张图片'}
+                </p>
+                <Button onClick={() => setShowUploadArea(true)}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  上传图片
+                </Button>
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {filteredImages.map((image) => (
+                  <div
+                    key={image.id}
+                    className={`relative group border rounded-lg overflow-hidden cursor-pointer transition-all hover:shadow-lg ${
+                      selectedImages.includes(image.id) ? 'ring-2 ring-primary' : ''
+                    }`}
+                    onClick={() => toggleSelectImage(image.id)}
+                  >
+                    <div className="aspect-square bg-muted flex items-center justify-center">
+                      {image.image_url ? (
+                        <img
+                          src={image.image_url}
+                          alt={image.prompt || "图片"}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            target.style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                      )}
                     </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
-                        {image.source_type === "uploaded" ? "用户上传" : "AI生成"}
-                      </span>
+                    <div className="absolute top-2 left-2">
+                      <div className={`w-5 h-5 rounded border-2 border-white shadow-sm transition-all ${
+                        selectedImages.includes(image.id) ? 'bg-primary' : 'bg-white/80'
+                      }`}>
+                        {selectedImages.includes(image.id) && (
+                          <Check className="h-3 w-3 text-white absolute top-0.5 left-0.5" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
+                      <p className="text-white text-xs line-clamp-2 mb-1">
+                        {image.prompt || "无描述"}
+                      </p>
+                      <div className="flex items-center justify-between text-xs text-white/80">
+                        <Badge variant="secondary" className="text-xs">
+                          {image.source_type === "uploaded" ? "上传" : "生成"}
+                        </Badge>
+                        <span>{formatFileSize(image.file_size)}</span>
+                      </div>
+                    </div>
+                    <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 w-7 p-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            window.open(image.image_url, '_blank');
+                          }}
+                        >
+                          <Eye className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 w-7 p-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const a = document.createElement('a');
+                            a.href = image.image_url;
+                            a.download = `image-${image.id}.jpg`;
+                            a.click();
+                          }}
+                        >
+                          <Download className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredImages.map((image) => (
+                  <div
+                    key={image.id}
+                    className={`flex items-center gap-4 p-3 border rounded-lg cursor-pointer transition-all hover:bg-muted/50 ${
+                      selectedImages.includes(image.id) ? 'ring-2 ring-primary bg-muted/30' : ''
+                    }`}
+                    onClick={() => toggleSelectImage(image.id)}
+                  >
+                    <div className={`w-5 h-5 rounded border-2 transition-all ${
+                      selectedImages.includes(image.id) ? 'bg-primary border-primary' : 'border-gray-300'
+                    }`}>
+                      {selectedImages.includes(image.id) && (
+                        <Check className="h-3 w-3 text-white absolute" />
+                      )}
+                    </div>
+                    <div className="w-16 h-16 bg-muted rounded flex items-center justify-center flex-shrink-0">
+                      {image.image_url ? (
+                        <img
+                          src={image.image_url}
+                          alt={image.prompt || "图片"}
+                          className="w-full h-full object-cover rounded"
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{image.prompt || "无描述"}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Badge variant="outline" className="text-xs">
+                          {image.model_name || "未知模型"}
+                        </Badge>
+                        <span>•</span>
+                        <span>{image.source_type === "uploaded" ? "用户上传" : "AI生成"}</span>
+                        <span>•</span>
+                        <span>{formatFileSize(image.file_size)}</span>
+                        <span>•</span>
+                        <span>{new Date(image.created_at).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
                       <Button
-                        variant="destructive"
                         size="sm"
-                        onClick={() => handleDelete(image.id)}
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          window.open(image.image_url, '_blank');
+                        }}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const a = document.createElement('a');
+                          a.href = image.image_url;
+                          a.download = `image-${image.id}.jpg`;
+                          a.click();
+                        }}
+                      >
+                        <Download className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 右侧日志面板 */}
+      <div className="w-80 space-y-4">
+        <Card className="h-full">
+          <CardHeader>
+            <CardTitle className="text-base">操作日志</CardTitle>
+            <CardDescription>实时显示与服务器的交互记录</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-auto p-0">
+            <div className="space-y-1 p-4">
+              {logs.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  暂无操作记录
+                </p>
+              ) : (
+                logs.map((log, index) => (
+                  <div key={index} className="text-xs border-l-2 pl-3 py-2" 
+                       style={{ borderLeftColor: log.level === 'success' ? '#10b981' : 
+                                                log.level === 'error' ? '#ef4444' : 
+                                                log.level === 'warning' ? '#f59e0b' : '#6b7280' }}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">{log.timestamp}</span>
+                      <span className={`font-medium ${getLogColor(log.level)}`}>
+                        {log.level.toUpperCase()}
+                      </span>
+                    </div>
+                    <p className="mt-1">{log.message}</p>
+                    {log.details && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-muted-foreground">详情</summary>
+                        <pre className="mt-1 text-xs bg-muted p-2 rounded overflow-auto">
+                          {JSON.stringify(log.details, null, 2)}
+                        </pre>
+                      </details>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 上传模态框 */}
+      {showUploadArea && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="w-96">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>上传图片</CardTitle>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setShowUploadArea(false);
+                    setSelectedFile(null);
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div
+                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                  dragActive ? 'border-primary bg-primary/5' : 'border-muted-foreground/25'
+                }`}
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+              >
+                <Upload className="h-8 w-8 mx-auto mb-4 text-muted-foreground" />
+                <p className="mb-2">拖拽图片到这里，或者</p>
+                <label className="cursor-pointer text-primary hover:underline">
+                  点击选择文件
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+                </label>
+              </div>
+              
+              {selectedFile && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{selectedFile.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatFileSize(selectedFile.size)}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => selectedFile && handleUpload(selectedFile)}
+                      disabled={uploading}
+                      className="flex-1"
+                    >
+                      {uploading ? (
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Upload className="h-4 w-4 mr-2" />
+                      )}
+                      {uploading ? "上传中..." : "开始上传"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setSelectedFile(null)}
+                      disabled={uploading}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
