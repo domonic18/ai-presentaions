@@ -102,29 +102,33 @@ class ImageUploadService:
                 }
             
             # 生成COS存储路径
+            from app.core.cos import get_cos_config
+            cos_config = get_cos_config()
             cos_key = get_storage_path(
+                cos_config,
                 user_id=user_id,
                 date_str=datetime.now().strftime("%Y%m%d"),
                 filename=f"uploaded_{file_hash[:16]}_{file.filename}"
             )
             
             # 上传到COS
-            upload_result = await self.cos_storage.upload_image(
-                image_data=file_content,
-                key=cos_key,
-                content_type=file.content_type,
-                metadata={
-                    "original_filename": file.filename,
-                    "upload_type": "user_upload",
-                    "user_id": user_id,
-                    "file_hash": file_hash
-                }
-            )
-            
-            if not upload_result.get("success"):
+            try:
+                upload_result = await self.cos_storage.upload(
+                    data=file_content,
+                    key=cos_key,
+                    mime_type=file.content_type,
+                    metadata={
+                        "original_filename": file.filename,
+                        "upload_type": "user_upload",
+                        "user_id": user_id,
+                        "file_hash": file_hash
+                    }
+                )
+                
+            except Exception as e:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"图片上传失败: {upload_result.get('error')}"
+                    detail=f"图片上传失败: {str(e)}"
                 )
             
             # 创建图片记录
@@ -136,9 +140,10 @@ class ImageUploadService:
                 height=None,
                 file_size=len(file_content),
                 mime_type=file.content_type,
-                cos_key=cos_key,
-                cos_bucket=upload_result.get("bucket"),
-                cos_region=upload_result.get("region"),
+                file_hash=file_hash,
+                cos_key=upload_result.key,
+                cos_bucket=upload_result.bucket,
+                cos_region=upload_result.region,
                 source_type="uploaded",
                 original_filename=file.filename,
                 description=description,
@@ -170,13 +175,10 @@ class ImageUploadService:
                 "message": "图片上传成功"
             }
             
-        except HTTPException:
-            raise
         except Exception as e:
             logger.error(
                 "用户图片上传失败",
                 extra_data={
-                    "filename": file.filename,
                     "exception_type": type(e).__name__,
                     "exception_message": str(e)
                 },
@@ -184,10 +186,27 @@ class ImageUploadService:
                 exception=e,
                 operation="upload_user_image_failed"
             )
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"图片上传失败: {str(e)}"
-            )
+            raise
+    
+    
+    def generate_presigned_upload_url(
+        self, 
+        cos_key: str, 
+        expires: int = 3600,
+        operation: str = "put"
+    ) -> str:
+        """
+        生成预签名上传URL
+        
+        Args:
+            cos_key: COS对象键
+            expires: 过期时间（秒）
+            operation: 操作类型（put/get）
+            
+        Returns:
+            str: 预签名URL
+        """
+        return self.cos_storage.generate_presigned_url(cos_key, expires=expires, operation=operation)
     
     def _validate_file_type(self, content_type: str) -> bool:
         """验证文件类型是否为支持的图片格式"""

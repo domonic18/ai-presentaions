@@ -35,14 +35,22 @@ class ImageRepository(BaseRepository):
             user_id=user_id,
             prompt=create_data.prompt,
             image_url=create_data.image_url,
+            access_url=getattr(create_data, 'access_url', None),
             model_name=create_data.model_name,
             width=create_data.width,
             height=create_data.height,
             file_size=create_data.file_size,
             mime_type=create_data.mime_type,
+            file_hash=create_data.file_hash,
             cos_key=create_data.cos_key,
             cos_bucket=create_data.cos_bucket,
-            cos_region=create_data.cos_region
+            cos_region=create_data.cos_region,
+            source_type=getattr(create_data, 'source_type', 'generated'),
+            original_filename=getattr(create_data, 'original_filename', None),
+            description=getattr(create_data, 'description', None),
+            tags=getattr(create_data, 'tags', None),
+            is_public=getattr(create_data, 'is_public', False),
+            storage_status=getattr(create_data, 'storage_status', 'active')
         )
         
         self.db.add(db_image)
@@ -53,6 +61,15 @@ class ImageRepository(BaseRepository):
     async def get_image_by_id(self, image_id: str) -> Optional[Image]:
         """根据ID获取图片"""
         stmt = select(Image).where(Image.id == image_id)
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+    
+    async def get_image_by_hash(self, file_hash: str, user_id: str) -> Optional[Image]:
+        """根据文件哈希获取图片"""
+        stmt = select(Image).where(
+            Image.file_hash == file_hash,
+            Image.user_id == user_id
+        )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
     
@@ -402,4 +419,40 @@ class ImageRepository(BaseRepository):
         stmt = stmt.order_by(desc(Image.created_at)).limit(limit)
         
         result = await self.db.execute(stmt)
-        return list(result.scalars().all()) 
+        return list(result.scalars().all())
+    
+    async def get_user_upload_statistics(self, user_id: str) -> Dict[str, Any]:
+        """获取用户上传统计信息"""
+        from sqlalchemy.sql.functions import func, max as sql_max
+        
+        # 统计上传图片数量和总大小
+        stats_stmt = select(
+            count(Image.id).label('total_count'),
+            func.coalesce(func.sum(Image.file_size), 0).label('total_size'),
+            sql_max(Image.created_at).label('last_upload')
+        ).where(
+            Image.user_id == user_id,
+            Image.source_type == 'uploaded'
+        )
+        
+        stats_result = await self.db.execute(stats_stmt)
+        stats = stats_result.first()
+        
+        # 统计文件类型分布
+        types_stmt = select(
+            Image.mime_type,
+            count(Image.id).label('count')
+        ).where(
+            Image.user_id == user_id,
+            Image.source_type == 'uploaded'
+        ).group_by(Image.mime_type)
+        
+        types_result = await self.db.execute(types_stmt)
+        file_types = {row.mime_type: row.count for row in types_result.all()}
+        
+        return {
+            'total_count': stats.total_count if stats else 0,
+            'total_size': stats.total_size if stats else 0,
+            'last_upload': stats.last_upload if stats else None,
+            'file_types': file_types
+        }

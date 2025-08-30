@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 class ImageBase(BaseModel):
     """图片基础字段 - 统一支持生成和上传的图片"""
     image_url: str = Field(..., description="图片URL")
+    access_url: Optional[str] = Field(None, description="直接访问URL（用于本地存储）")
     source_type: str = Field("generated", description="图片来源类型: generated, uploaded")
     
     # 文件信息
@@ -18,6 +19,7 @@ class ImageBase(BaseModel):
     height: Optional[int] = Field(None, gt=0, description="图片高度")
     file_size: Optional[int] = Field(None, description="文件大小（字节）")
     mime_type: Optional[str] = Field(None, description="MIME类型")
+    file_hash: Optional[str] = Field(None, description="文件内容哈希值")
     
     # COS存储相关字段
     cos_key: Optional[str] = Field(None, description="COS对象键")

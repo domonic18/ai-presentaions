@@ -266,18 +266,29 @@ class ImageGenerationService:
                 )
                 
                 # 上传到COS
-                upload_result = await self.cos_storage.upload_image(
-                    image_data=image_data,
-                    user_id=user_id,
-                    prompt=request.prompt,
-                    model_name=request.model_name
-                )
-                
-                if not upload_result.get('success'):
+                try:
+                    upload_result = await self.cos_storage.upload(
+                        data=image_data,
+                        key=cos_key,
+                        mime_type="image/jpeg",
+                        metadata={
+                            "user_id": user_id,
+                            "prompt": request.prompt,
+                            "model_name": request.model_name,
+                            "generation_type": "ai_generated"
+                        }
+                    )
+                    
+                    # 设置COS信息
+                    cos_key = upload_result.key
+                    cos_bucket = upload_result.bucket
+                    cos_region = upload_result.region
+                    
+                except Exception as e:
                     logger.warning(
                         message="COS上传失败，降级到本地存储",
                         extra_data={
-                            "error": upload_result.get('error'),
+                            "error": str(e),
                             "cos_key": cos_key
                         },
                         user_id=user_id,
@@ -287,10 +298,6 @@ class ImageGenerationService:
                     cos_key = None
                     cos_bucket = None
                     cos_region = None
-                else:
-                    cos_key = upload_result['cos_key']
-                    cos_bucket = upload_result['cos_bucket']
-                    cos_region = upload_result['cos_region']
                 
             except Exception as cos_error:
                 logger.warning(

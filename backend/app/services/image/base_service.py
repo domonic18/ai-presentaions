@@ -157,7 +157,9 @@ class BaseImageService:
         images, total = await self.list_images(user_id, skip, limit)
         return ImageListResponse(
             items=[ImageResponse.model_validate(img) for img in images],
-            total=total
+            total=total,
+            skip=skip,
+            limit=limit
         )
     
     async def delete_generated_image(self, image_id: str, user_id: str) -> bool:
