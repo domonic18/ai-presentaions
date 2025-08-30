@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS images (
     id VARCHAR(30) PRIMARY KEY,
     user_id VARCHAR(30) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     prompt TEXT,
-    image_url TEXT NOT NULL,
+    image_url TEXT,  -- 允许为空，支持上传图片的渐进式URL设置
     prompt_hash VARCHAR(64),
     cos_key TEXT,
     cos_bucket VARCHAR(100),

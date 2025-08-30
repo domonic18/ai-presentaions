@@ -251,3 +251,57 @@ SELECT
 FROM pg_stat_user_indexes
 WHERE relname = 'images'
 ORDER BY idx_scan DESC;
+
+-- ============================================
+-- 图片表数据初始化修复
+-- ============================================
+
+-- 为现有的COS图片生成公开URL（如果image_url为空）
+UPDATE images 
+SET image_url = CASE 
+    WHEN cos_key IS NOT NULL AND cos_bucket IS NOT NULL AND cos_region IS NOT NULL 
+    THEN 'https://' || cos_bucket || '.cos.' || cos_region || '.myqcloud.com/' || cos_key
+    ELSE image_url
+END
+WHERE (image_url = '' OR image_url IS NULL)
+  AND cos_key IS NOT NULL 
+  AND cos_bucket IS NOT NULL 
+  AND cos_region IS NOT NULL;
+
+-- 确保source_type字段有默认值
+UPDATE images 
+SET source_type = 'generated' 
+WHERE source_type IS NULL;
+
+-- 验证图片表初始化结果
+DO $$
+DECLARE
+    total_images INTEGER;
+    active_images INTEGER;
+    uploaded_images INTEGER;
+    generated_images INTEGER;
+    url_images INTEGER;
+BEGIN
+    -- 统计总数
+    SELECT COUNT(*) INTO total_images FROM images;
+    
+    -- 统计活跃图片
+    SELECT COUNT(*) INTO active_images FROM images WHERE storage_status = 'active';
+    
+    -- 统计上传图片
+    SELECT COUNT(*) INTO uploaded_images FROM images WHERE source_type = 'uploaded';
+    
+    -- 统计生成图片
+    SELECT COUNT(*) INTO generated_images FROM images WHERE source_type = 'generated';
+    
+    -- 统计有URL的图片
+    SELECT COUNT(*) INTO url_images FROM images WHERE image_url IS NOT NULL AND image_url != '';
+    
+    -- 输出统计结果
+    RAISE NOTICE '图片表初始化完成:';
+    RAISE NOTICE '总图片数: %', total_images;
+    RAISE NOTICE '活跃图片数: %', active_images;
+    RAISE NOTICE '上传图片数: %', uploaded_images;
+    RAISE NOTICE '生成图片数: %', generated_images;
+    RAISE NOTICE '有URL的图片数: %', url_images;
+END $$;
