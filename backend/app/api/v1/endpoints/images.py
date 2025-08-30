@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.image.service import GeneratedImageService
+from app.services.image.base_service import BaseImageService
 from app.schemas.image import ImageResponse, ImageListResponse
 from app.schemas.common import StandardResponse, ErrorCode, ErrorResponse, PaginationRequest
 from app.core.logging import get_logger
@@ -56,7 +56,7 @@ async def list_images(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = BaseImageService(db)
         
         # 获取图片列表
         result = await image_service.list_generated_images(
@@ -185,7 +185,7 @@ async def get_image_access_url(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = BaseImageService(db)
         
         # 获取图片信息
         image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
@@ -307,7 +307,7 @@ async def get_image_detail(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = BaseImageService(db)
         
         # 获取图片信息
         image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
@@ -399,7 +399,7 @@ async def delete_image(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = BaseImageService(db)
         
         # 首先获取图片信息以验证所有权
         image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)

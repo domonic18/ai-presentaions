@@ -1,21 +1,16 @@
 """
-生成图片业务逻辑层
-重构后的简洁版本，专注于核心业务逻辑，集成COS存储和智能检索
+图片生成服务 - 专注于AI图片生成业务逻辑
 """
 
 import asyncio
 import hashlib
 from datetime import datetime, timedelta
-from typing import List, Optional, Dict, Any
+from typing import Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import GeneratedImage
-from app.repositories.image import GeneratedImageRepository
+from app.repositories.image import ImageRepository
 from app.schemas.image_generation import (
-    GeneratedImageCreate, 
-    GeneratedImageResponse,
-    GeneratedImageListResponse,
     ImageGenerationRequest,
     ImageGenerationResponse,
     ImageGenerationImageInfo
@@ -28,135 +23,16 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 
-class GeneratedImageService:
-    """生成图片服务 - 重构版本，集成COS存储和智能检索"""
+class ImageGenerationService:
+    """图片生成服务 - 专注于AI图片生成业务逻辑"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.repository = GeneratedImageRepository(db)
+        self.repository = ImageRepository(db)
         self.image_generator = ImageGenerator()
         self.intelligent_search = IntelligentImageSearchService(db)
         self.cos_storage = COSStorage()
     
-    async def create_generated_image(
-        self, 
-        create_data: GeneratedImageCreate, 
-        user_id: str
-    ) -> GeneratedImageResponse:
-        """创建生成图片记录"""
-        try:
-            image = await self.repository.create_generated_image(create_data, user_id)
-            return GeneratedImageResponse.model_validate(image)
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"创建图片记录失败: {str(e)}"
-            ) from e
-    
-    async def get_generated_image_by_id(
-        self, 
-        image_id: str, 
-        user_id: str
-    ) -> Optional[GeneratedImageResponse]:
-        """获取生成图片"""
-        image = await self.repository.get_generated_image_by_id(image_id)
-        if not image:
-            return None
-        
-        if image.user_id != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="无权访问此图片"
-            )
-        
-        return GeneratedImageResponse.model_validate(image)
-    
-    async def list_generated_images(
-        self, 
-        user_id: str,
-        skip: int = 0,
-        limit: int = 20
-    ) -> GeneratedImageListResponse:
-        """获取用户的生成图片列表"""
-        try:
-            images, total = await self.repository.get_user_generated_images(
-                user_id, skip, limit
-            )
-            
-            # 转换响应格式以匹配前端期望
-            image_responses = []
-            for image in images:
-                image_data = GeneratedImageResponse.model_validate(image).model_dump()
-                # 添加前端需要的字段
-                image_data["url"] = image_data.get("image_url", "")
-                image_data["storage_type"] = "cos" if image_data.get("cos_key") else "local"
-                image_data["is_cos_stored"] = bool(image_data.get("cos_key"))
-                image_responses.append(image_data)
-                
-                logger.debug(
-                    "转换图片响应格式",
-                    extra_data={
-                        "image_id": image_data.get("id"),
-                        "original_image_url": image_data.get("image_url"),
-                        "computed_url": image_data.get("url"),
-                        "cos_key": image_data.get("cos_key"),
-                        "storage_type": image_data.get("storage_type"),
-                        "is_cos_stored": image_data.get("is_cos_stored")
-                    },
-                    user_id=user_id,
-                    operation="transform_image_response"
-                )
-            
-            return GeneratedImageListResponse(
-                items=image_responses,
-                total=total,
-                skip=skip,
-                limit=limit
-            )
-            
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"获取图片列表失败: {str(e)}"
-            ) from e
-    
-    async def delete_generated_image(
-        self, 
-        image_id: str, 
-        user_id: str
-    ) -> bool:
-        """删除生成图片"""
-        # 先检查图片是否存在且属于用户
-        image = await self.repository.get_generated_image_by_id(image_id)
-        if not image:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="图片不存在"
-            )
-        
-        if image.user_id != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="无权删除此图片"
-            )
-        
-        try:
-            # 如果图片存储在COS，先删除COS对象
-            if image.cos_key:
-                await self.cos_storage.delete_image(image.cos_key)
-                logger.info(
-                    message="删除COS图片对象",
-                    extra_data={"cos_key": image.cos_key},
-                    user_id=user_id,
-                    operation="delete_cos_image"
-                )
-            
-            return await self.repository.delete_generated_image(image_id)
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"删除图片失败: {str(e)}"
-            ) from e
     
     async def generate_image(
         self, 
@@ -431,18 +307,22 @@ class GeneratedImageService:
         saved_image = None
         if with_cos:
             try:
-                create_data = GeneratedImageCreate(
+                from app.schemas.image import ImageCreate
+                create_data = ImageCreate(
                     prompt=request.prompt,
                     image_url=image_url,
                     model_name=request.model_name,
                     width=request.width,
                     height=request.height,
+                    file_size=len(image_data) if 'image_data' in locals() else 0,
+                    mime_type="image/jpeg",
                     cos_key=cos_key,
                     cos_bucket=cos_bucket,
-                    cos_region=cos_region
+                    cos_region=cos_region,
+                    source_type="generated"
                 )
                 
-                saved_image = await self.create_generated_image(create_data, user_id)
+                saved_image = await self.repository.create_image(create_data, user_id)
                 
             except Exception as db_error:
                 logger.error(
@@ -517,48 +397,4 @@ class GeneratedImageService:
             logger.error(f"下载图片数据失败: {e}")
             raise
     
-    async def search_images(
-        self,
-        prompt: str,
-        user_id: str,
-        limit: int = 10
-    ) -> Dict[str, Any]:
-        """搜索图片"""
-        try:
-            results = await self.intelligent_search.search_existing_images(
-                prompt=prompt,
-                model_name="",  # 不限制模型
-                user_id=user_id,
-                limit=limit
-            )
-            
-            return {
-                "success": True,
-                "results": results,
-                "total": len(results)
-            }
-            
-        except Exception as e:
-            logger.error(f"搜索图片失败: {e}")
-            return {
-                "success": False,
-                "error": str(e),
-                "results": [],
-                "total": 0
-            }
-    
-    async def get_image_statistics(self, user_id: str) -> Dict[str, Any]:
-        """获取图片统计信息"""
-        try:
-            stats = await self.intelligent_search.get_search_statistics(user_id)
-            return {
-                "success": True,
-                "statistics": stats
-            }
-        except Exception as e:
-            logger.error(f"获取图片统计信息失败: {e}")
-            return {
-                "success": False,
-                "error": str(e),
-                "statistics": {}
-            } 
+ 

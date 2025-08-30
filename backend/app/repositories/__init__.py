@@ -12,7 +12,7 @@ from .document import BaseDocumentRepository
 from .presentation import PresentationRepository
 from .theme import CustomThemeRepository
 from .favorite import FavoriteDocumentRepository
-from .image import GeneratedImageRepository
+from .image import ImageRepository
 
 __all__ = [
     # 基础Repository
@@ -34,5 +34,5 @@ __all__ = [
     "FavoriteDocumentRepository",
     
     # 图片Repository（统一命名为image）
-    "GeneratedImageRepository",
+    "ImageRepository",
 ] 

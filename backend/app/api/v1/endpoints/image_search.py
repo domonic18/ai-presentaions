@@ -9,7 +9,7 @@ from datetime import datetime
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.image.intelligent_search import IntelligentImageSearchService
+from app.services.image.search_service import ImageSearchService
 from app.schemas.image_search import (
     ImageSearchRequest,
     ImageSearchResponse,
@@ -71,7 +71,7 @@ async def search_images(
         )
         
         # 创建搜索服务实例
-        search_service = IntelligentImageSearchService(db)
+        search_service = ImageSearchService(db)
         
         # 执行搜索
         search_results = await search_service.search_existing_images(
@@ -203,7 +203,7 @@ async def search_similar_images(
         )
         
         # 创建搜索服务实例
-        search_service = IntelligentImageSearchService(db)
+        search_service = ImageSearchService(db)
         
         # 首先获取参考图片信息
         from app.services.image.service import GeneratedImageService

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.image.service import GeneratedImageService
+from app.services.image.upload_service import ImageUploadService
 from app.schemas.image_upload import (
     ImageUploadRequest,
     ImageUploadResponse, 
@@ -79,7 +79,7 @@ async def upload_image(
         content = await file.read()
         
         # 创建图片服务实例
-        image_service = GeneratedImageService(db)
+        image_service = ImageUploadService(db)
         
         # 上传到COS
         upload_result = await image_service.cos_storage.upload_image(
@@ -202,7 +202,7 @@ async def user_upload_image(
         content = await file.read()
         
         # 创建图片服务实例
-        image_service = GeneratedImageService(db)
+        image_service = ImageUploadService(db)
         
         # 上传到COS
         upload_result = await image_service.cos_storage.upload_image(
@@ -375,7 +375,7 @@ async def get_presigned_upload_url(
                 )
         
         # 创建图片服务实例
-        image_service = GeneratedImageService(db)
+        image_service = ImageUploadService(db)
         
         # 生成COS对象键
         cos_key = f"images/{current_user.id}/{datetime.now().strftime('%Y/%m/%d')}/{request.filename}"

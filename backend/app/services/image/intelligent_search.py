@@ -8,7 +8,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.image import GeneratedImageRepository
+from app.repositories.image import ImageRepository
 from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
 
@@ -20,7 +20,7 @@ class IntelligentImageSearchService:
     
     def __init__(self, db: AsyncSession, cos_service: Optional[COSStorage] = None):
         self.db = db
-        self.repository = GeneratedImageRepository(db)
+        self.repository = ImageRepository(db)
         self.cos_service = cos_service or COSStorage()
     
     def _generate_prompt_hash(
@@ -174,7 +174,7 @@ class IntelligentImageSearchService:
         try:
             # 使用简单的文本相似度搜索
             # 这里可以实现更复杂的语义搜索算法
-            user_images, _ = await self.repository.get_user_generated_images(user_id, 0, 100)
+            user_images, _ = await self.repository.get_user_images(user_id, 0, 100)
             
             similar_images = []
             for image in user_images:
@@ -209,7 +209,7 @@ class IntelligentImageSearchService:
             # TODO: 集成腾讯云COS MetaInsight服务
             
             # 获取所有图片（需要分页处理）
-            all_images = await self.repository.get_all_generated_images(0, 1000)
+            all_images = await self.repository.get_all_images(0, 1000)
             
             similar_images = []
             for image in all_images:

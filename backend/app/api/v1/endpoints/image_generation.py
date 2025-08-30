@@ -9,7 +9,7 @@ from datetime import datetime
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.image.service import GeneratedImageService
+from app.services.image.generation_service import ImageGenerationService
 from app.schemas.image_generation import (
     ImageGenerationRequest, 
     ImageGenerationResponse
@@ -71,7 +71,7 @@ async def generate_image(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = ImageGenerationService(db)
         
         # 调用生成方法（含 COS 智能检索）
         result = await image_service.generate_image(request, current_user.id)
@@ -170,7 +170,7 @@ async def generate_image_direct(
         )
         
         # 创建服务实例
-        image_service = GeneratedImageService(db)
+        image_service = ImageGenerationService(db)
         
         # 调用直接生成方法（不含 COS 智能检索）
         result = await image_service.generate_image_direct(request, current_user.id)
