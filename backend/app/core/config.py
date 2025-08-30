@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     
     max_upload_size: int = 10485760  # 10MB
     max_image_size: int = 10485760   # 10MB
+    max_batch_upload_count: int = 25  # 批量上传最大文件数量
     
     allowed_extensions: str = "jpg,jpeg,png,gif,pdf,doc,docx,txt,ppt,pptx"
     image_formats: str = "jpg,jpeg,png,gif,bmp,webp"

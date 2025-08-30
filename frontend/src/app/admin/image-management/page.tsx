@@ -72,6 +72,7 @@ export default function ImageManagementPage() {
   const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [previewImage, setPreviewImage] = useState<ImageItem | null>(null);
+  const [maxBatchUpload, setMaxBatchUpload] = useState<number>(25); // 默认值
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
@@ -82,6 +83,23 @@ export default function ImageManagementPage() {
       details
     };
     setLogs(prev => [newLog, ...prev.slice(0, 49)]);  // 保留最近50条日志
+  };
+
+  const loadConfig = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/config`, {
+        headers: authClient.getAuthHeaders(),
+      });
+      
+      if (response.ok) {
+        const config = await response.json();
+        if (config.data?.max_batch_upload_count) {
+          setMaxBatchUpload(config.data.max_batch_upload_count);
+        }
+      }
+    } catch (error) {
+      addLog('warning', '获取配置失败，使用默认值', error);
+    }
   };
 
   const loadImages = async () => {
@@ -240,6 +258,13 @@ export default function ImageManagementPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
+      // 验证文件数量
+      if (files.length > maxBatchUpload) {
+        toast.error(`最多只能选择 ${maxBatchUpload} 个文件`);
+        addLog('warning', `文件数量超过限制: ${files.length} > ${maxBatchUpload}`);
+        return;
+      }
+      
       setSelectedFiles(files);
       addLog('info', `选择了 ${files.length} 个文件: ${files.map(f => f.name).join(', ')}`);
     }
@@ -253,6 +278,13 @@ export default function ImageManagementPage() {
     );
     
     if (files.length > 0) {
+      // 验证文件数量
+      if (files.length > maxBatchUpload) {
+        toast.error(`最多只能拖拽 ${maxBatchUpload} 个文件`);
+        addLog('warning', `拖拽文件数量超过限制: ${files.length} > ${maxBatchUpload}`);
+        return;
+      }
+      
       setSelectedFiles(files);
       addLog('info', `拖拽了 ${files.length} 个文件: ${files.map(f => f.name).join(', ')}`);
     } else {
@@ -364,6 +396,7 @@ export default function ImageManagementPage() {
 
   useEffect(() => {
     loadImages();
+    loadConfig();
     addLog('info', '页面初始化完成');
   }, []);
 
@@ -727,7 +760,7 @@ export default function ImageManagementPage() {
                   onChange={handleFileSelect}
                 />
                 <p className="text-xs text-muted-foreground mt-2">
-                  支持批量上传，最多 10 张图片
+                  支持批量上传，最多 {maxBatchUpload} 张图片
                 </p>
               </div>
               

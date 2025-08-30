@@ -340,7 +340,7 @@ async def batch_upload_images(
             )
             
         # 验证文件数量限制
-        max_batch_size = 10  # 最大批量上传数量
+        max_batch_size = settings.max_batch_upload_count
         if len(files) > max_batch_size:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

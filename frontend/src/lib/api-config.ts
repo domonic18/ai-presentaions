@@ -117,4 +117,7 @@ export const API_ENDPOINTS = {
 
   // AI模型相关
   MODELS: `${API_BASE_URL}/api/v1/models`,
+
+  // 配置相关
+  CONFIG: `${API_BASE_URL}/api/v1/config`,
 };
