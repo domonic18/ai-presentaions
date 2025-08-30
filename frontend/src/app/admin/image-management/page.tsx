@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +71,7 @@ export default function ImageManagementPage() {
   const [uploadProgress, setUploadProgress] = useState<{[key: string]: number}>({});
   const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
     const newLog: LogEntry = {
@@ -266,6 +267,10 @@ export default function ImageManagementPage() {
   const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragActive(false);
+  };
+
+  const handleDropAreaClick = () => {
+    fileInputRef.current?.click();
   };
 
   const handleDelete = async (imageIds: string[]) => {
@@ -693,25 +698,25 @@ export default function ImageManagementPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div
-                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer hover:border-primary hover:bg-primary/5 ${
                   dragActive ? 'border-primary bg-primary/5' : 'border-muted-foreground/25'
                 }`}
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
+                onClick={handleDropAreaClick}
               >
                 <Upload className="h-8 w-8 mx-auto mb-4 text-muted-foreground" />
-                <p className="mb-2">拖拽图片到这里，或者</p>
-                <label className="cursor-pointer text-primary hover:underline">
-                  点击选择文件
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={handleFileSelect}
-                  />
-                </label>
+                <p className="mb-2">拖拽图片到这里，或者点击选择文件</p>
+                <p className="text-primary font-medium">点击此区域选择文件</p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handleFileSelect}
+                />
                 <p className="text-xs text-muted-foreground mt-2">
                   支持批量上传，最多 10 张图片
                 </p>
