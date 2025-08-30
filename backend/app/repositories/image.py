@@ -335,6 +335,27 @@ class ImageRepository(BaseRepository):
         # 在当前模型中，没有本地存储的概念，返回0
         return 0
     
+    async def count_user_images_with_prompt_hash(self, user_id: str) -> int:
+        """统计用户有prompt_hash的图片数量"""
+        stmt = (
+            select(count(Image.id))
+            .where(Image.user_id == user_id)
+            .where(Image.prompt_hash.isnot(None))
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
+    async def count_user_images_with_prompt(self, user_id: str) -> int:
+        """统计用户有提示词的图片数量"""
+        stmt = (
+            select(count(Image.id))
+            .where(Image.user_id == user_id)
+            .where(Image.prompt.isnot(None))
+            .where(Image.prompt != "")  # 排除空字符串
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
+    
     async def get_all_images(
         self, 
         skip: int = 0, 

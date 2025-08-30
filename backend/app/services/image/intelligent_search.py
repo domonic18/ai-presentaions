@@ -1,27 +1,39 @@
 """
-智能图片检索服务
-实现基于prompt_hash的精确匹配和COS MetaInsight的语义搜索
+智能图片检索服务 - 重构版本
+集成精确搜索、语义搜索和MetaInsight等多种搜索策略
 """
 
+import time
 import hashlib
 from typing import List, Dict, Any, Optional
-from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.image import ImageRepository
 from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
 
+from .intelligent import (
+    BaseSearchService, SearchResult,
+    ExactSearchService, SemanticSearchService, MetaInsightService
+)
+
 logger = get_logger(__name__)
 
 
 class IntelligentImageSearchService:
-    """智能图片检索服务"""
+    """智能图片检索服务 - 重构版本"""
     
     def __init__(self, db: AsyncSession, cos_service: Optional[COSStorage] = None):
         self.db = db
         self.repository = ImageRepository(db)
         self.cos_service = cos_service or COSStorage()
+        
+        # 初始化各种搜索服务
+        self.exact_search = ExactSearchService(db)
+        self.semantic_search = SemanticSearchService(db)
+        self.meta_insight = MetaInsightService(db, cos_service)
+        
+        self.logger = logger
     
     def _generate_prompt_hash(
         self, 
@@ -43,10 +55,11 @@ class IntelligentImageSearchService:
         user_id: str,
         width: Optional[int] = None,
         height: Optional[int] = None,
-        limit: int = 5
+        limit: int = 5,
+        search_strategy: str = "comprehensive"  # exact, semantic, meta_insight, comprehensive
     ) -> List[Dict[str, Any]]:
         """
-        搜索已存在的图片，优先使用精确匹配
+        智能搜索已存在的图片 - 重构版本
         
         Args:
             prompt: 图片生成提示词
@@ -55,214 +68,221 @@ class IntelligentImageSearchService:
             width: 图片宽度
             height: 图片高度
             limit: 返回结果数量限制
+            search_strategy: 搜索策略
             
         Returns:
             匹配的图片列表
         """
+        start_time = time.time()
+        
         try:
-            # 生成提示词哈希
-            prompt_hash = self._generate_prompt_hash(prompt, model_name, width, height)
-            
-            logger.info(
-                message="开始智能检索图片",
+            self.logger.info(
+                "开始智能检索图片",
                 extra_data={
-                    "prompt_hash": prompt_hash,
                     "prompt_preview": prompt[:100],
                     "model_name": model_name,
-                    "user_id": user_id
+                    "user_id": user_id,
+                    "search_strategy": search_strategy
                 },
                 operation="intelligent_search_start"
             )
             
-            # 1. 精确匹配：基于prompt_hash查找完全相同的图片
-            exact_matches = await self._search_exact_matches(prompt_hash, user_id, limit)
+            all_results = []
             
-            if exact_matches:
-                logger.info(
-                    message="找到精确匹配的图片",
-                    extra_data={
-                        "count": len(exact_matches),
-                        "prompt_hash": prompt_hash
-                    },
-                    operation="intelligent_search_exact_match"
+            # 1. 精确匹配搜索（优先级最高）
+            if search_strategy in ["exact", "comprehensive"]:
+                exact_results = await self.exact_search.search(
+                    query=prompt,
+                    user_id=user_id,
+                    limit=limit,
+                    model_name=model_name,
+                    width=width,
+                    height=height
                 )
-                return exact_matches
+                all_results.extend(exact_results)
+                
+                if exact_results and search_strategy == "exact":
+                    return await self._format_search_results(exact_results, "exact_only")
             
-            # 2. 用户内相似搜索：查找用户历史图片中的相似提示词
-            user_similar = await self._search_user_similar_images(prompt, user_id, limit)
-            
-            if user_similar:
-                logger.info(
-                    message="找到用户内相似图片",
-                    extra_data={
-                        "count": len(user_similar),
-                        "user_id": user_id
-                    },
-                    operation="intelligent_search_user_similar"
+            # 2. 语义搜索（如果精确匹配不足）
+            if search_strategy in ["semantic", "comprehensive"] and len(all_results) < limit:
+                remaining_limit = limit - len(all_results)
+                semantic_results = await self.semantic_search.search(
+                    query=prompt,
+                    user_id=user_id,
+                    limit=remaining_limit,
+                    search_scope="user_priority"
                 )
-                return user_similar
+                all_results.extend(semantic_results)
             
-            # 3. 全局相似搜索：查找所有用户中的相似图片（可选，需要权限控制）
-            global_similar = await self._search_global_similar_images(prompt, limit)
-            
-            if global_similar:
-                logger.info(
-                    message="找到全局相似图片",
-                    extra_data={
-                        "count": len(global_similar)
-                    },
-                    operation="intelligent_search_global_similar"
+            # 3. MetaInsight搜索（如果其他搜索不足）
+            if search_strategy in ["meta_insight", "comprehensive"] and len(all_results) < limit:
+                remaining_limit = limit - len(all_results)
+                meta_results = await self.meta_insight.search(
+                    query=prompt,
+                    user_id=user_id,
+                    limit=remaining_limit,
+                    search_type="semantic"
                 )
-                return global_similar
+                all_results.extend(meta_results)
             
-            logger.info(
-                message="未找到匹配的图片",
+            # 去重并按分数排序
+            unique_results = self._deduplicate_results(all_results)
+            unique_results.sort(key=lambda x: x.score, reverse=True)
+            final_results = unique_results[:limit]
+            
+            duration_ms = (time.time() - start_time) * 1000
+            
+            self.logger.info(
+                "智能检索完成",
                 extra_data={
-                    "prompt_hash": prompt_hash,
-                    "user_id": user_id
+                    "total_results": len(final_results),
+                    "search_strategy": search_strategy,
+                    "duration_ms": duration_ms
                 },
-                operation="intelligent_search_no_match"
+                operation="intelligent_search_complete"
             )
-            return []
+            
+            return await self._format_search_results(final_results, search_strategy)
             
         except Exception as e:
-            logger.error(
-                message="智能检索失败",
+            self.logger.error(
+                "智能检索失败",
                 extra_data={
                     "error": str(e),
                     "prompt": prompt[:100],
                     "user_id": user_id
                 },
+                exception=e,
                 operation="intelligent_search_error"
             )
             return []
     
-    async def _search_exact_matches(
-        self, 
-        prompt_hash: str, 
-        user_id: str, 
-        limit: int
+    async def search_similar_images(
+        self,
+        reference_image_id: str,
+        user_id: str,
+        limit: int = 5,
+        search_strategy: str = "comprehensive"
     ) -> List[Dict[str, Any]]:
-        """搜索精确匹配的图片"""
+        """
+        以图搜图 - 重构版本
+        
+        Args:
+            reference_image_id: 参考图片ID
+            user_id: 用户ID
+            limit: 返回结果数量
+            search_strategy: 搜索策略
+            
+        Returns:
+            相似图片搜索结果
+        """
+        start_time = time.time()
+        
         try:
-            # 优先查找用户自己的图片
-            user_images = await self.repository.get_by_prompt_hash(prompt_hash, user_id, limit)
+            self.logger.info(
+                "开始以图搜图",
+                extra_data={
+                    "reference_image_id": reference_image_id,
+                    "user_id": user_id,
+                    "search_strategy": search_strategy
+                },
+                operation="search_similar_images_start"
+            )
             
-            if user_images:
-                return await self._format_search_results(user_images, "exact_match_user")
+            all_results = []
             
-            # 如果用户没有，查找其他用户的图片（需要权限控制）
-            # 这里可以根据业务需求决定是否允许跨用户访问
-            all_images = await self.repository.get_by_prompt_hash(prompt_hash, None, limit)
+            # 1. 精确相似搜索
+            if search_strategy in ["exact", "comprehensive"]:
+                exact_results = await self.exact_search.search_similar(
+                    reference_image_id=reference_image_id,
+                    user_id=user_id,
+                    limit=limit
+                )
+                all_results.extend(exact_results)
             
-            if all_images:
-                return await self._format_search_results(all_images, "exact_match_global")
+            # 2. 语义相似搜索
+            if search_strategy in ["semantic", "comprehensive"] and len(all_results) < limit:
+                remaining_limit = limit - len(all_results)
+                semantic_results = await self.semantic_search.search_similar(
+                    reference_image_id=reference_image_id,
+                    user_id=user_id,
+                    limit=remaining_limit
+                )
+                all_results.extend(semantic_results)
             
-            return []
+            # 3. MetaInsight视觉搜索
+            if search_strategy in ["meta_insight", "comprehensive"] and len(all_results) < limit:
+                remaining_limit = limit - len(all_results)
+                meta_results = await self.meta_insight.search_similar(
+                    reference_image_id=reference_image_id,
+                    user_id=user_id,
+                    limit=remaining_limit
+                )
+                all_results.extend(meta_results)
+            
+            # 去重并按分数排序
+            unique_results = self._deduplicate_results(all_results)
+            unique_results.sort(key=lambda x: x.score, reverse=True)
+            final_results = unique_results[:limit]
+            
+            duration_ms = (time.time() - start_time) * 1000
+            
+            self.logger.info(
+                "以图搜图完成",
+                extra_data={
+                    "total_results": len(final_results),
+                    "duration_ms": duration_ms
+                },
+                operation="search_similar_images_complete"
+            )
+            
+            return await self._format_search_results(final_results, f"similar_{search_strategy}")
             
         except Exception as e:
-            logger.error(f"精确匹配搜索失败: {e}")
+            self.logger.error(
+                "以图搜图失败",
+                extra_data={
+                    "reference_image_id": reference_image_id,
+                    "user_id": user_id,
+                    "error": str(e)
+                },
+                exception=e,
+                operation="search_similar_images_error"
+            )
             return []
     
-    async def _search_user_similar_images(
-        self, 
-        prompt: str, 
-        user_id: str, 
-        limit: int
-    ) -> List[Dict[str, Any]]:
-        """搜索用户内相似图片"""
-        try:
-            # 使用简单的文本相似度搜索
-            # 这里可以实现更复杂的语义搜索算法
-            user_images, _ = await self.repository.get_user_images(user_id, 0, 100)
-            
-            similar_images = []
-            for image in user_images:
-                similarity = self._calculate_text_similarity(prompt, image.prompt)
-                if similarity > 0.6:  # 降低相似度阈值，使其更容易匹配
-                    similar_images.append((image, similarity))
-            
-            # 按相似度排序
-            similar_images.sort(key=lambda x: x[1], reverse=True)
-            
-            # 取前limit个
-            top_images = [img for img, _ in similar_images[:limit]]
-            
-            if top_images:
-                return await self._format_search_results(top_images, "user_similar")
-            
-            return []
-            
-        except Exception as e:
-            logger.error(f"用户相似图片搜索失败: {e}")
-            return []
-    
-    async def _search_global_similar_images(
-        self, 
-        prompt: str, 
-        limit: int
-    ) -> List[Dict[str, Any]]:
-        """搜索全局相似图片"""
-        try:
-            # 这里可以实现基于COS MetaInsight的语义搜索
-            # 暂时使用简单的文本相似度搜索
-            # TODO: 集成腾讯云COS MetaInsight服务
-            
-            # 获取所有图片（需要分页处理）
-            all_images = await self.repository.get_all_images(0, 1000)
-            
-            similar_images = []
-            for image in all_images:
-                similarity = self._calculate_text_similarity(prompt, image.prompt)
-                if similarity > 0.8:  # 全局搜索使用更高的相似度阈值
-                    similar_images.append((image, similarity))
-            
-            # 按相似度排序
-            similar_images.sort(key=lambda x: x[1], reverse=True)
-            
-            # 取前limit个
-            top_images = [img for img, _ in similar_images[:limit]]
-            
-            if top_images:
-                return await self._format_search_results(top_images, "global_similar")
-            
-            return []
-            
-        except Exception as e:
-            logger.error(f"全局相似图片搜索失败: {e}")
-            return []
-    
-    def _calculate_text_similarity(self, text1: str, text2: str) -> float:
-        """计算文本相似度（简单的Jaccard相似度）"""
-        try:
-            # 转换为小写并分词
-            words1 = set(text1.lower().split())
-            words2 = set(text2.lower().split())
-            
-            if not words1 or not words2:
-                return 0.0
-            
-            # 计算Jaccard相似度
-            intersection = len(words1.intersection(words2))
-            union = len(words1.union(words2))
-            
-            return intersection / union if union > 0 else 0.0
-            
-        except Exception:
-            return 0.0
+    def _deduplicate_results(self, results: List[SearchResult]) -> List[SearchResult]:
+        """去重搜索结果"""
+        seen_ids = set()
+        unique_results = []
+        
+        for result in results:
+            if result.image_id not in seen_ids:
+                seen_ids.add(result.image_id)
+                unique_results.append(result)
+        
+        return unique_results
     
     async def _format_search_results(
         self, 
-        images: List, 
-        match_type: str
+        search_results: List[SearchResult], 
+        search_context: str
     ) -> List[Dict[str, Any]]:
-        """格式化搜索结果"""
-        results = []
+        """格式化搜索结果 - 重构版本"""
+        formatted_results = []
         
-        for image in images:
+        for search_result in search_results:
             try:
+                # 获取完整的图片信息
+                image = await self.repository.get_image_by_id(search_result.image_id)
+                if not image:
+                    continue
+                
                 # 生成COS访问URL
-                cos_url = self.cos_service.generate_presigned_url(image.cos_key) if image.cos_key else None
+                cos_url = None
+                if image.cos_key:
+                    cos_url = self.cos_service.generate_presigned_url(image.cos_key)
                 
                 # 处理日期格式化
                 created_at = None
@@ -288,42 +308,102 @@ class IntelligentImageSearchService:
                     "cos_bucket": getattr(image, 'cos_bucket', None),
                     "cos_region": getattr(image, 'cos_region', None),
                     "access_url": cos_url,
-                    "match_type": match_type,
-                    "confidence": 1.0 if match_type == "exact_match_user" else 0.8
+                    "match_type": search_result.match_type,
+                    "confidence": search_result.confidence,
+                    "score": search_result.score,
+                    "search_context": search_context,
+                    "metadata": search_result.metadata
                 }
                 
-                results.append(result)
+                formatted_results.append(result)
                 
             except Exception as e:
-                logger.warning(f"格式化图片结果失败: {e}")
+                self.logger.warning(f"格式化图片结果失败: {e}")
                 continue
         
-        return results
+        return formatted_results
     
     async def get_search_statistics(self, user_id: str) -> Dict[str, Any]:
-        """获取搜索统计信息"""
+        """获取搜索统计信息 - 重构版本"""
         try:
-            # 获取用户图片总数
-            total_images = await self.repository.count_user_images(user_id)
+            # 获取各种搜索服务的统计信息
+            exact_stats = await self.exact_search.get_exact_match_statistics(user_id)
+            semantic_stats = await self.semantic_search.get_semantic_search_statistics(user_id)
+            meta_insight_stats = await self.meta_insight.get_meta_insight_statistics(user_id)
             
-            # 获取COS存储的图片数量
-            cos_images = await self.repository.count_cos_stored_images(user_id)
-            
-            # 获取本地存储的图片数量
-            local_images = await self.repository.count_local_stored_images(user_id)
+            # 综合统计信息
+            total_images = exact_stats.get("total_user_images", 0)
             
             return {
                 "total_images": total_images,
-                "cos_stored": cos_images,
-                "local_stored": local_images,
-                "cos_usage_percentage": (cos_images / total_images * 100) if total_images > 0 else 0
+                "search_capabilities": {
+                    "exact_search": {
+                        "available": exact_stats.get("can_exact_search", False),
+                        "searchable_images": exact_stats.get("images_with_prompt_hash", 0),
+                        "percentage": exact_stats.get("exact_searchable_percentage", 0)
+                    },
+                    "semantic_search": {
+                        "available": semantic_stats.get("can_semantic_search", False),
+                        "searchable_images": semantic_stats.get("images_with_prompt", 0),
+                        "percentage": semantic_stats.get("semantic_searchable_percentage", 0),
+                        "thresholds": semantic_stats.get("similarity_thresholds", {})
+                    },
+                    "meta_insight": {
+                        "available": meta_insight_stats.get("can_use_meta_insight", False),
+                        "searchable_images": meta_insight_stats.get("cos_stored_images", 0),
+                        "percentage": meta_insight_stats.get("meta_insight_searchable_percentage", 0),
+                        "service_enabled": meta_insight_stats.get("service_enabled", False)
+                    }
+                },
+                "storage_distribution": {
+                    "cos_stored": meta_insight_stats.get("cos_stored_images", 0),
+                    "local_stored": total_images - meta_insight_stats.get("cos_stored_images", 0),
+                    "cos_percentage": meta_insight_stats.get("meta_insight_searchable_percentage", 0)
+                },
+                "search_recommendations": self._generate_search_recommendations(
+                    exact_stats, semantic_stats, meta_insight_stats
+                )
             }
             
         except Exception as e:
-            logger.error(f"获取搜索统计信息失败: {e}")
+            self.logger.error(
+                "获取搜索统计信息失败",
+                extra_data={
+                    "user_id": user_id,
+                    "error": str(e)
+                },
+                exception=e
+            )
             return {
                 "total_images": 0,
-                "cos_stored": 0,
-                "local_stored": 0,
-                "cos_usage_percentage": 0
+                "search_capabilities": {},
+                "storage_distribution": {},
+                "search_recommendations": []
             }
+    
+    def _generate_search_recommendations(
+        self, 
+        exact_stats: Dict[str, Any], 
+        semantic_stats: Dict[str, Any], 
+        meta_insight_stats: Dict[str, Any]
+    ) -> List[str]:
+        """生成搜索建议"""
+        recommendations = []
+        
+        # 基于统计数据生成建议
+        if not exact_stats.get("can_exact_search", False):
+            recommendations.append("建议为生成的图片添加提示词以支持精确搜索")
+        
+        if not semantic_stats.get("can_semantic_search", False):
+            recommendations.append("建议为上传的图片添加描述信息以支持语义搜索")
+        
+        if not meta_insight_stats.get("service_enabled", False):
+            recommendations.append("建议配置腾讯云MetaInsight服务以获得更强的搜索能力")
+        elif meta_insight_stats.get("cos_stored_images", 0) == 0:
+            recommendations.append("建议将图片存储到COS以使用MetaInsight高级搜索功能")
+        
+        cos_percentage = meta_insight_stats.get("meta_insight_searchable_percentage", 0)
+        if cos_percentage < 50:
+            recommendations.append("建议将更多图片迁移到COS存储以提升搜索效果")
+        
+        return recommendations
