@@ -33,6 +33,7 @@ class ImageSearchResult(BaseModel):
     cos_key: Optional[str] = Field(None, description="COS对象键")
     cos_bucket: Optional[str] = Field(None, description="COS存储桶")
     cos_region: Optional[str] = Field(None, description="COS地域")
+    url: Optional[str] = Field(None, description="图片访问URL")
     match_type: str = Field(..., description="匹配类型")
     confidence: float = Field(..., ge=0.0, le=1.0, description="匹配置信度")
     

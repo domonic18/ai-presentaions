@@ -13,8 +13,17 @@ import { authClient } from "@/lib/auth/auth-client";
 import { API_BASE_URL } from "@/lib/api-config";
 
 interface SearchResult {
-  cos_url: string;
+  id: string;
+  url: string;
+  cos_url?: string;
   cos_key: string;
+  prompt: string;
+  model_name: string;
+  width?: number;
+  height?: number;
+  file_size?: number;
+  mime_type?: string;
+  created_at?: string;
   score: number;
   match_type: "exact" | "semantic" | "image_search";
   confidence: number;
@@ -23,6 +32,7 @@ interface SearchResult {
 interface ApiResponse {
   success: boolean;
   data?: SearchResult[];
+  results?: SearchResult[];
   message?: string;
 }
 
@@ -52,13 +62,36 @@ export default function ImageSearchPage() {
         }),
       });
 
-      const data: ApiResponse = await response.json();
+      const responseData = await response.json();
+      console.log("API响应数据:", responseData);
+      console.log("HTTP状态码:", response.status);
       
-      if (data.success && data.data) {
+      // 调试：检查响应结构
+      if (responseData.success) {
+        console.log("响应包含results字段:", !!responseData.results);
+        console.log("响应包含data字段:", !!responseData.data);
+        console.log("results字段类型:", typeof responseData.results);
+        if (responseData.results) {
+          console.log("results数组长度:", responseData.results.length);
+          if (responseData.results.length > 0) {
+            console.log("第一个结果:", responseData.results[0]);
+          }
+        }
+      }
+      
+      const data: ApiResponse = responseData;
+      
+      if (data.success && responseData.results) {
+        // 处理后端返回的results字段
+        console.log("使用results字段作为数据，结果数量:", responseData.results.length);
+        setResults(responseData.results);
+        toast.success(`找到 ${responseData.results.length} 个匹配结果`);
+      } else if (data.success && data.data) {
         setResults(data.data);
         toast.success(`找到 ${data.data.length} 个匹配结果`);
       } else {
-        toast.error(data.message || "搜索失败");
+        console.error("搜索失败，响应数据:", responseData);
+        toast.error(data.message || responseData.error || "搜索失败");
         setResults([]);
       }
     } catch (error) {
@@ -123,7 +156,7 @@ export default function ImageSearchPage() {
               placeholder="例如：现代简约的办公室场景、自然风景、科技元素等"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             />
           </div>
           
@@ -177,9 +210,9 @@ export default function ImageSearchPage() {
               {results.map((result, index) => (
                 <div key={index} className="border rounded-lg p-4 space-y-3">
                   <div className="aspect-video bg-muted rounded-md flex items-center justify-center">
-                    {result.cos_url ? (
+                    {result.url || result.cos_url ? (
                       <img
-                        src={result.cos_url}
+                        src={result.url || result.cos_url}
                         alt={`搜索结果 ${index + 1}`}
                         className="w-full h-full object-cover rounded-md"
                         onError={(e) => {
@@ -210,7 +243,7 @@ export default function ImageSearchPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => copyUrl(result.cos_url)}
+                        onClick={() => copyUrl(result.url || result.cos_url)}
                       >
                         <Copy className="h-3 w-3 mr-1" />
                         复制
@@ -218,7 +251,7 @@ export default function ImageSearchPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => window.open(result.cos_url, '_blank')}
+                        onClick={() => window.open(result.url || result.cos_url, '_blank')}
                       >
                         <ExternalLink className="h-3 w-3 mr-1" />
                         查看

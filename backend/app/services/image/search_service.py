@@ -69,6 +69,13 @@ class ImageSearchService:
                 # 获取完整的图片信息
                 image = await self.repository.get_image_by_id(result.image_id)
                 if not image:
+                    logger.warning(
+                        "未找到图片记录",
+                        extra_data={
+                            "image_id": result.image_id
+                        },
+                        user_id=user_id
+                    )
                     continue
                     
                 # 转换为兼容格式
@@ -194,6 +201,13 @@ class ImageSearchService:
                 # 获取完整的图片信息
                 image = await self.repository.get_image_by_id(result.image_id)
                 if not image:
+                    logger.warning(
+                        "未找到相似图片记录",
+                        extra_data={
+                            "image_id": result.image_id
+                        },
+                        user_id=user_id
+                    )
                     continue
                     
                 # 转换为兼容格式

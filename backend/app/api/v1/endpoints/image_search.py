@@ -90,23 +90,35 @@ async def search_images(
         # 转换搜索结果格式
         results = []
         for result in search_results:
-            search_result = ImageSearchResult(
-                id=result.get("id"),
-                prompt=result.get("prompt"),
-                prompt_hash=result.get("prompt_hash"),
-                model_name=result.get("model_name"),
-                width=result.get("width"),
-                height=result.get("height"),
-                file_size=result.get("file_size"),
-                mime_type=result.get("mime_type"),
-                created_at=result.get("created_at"),
-                cos_key=result.get("cos_key"),
-                cos_bucket=result.get("cos_bucket"),
-                cos_region=result.get("cos_region"),
-                match_type=result.get("match_type", "semantic"),
-                confidence=result.get("confidence", 0.8)
-            )
-            results.append(search_result)
+            try:
+                search_result = ImageSearchResult(
+                    id=result.get("id"),
+                    prompt=result.get("prompt"),
+                    prompt_hash=result.get("prompt_hash"),
+                    model_name=result.get("model_name"),
+                    width=result.get("width"),
+                    height=result.get("height"),
+                    file_size=result.get("file_size"),
+                    mime_type=result.get("mime_type"),
+                    created_at=result.get("created_at"),
+                    cos_key=result.get("cos_key"),
+                    cos_bucket=result.get("cos_bucket"),
+                    cos_region=result.get("cos_region"),
+                    url=result.get("url"),
+                    match_type=result.get("match_type", "semantic"),
+                    confidence=result.get("confidence", 0.8)
+                )
+                results.append(search_result)
+            except Exception as e:
+                logger.error(
+                    "转换搜索结果失败",
+                    extra_data={
+                        "result_data": result,
+                        "error": str(e)
+                    },
+                    user_id=current_user.id
+                )
+                continue
         
         logger.info(
             "图片搜索成功",
@@ -238,23 +250,35 @@ async def search_similar_images(
         # 转换搜索结果格式
         results = []
         for result in search_results:
-            search_result = ImageSearchResult(
-                id=result.get("id"),
-                prompt=result.get("prompt"),
-                prompt_hash=result.get("prompt_hash"),
-                model_name=result.get("model_name"),
-                width=result.get("width"),
-                height=result.get("height"),
-                file_size=result.get("file_size"),
-                mime_type=result.get("mime_type"),
-                created_at=result.get("created_at"),
-                cos_key=result.get("cos_key"),
-                cos_bucket=result.get("cos_bucket"),
-                cos_region=result.get("cos_region"),
-                match_type=result.get("match_type", "visual"),
-                confidence=result.get("confidence", 0.8)
-            )
-            results.append(search_result)
+            try:
+                search_result = ImageSearchResult(
+                    id=result.get("id"),
+                    prompt=result.get("prompt"),
+                    prompt_hash=result.get("prompt_hash"),
+                    model_name=result.get("model_name"),
+                    width=result.get("width"),
+                    height=result.get("height"),
+                    file_size=result.get("file_size"),
+                    mime_type=result.get("mime_type"),
+                    created_at=result.get("created_at"),
+                    cos_key=result.get("cos_key"),
+                    cos_bucket=result.get("cos_bucket"),
+                    cos_region=result.get("cos_region"),
+                    url=result.get("url"),
+                    match_type=result.get("match_type", "visual"),
+                    confidence=result.get("confidence", 0.8)
+                )
+                results.append(search_result)
+            except Exception as e:
+                logger.error(
+                    "转换相似搜索结果失败",
+                    extra_data={
+                        "result_data": result,
+                        "error": str(e)
+                    },
+                    user_id=current_user.id
+                )
+                continue
         
         logger.info(
             "以图搜图成功",
