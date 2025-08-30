@@ -27,12 +27,16 @@ interface ImageItem {
 }
 
 interface ApiResponse {
-  success: boolean;
+  status: string;
   data?: {
     items: ImageItem[];
-    total: number;
-    skip: number;
-    limit: number;
+    pagination: {
+      total: number;
+      skip: number;
+      limit: number;
+      has_next: boolean;
+      has_prev: boolean;
+    };
   };
   message?: string;
 }
@@ -53,8 +57,10 @@ export default function ImageManagementPage() {
 
       const data: ApiResponse = await response.json();
       
-      if (data.success && data.data) {
+      if (data.status === "success" && data.data) {
         setImages(data.data.items);
+      } else {
+        toast.error(data.message || "获取图片列表失败");
       }
     } catch (error) {
       toast.error("加载图片列表失败");
@@ -82,7 +88,7 @@ export default function ImageManagementPage() {
 
       const data = await response.json();
       
-      if (data.success) {
+      if (data.status === "success") {
         toast.success("图片上传成功");
         setSelectedFile(null);
         await loadImages();
@@ -107,7 +113,7 @@ export default function ImageManagementPage() {
 
       const data = await response.json();
       
-      if (data.success) {
+      if (data.status === "success") {
         toast.success("图片删除成功");
         await loadImages();
       } else {
@@ -190,9 +196,14 @@ export default function ImageManagementPage() {
                 <span className="text-sm text-muted-foreground">
                   找到 {filteredImages.length} 张图片
                 </span>
-                <Button variant="outline" size="sm" onClick={loadImages}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  刷新
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={loadImages}
+                  disabled={loading}
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                  {loading ? '刷新中...' : '刷新'}
                 </Button>
               </div>
             </div>
