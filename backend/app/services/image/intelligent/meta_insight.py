@@ -26,8 +26,8 @@ class MetaInsightService(BaseSearchService):
         self.cos_service = cos_service or COSStorage()
         
         # MetaInsight配置
-        self.region = getattr(settings, 'COS_REGION', 'ap-guangzhou')
-        self.bucket = getattr(settings, 'COS_BUCKET', '')
+        self.region = settings.cos_region
+        self.bucket = settings.cos_bucket
         self.enabled = self._check_meta_insight_availability()
         
         # 搜索配置
@@ -38,17 +38,21 @@ class MetaInsightService(BaseSearchService):
         """检查MetaInsight服务是否可用"""
         try:
             # 检查必要的配置项
-            required_configs = [
-                'COS_SECRET_ID',
-                'COS_SECRET_KEY', 
-                'COS_REGION',
-                'COS_BUCKET'
-            ]
+            if not settings.cos_secret_id:
+                logger.warning("MetaInsight配置缺失: cos_secret_id")
+                return False
             
-            for config in required_configs:
-                if not hasattr(settings, config) or not getattr(settings, config):
-                    logger.warning(f"MetaInsight配置缺失: {config}")
-                    return False
+            if not settings.cos_secret_key:
+                logger.warning("MetaInsight配置缺失: cos_secret_key")
+                return False
+                
+            if not settings.cos_region:
+                logger.warning("MetaInsight配置缺失: cos_region")
+                return False
+                
+            if not settings.cos_bucket:
+                logger.warning("MetaInsight配置缺失: cos_bucket")
+                return False
             
             logger.info("MetaInsight服务配置检查通过")
             return True

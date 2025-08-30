@@ -159,16 +159,23 @@ class ImageSearchService:
             
             # 使用智能搜索服务进行以图搜图
             similar_results = await self.intelligent_search.search_similar_images(
-                reference_image=reference_image,
+                reference_image_id=image_id,
                 user_id=user_id,
                 limit=limit,
-                match_threshold=match_threshold
+                search_strategy="comprehensive"
             )
             
             # 处理搜索结果
             processed_results = []
             for result in similar_results:
-                processed_result = await self._process_search_result(result)
+                # 将智能搜索返回的字典格式转换为兼容格式
+                converted_result = {
+                    "image": await self.repository.get_image_by_id(result["id"]),
+                    "score": result.get("score", 0),
+                    "match_type": result.get("match_type", "semantic"),
+                    "confidence": result.get("confidence", 0.0)
+                }
+                processed_result = await self._process_search_result(converted_result)
                 processed_results.append(processed_result)
             
             logger.info(
@@ -268,11 +275,16 @@ class ImageSearchService:
                 model_name="",  # 不限制模型
                 user_id=user_id,
                 limit=limit,
-                min_confidence=match_threshold / 100.0
+                search_strategy="semantic"
             )
             
             results = []
             for result in semantic_results:
+                # 过滤低置信度结果
+                confidence = result.get("confidence", 0.0)
+                if confidence * 100 < match_threshold:
+                    continue
+                    
                 # 获取完整的图片信息
                 image = await self.repository.get_image_by_id(result["id"])
                 if image:
@@ -280,7 +292,7 @@ class ImageSearchService:
                         "image": image,
                         "score": result.get("score", 0),
                         "match_type": result.get("match_type", "semantic"),
-                        "confidence": result.get("confidence", 0.0)
+                        "confidence": confidence
                     })
             
             return results

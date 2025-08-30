@@ -74,12 +74,15 @@ async def search_images(
         search_service = ImageSearchService(db)
         
         # 执行搜索
-        search_results = await search_service.search_existing_images(
-            prompt=request.prompt,
-            model_name=request.model_name or "dall-e-3",
+        search_result = await search_service.search_images(
+            query=request.prompt,
             user_id=current_user.id,
-            limit=request.limit
+            limit=request.limit,
+            match_threshold=70
         )
+        
+        # 从服务返回的结果中提取图片列表
+        search_results = search_result.get("results", [])
         
         search_time = (datetime.now() - start_time).total_seconds()
         
@@ -87,20 +90,20 @@ async def search_images(
         results = []
         for result in search_results:
             search_result = ImageSearchResult(
-                id=result.id,
-                prompt=result.prompt,
-                prompt_hash=result.prompt_hash,
-                model_name=result.model_name,
-                width=result.width,
-                height=result.height,
-                file_size=result.file_size,
-                mime_type=result.mime_type,
-                created_at=result.created_at,
-                cos_key=result.cos_key,
-                cos_bucket=result.cos_bucket,
-                cos_region=result.cos_region,
-                match_type="semantic",  # 根据实际匹配类型设置
-                confidence=getattr(result, 'confidence', 0.8)  # 默认置信度
+                id=result.get("id"),
+                prompt=result.get("prompt"),
+                prompt_hash=result.get("prompt_hash"),
+                model_name=result.get("model_name"),
+                width=result.get("width"),
+                height=result.get("height"),
+                file_size=result.get("file_size"),
+                mime_type=result.get("mime_type"),
+                created_at=result.get("created_at"),
+                cos_key=result.get("cos_key"),
+                cos_bucket=result.get("cos_bucket"),
+                cos_region=result.get("cos_region"),
+                match_type=result.get("match_type", "semantic"),
+                confidence=result.get("confidence", 0.8)
             )
             results.append(search_result)
         
@@ -219,39 +222,37 @@ async def search_similar_images(
                 ).model_dump()
             )
         
-        # 使用参考图片的提示词搜索相似图片
-        search_results = await search_service.search_existing_images(
-            prompt=reference_image.prompt,
-            model_name=reference_image.model_name,
+        # 使用以图搜图功能
+        search_result = await search_service.search_similar_images(
+            image_id=image_id,
             user_id=current_user.id,
-            limit=limit + 1  # +1用于排除自身
+            limit=limit,
+            match_threshold=int(similarity_threshold * 100)
         )
         
-        # 排除参考图片自身
-        filtered_results = [result for result in search_results if result.id != image_id]
-        if len(filtered_results) > limit:
-            filtered_results = filtered_results[:limit]
+        # 从服务返回的结果中提取图片列表
+        search_results = search_result.get("results", [])
         
         search_time = (datetime.now() - start_time).total_seconds()
         
         # 转换搜索结果格式
         results = []
-        for result in filtered_results:
+        for result in search_results:
             search_result = ImageSearchResult(
-                id=result.id,
-                prompt=result.prompt,
-                prompt_hash=result.prompt_hash,
-                model_name=result.model_name,
-                width=result.width,
-                height=result.height,
-                file_size=result.file_size,
-                mime_type=result.mime_type,
-                created_at=result.created_at,
-                cos_key=result.cos_key,
-                cos_bucket=result.cos_bucket,
-                cos_region=result.cos_region,
-                match_type="visual",  # 视觉相似度搜索
-                confidence=getattr(result, 'confidence', 0.8)
+                id=result.get("id"),
+                prompt=result.get("prompt"),
+                prompt_hash=result.get("prompt_hash"),
+                model_name=result.get("model_name"),
+                width=result.get("width"),
+                height=result.get("height"),
+                file_size=result.get("file_size"),
+                mime_type=result.get("mime_type"),
+                created_at=result.get("created_at"),
+                cos_key=result.get("cos_key"),
+                cos_bucket=result.get("cos_bucket"),
+                cos_region=result.get("cos_region"),
+                match_type=result.get("match_type", "visual"),
+                confidence=result.get("confidence", 0.8)
             )
             results.append(search_result)
         
@@ -330,14 +331,12 @@ async def get_search_statistics(
             operation="get_search_statistics"
         )
         
-        # TODO: 实现搜索统计信息获取逻辑
-        statistics = {
-            "total_searches": 0,
-            "successful_searches": 0,
-            "avg_results_per_search": 0.0,
-            "popular_search_terms": [],
-            "last_search_time": None
-        }
+        # 创建搜索服务实例
+        search_service = ImageSearchService(db)
+        
+        # 获取搜索统计信息
+        stats_result = await search_service.get_search_statistics(current_user.id)
+        statistics = stats_result.get("statistics", {})
         
         logger.info(
             "获取搜索统计信息成功",
