@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 class ImageBase(BaseModel):
     """图片基础字段 - 统一支持生成和上传的图片"""
     image_url: str = Field(..., description="图片URL")
-    access_url: Optional[str] = Field(None, description="直接访问URL（用于本地存储）")
     source_type: str = Field("generated", description="图片来源类型: generated, uploaded")
     
     # 文件信息

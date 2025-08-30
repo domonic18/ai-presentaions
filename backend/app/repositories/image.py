@@ -35,7 +35,6 @@ class ImageRepository(BaseRepository):
             user_id=user_id,
             prompt=create_data.prompt,
             image_url=create_data.image_url,
-            access_url=getattr(create_data, 'access_url', None),
             model_name=create_data.model_name,
             width=create_data.width,
             height=create_data.height,

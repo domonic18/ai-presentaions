@@ -207,13 +207,9 @@ async def get_image_access_url(
         if image_response.cos_key:
             # COS存储图片，生成预签名URL
             cos_service = image_service.cos_storage
-            access_url = cos_service.generate_presigned_url(image_response.cos_key, expires=expires)
+            access_url = cos_service.generate_url(image_response.cos_key, expires=expires)
             storage_type = "cos"
             expires_at = datetime.now().replace(microsecond=0) + timedelta(seconds=expires)
-        elif image_response.access_url:
-            # 本地存储图片
-            access_url = image_response.access_url
-            storage_type = "local"
         else:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

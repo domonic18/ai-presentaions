@@ -24,7 +24,6 @@ class Image(Base):
     # 图片内容字段
     prompt = Column(Text, nullable=True)  # 对于用户上传的图片，此字段可能为空
     image_url = Column(Text, nullable=False)  # 原始图片URL
-    access_url = Column(Text, nullable=True)  # 直接访问URL（用于本地存储）
     
     # COS存储相关字段
     prompt_hash = Column(String(64), nullable=True, index=True)  # 提示词哈希值（仅生成图片）
@@ -87,7 +86,6 @@ class Image(Base):
             'user_id': self.user_id,
             'prompt': self.prompt,
             'image_url': self.image_url,
-            'access_url': self.access_url,
             'source_type': self.source_type,
             'model_name': self.model_name,
             'width': self.width,

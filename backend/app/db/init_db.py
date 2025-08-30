@@ -17,6 +17,7 @@ def init_db() -> None:
     """初始化数据库"""
     # 导入所有模型，确保它们在创建表时被注册
     from app.models import user, presentation
+    from app.models import image  # 确保图片模型被注册
     
     # 创建所有表
     from app.db.database import Base

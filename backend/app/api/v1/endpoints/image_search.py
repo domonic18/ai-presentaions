@@ -99,7 +99,6 @@ async def search_images(
                 cos_key=result.cos_key,
                 cos_bucket=result.cos_bucket,
                 cos_region=result.cos_region,
-                access_url=result.access_url,
                 match_type="semantic",  # 根据实际匹配类型设置
                 confidence=getattr(result, 'confidence', 0.8)  # 默认置信度
             )
@@ -251,7 +250,6 @@ async def search_similar_images(
                 cos_key=result.cos_key,
                 cos_bucket=result.cos_bucket,
                 cos_region=result.cos_region,
-                access_url=result.access_url,
                 match_type="visual",  # 视觉相似度搜索
                 confidence=getattr(result, 'confidence', 0.8)
             )
