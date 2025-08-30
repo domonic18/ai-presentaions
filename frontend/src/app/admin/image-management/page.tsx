@@ -14,9 +14,9 @@ import { API_BASE_URL } from "@/lib/api-config";
 
 interface ImageItem {
   id: string;
-  prompt: string;
-  url: string;
-  model_name: string;
+  prompt?: string;
+  image_url: string;
+  model_name?: string;
   width?: number;
   height?: number;
   file_size?: number;
@@ -58,7 +58,9 @@ export default function ImageManagementPage() {
       const data: ApiResponse = await response.json();
       
       if (data.status === "success" && data.data) {
+        console.log("图片数据:", data.data.items);
         setImages(data.data.items);
+        toast.success(`加载了 ${data.data.items.length} 张图片`);
       } else {
         toast.error(data.message || "获取图片列表失败");
       }
@@ -125,8 +127,8 @@ export default function ImageManagementPage() {
   };
 
   const filteredImages = images.filter(image =>
-    image.prompt.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    image.model_name.toLowerCase().includes(searchTerm.toLowerCase())
+    (image.prompt || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (image.model_name || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   useEffect(() => {
@@ -237,11 +239,15 @@ export default function ImageManagementPage() {
               {filteredImages.map((image) => (
                 <div key={image.id} className="border rounded-lg p-4 space-y-3">
                   <div className="aspect-video bg-muted rounded-md flex items-center justify-center">
-                    {image.url ? (
+                    {image.image_url ? (
                       <img
-                        src={image.url}
-                        alt={image.prompt}
+                        src={image.image_url}
+                        alt={image.prompt || "图片"}
                         className="w-full h-full object-cover rounded-md"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.style.display = 'none';
+                        }}
                       />
                     ) : (
                       <ImageIcon className="h-8 w-8 text-muted-foreground" />
@@ -249,10 +255,10 @@ export default function ImageManagementPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <p className="text-sm font-medium line-clamp-2">{image.prompt}</p>
+                    <p className="text-sm font-medium line-clamp-2">{image.prompt || "无描述"}</p>
                     
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <Badge variant="outline">{image.model_name}</Badge>
+                      <Badge variant="outline">{image.model_name || "未知模型"}</Badge>
                       <span>{new Date(image.created_at).toLocaleDateString()}</span>
                     </div>
                     
