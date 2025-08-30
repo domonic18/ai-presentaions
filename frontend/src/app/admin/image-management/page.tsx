@@ -47,6 +47,15 @@ interface LogEntry {
   details?: any;
 }
 
+interface UploadResult {
+  filename: string;
+  success: boolean;
+  message: string;
+  image_id?: string;
+  image_url?: string;
+  error_details?: any;
+}
+
 export default function ImageManagementPage() {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,10 +64,13 @@ export default function ImageManagementPage() {
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'generated' | 'uploaded'>('all');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [showUploadArea, setShowUploadArea] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{[key: string]: number}>({});
+  const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
+  const [showResults, setShowResults] = useState(false);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
     const newLog: LogEntry = {
@@ -98,7 +110,7 @@ export default function ImageManagementPage() {
     }
   };
 
-  const handleUpload = async (file: File) => {
+  const handleSingleUpload = async (file: File) => {
     try {
       setUploading(true);
       addLog('info', `开始上传文件: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
@@ -118,7 +130,7 @@ export default function ImageManagementPage() {
       if (data.status === "success") {
         addLog('success', '文件上传成功');
         toast.success("图片上传成功");
-        setSelectedFile(null);
+        setSelectedFiles([]);
         setShowUploadArea(false);
         await loadImages();
       } else {
@@ -133,21 +145,114 @@ export default function ImageManagementPage() {
     }
   };
 
+  const handleBatchUpload = async (files: File[]) => {
+    try {
+      setUploading(true);
+      setUploadResults([]);
+      setShowResults(false);
+      
+      const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+      addLog('info', `开始批量上传 ${files.length} 个文件 (总大小: ${(totalSize / 1024 / 1024).toFixed(2)}MB)`);
+      
+      // 初始化进度
+      const progressMap: {[key: string]: number} = {};
+      files.forEach(file => {
+        progressMap[file.name] = 0;
+      });
+      setUploadProgress(progressMap);
+      
+      const formData = new FormData();
+      files.forEach((file) => {
+        formData.append("files", file);
+      });
+
+      // 模拟进度更新（实际项目中可以使用XMLHttpRequest或fetch with stream）
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          const updated = { ...prev };
+          Object.keys(updated).forEach(filename => {
+            if (updated[filename] < 90) {
+              updated[filename] = Math.min(90, updated[filename] + Math.random() * 20);
+            }
+          });
+          return updated;
+        });
+      }, 500);
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/images/upload/batch`, {
+        method: "POST",
+        headers: authClient.getAuthHeaders(),
+        body: formData,
+      });
+
+      clearInterval(progressInterval);
+      
+      // 完成进度
+      const finalProgress: {[key: string]: number} = {};
+      files.forEach(file => {
+        finalProgress[file.name] = 100;
+      });
+      setUploadProgress(finalProgress);
+
+      const data = await response.json();
+      addLog('info', `批量上传API响应: ${response.status}`, data);
+      
+      if (data.status === "success" && data.data) {
+        const { successful_uploads, failed_uploads, results } = data.data;
+        addLog('success', `批量上传完成: 成功 ${successful_uploads} 个，失败 ${failed_uploads} 个`);
+        
+        // 设置详细结果
+        if (results && Array.isArray(results)) {
+          setUploadResults(results);
+          setShowResults(true);
+        }
+        
+        if (successful_uploads > 0) {
+          toast.success(`成功上传 ${successful_uploads} 张图片`);
+        }
+        if (failed_uploads > 0) {
+          toast.error(`${failed_uploads} 张图片上传失败`);
+        }
+        
+        // 延迟重新加载图片列表，让用户看到结果
+        setTimeout(async () => {
+          await loadImages();
+        }, 2000);
+        
+      } else {
+        addLog('error', `批量上传失败: ${data.message}`);
+        toast.error(data.message || "批量上传失败");
+      }
+    } catch (error) {
+      addLog('error', '批量上传网络错误', error);
+      toast.error("批量上传失败");
+    } finally {
+      setUploading(false);
+      // 保持进度显示一段时间
+      setTimeout(() => {
+        setUploadProgress({});
+      }, 3000);
+    }
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      addLog('info', `选择文件: ${file.name}`);
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      setSelectedFiles(files);
+      addLog('info', `选择了 ${files.length} 个文件: ${files.map(f => f.name).join(', ')}`);
     }
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragActive(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
-      setSelectedFile(file);
-      addLog('info', `拖拽文件: ${file.name}`);
+    const files = Array.from(e.dataTransfer.files).filter(file => 
+      file.type.startsWith('image/')
+    );
+    
+    if (files.length > 0) {
+      setSelectedFiles(files);
+      addLog('info', `拖拽了 ${files.length} 个文件: ${files.map(f => f.name).join(', ')}`);
     } else {
       toast.error('请选择有效的图片文件');
     }
@@ -579,7 +684,7 @@ export default function ImageManagementPage() {
                   size="sm"
                   onClick={() => {
                     setShowUploadArea(false);
-                    setSelectedFile(null);
+                    setSelectedFiles([]);
                   }}
                 >
                   <X className="h-4 w-4" />
@@ -602,28 +707,58 @@ export default function ImageManagementPage() {
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     className="hidden"
                     onChange={handleFileSelect}
                   />
                 </label>
+                <p className="text-xs text-muted-foreground mt-2">
+                  支持批量上传，最多 10 张图片
+                </p>
               </div>
               
-              {selectedFile && (
+              {selectedFiles.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
-                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{selectedFile.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatFileSize(selectedFile.size)}
-                      </p>
-                    </div>
+                  <div className="max-h-48 overflow-y-auto space-y-2">
+                    {selectedFiles.map((file, index) => (
+                      <div key={index} className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                        <ImageIcon className="h-6 w-6 text-muted-foreground flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate text-sm">{file.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatFileSize(file.size)}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedFiles(files => files.filter((_, i) => i !== index));
+                          }}
+                          disabled={uploading}
+                          className="h-6 w-6 p-0"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>共 {selectedFiles.length} 个文件</span>
+                    <span>总大小: {formatFileSize(selectedFiles.reduce((sum, file) => sum + file.size, 0))}</span>
                   </div>
                   
                   <div className="flex gap-2">
                     <Button
-                      onClick={() => selectedFile && handleUpload(selectedFile)}
-                      disabled={uploading}
+                      onClick={() => {
+                        if (selectedFiles.length === 1 && selectedFiles[0]) {
+                          handleSingleUpload(selectedFiles[0]);
+                        } else if (selectedFiles.length > 1) {
+                          handleBatchUpload(selectedFiles);
+                        }
+                      }}
+                      disabled={uploading || selectedFiles.length === 0}
                       className="flex-1"
                     >
                       {uploading ? (
@@ -631,14 +766,97 @@ export default function ImageManagementPage() {
                       ) : (
                         <Upload className="h-4 w-4 mr-2" />
                       )}
-                      {uploading ? "上传中..." : "开始上传"}
+                      {uploading ? "上传中..." : 
+                       selectedFiles.length === 1 ? "上传图片" : `批量上传 ${selectedFiles.length} 张`}
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => setSelectedFile(null)}
+                      onClick={() => setSelectedFiles([])}
                       disabled={uploading}
                     >
-                      取消
+                      清空
+                    </Button>
+                  </div>
+                </div>
+              )}
+              
+              {/* 上传进度显示 */}
+              {Object.keys(uploadProgress).length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-sm font-medium">上传进度</div>
+                  <div className="space-y-2 max-h-32 overflow-y-auto">
+                    {Object.entries(uploadProgress).map(([filename, progress]) => (
+                      <div key={filename} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="truncate">{filename}</span>
+                          <span>{Math.round(progress)}%</span>
+                        </div>
+                        <div className="w-full bg-muted rounded-full h-2">
+                          <div 
+                            className="bg-primary h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* 上传结果显示 */}
+              {showResults && uploadResults.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">上传结果</div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowResults(false)}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                    {uploadResults.map((result, index) => (
+                      <div 
+                        key={index} 
+                        className={`flex items-center gap-2 p-2 rounded text-xs ${
+                          result.success 
+                            ? 'bg-green-50 border border-green-200' 
+                            : 'bg-red-50 border border-red-200'
+                        }`}
+                      >
+                        <div className={`w-2 h-2 rounded-full ${
+                          result.success ? 'bg-green-500' : 'bg-red-500'
+                        }`} />
+                        <div className="flex-1 min-w-0">
+                          <p className="truncate font-medium">{result.filename}</p>
+                          <p className={`truncate ${
+                            result.success ? 'text-green-700' : 'text-red-700'
+                          }`}>
+                            {result.message}
+                          </p>
+                        </div>
+                        {result.success ? (
+                          <Check className="h-3 w-3 text-green-500" />
+                        ) : (
+                          <X className="h-3 w-3 text-red-500" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setShowResults(false);
+                        setSelectedFiles([]);
+                        setShowUploadArea(false);
+                      }}
+                      className="flex-1"
+                    >
+                      完成
                     </Button>
                   </div>
                 </div>

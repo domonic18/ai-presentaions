@@ -4,8 +4,9 @@
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Form
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta
+import asyncio
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
@@ -14,7 +15,9 @@ from app.schemas.image_upload import (
     ImageUploadRequest,
     ImageUploadResponse, 
     PresignedUrlRequest,
-    PresignedUrlResponse
+    PresignedUrlResponse,
+    BatchUploadResponse,
+    BatchUploadItem
 )
 from app.schemas.image import ImageCreate
 from app.schemas.common import StandardResponse, ErrorCode, ErrorResponse
@@ -276,6 +279,268 @@ async def get_presigned_upload_url(
                 error_details={"filename": request.filename}
             ).model_dump()
         )
+
+
+@router.post(
+    "/batch",
+    response_model=BatchUploadResponse,
+    summary="批量上传图片",
+    description="批量上传多张图片，支持并发处理和详细的错误报告"
+)
+async def batch_upload_images(
+    files: List[UploadFile] = File(..., description="要上传的图片文件列表"),
+    descriptions: Optional[List[str]] = Form(None, description="图片描述列表，与文件列表对应"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+) -> BatchUploadResponse:
+    """
+    批量上传图片
+    
+    功能流程：
+    1. 验证所有文件格式和大小
+    2. 并发上传到COS存储
+    3. 批量创建数据库记录
+    4. 返回详细的处理结果
+    
+    Args:
+        files: 上传的图片文件列表
+        descriptions: 图片描述列表（可选）
+        current_user: 当前认证用户
+        db: 数据库会话
+        
+    Returns:
+        BatchUploadResponse: 批量上传结果，包含成功和失败的详细信息
+        
+    Raises:
+        HTTPException: 当批量上传失败时抛出异常
+    """
+    start_time = datetime.now()
+    
+    try:
+        # 验证文件数量限制
+        max_batch_size = 10  # 最大批量上传数量
+        if len(files) > max_batch_size:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=ErrorResponse(
+                    message=f"批量上传文件数量不能超过 {max_batch_size} 个",
+                    error_code=ErrorCode.INVALID_REQUEST,
+                    error_details={
+                        "file_count": len(files),
+                        "max_count": max_batch_size
+                    }
+                ).model_dump()
+            )
+        
+        logger.info(
+            "批量图片上传请求",
+            extra_data={
+                "file_count": len(files),
+                "filenames": [f.filename for f in files],
+                "total_size": sum(f.size or 0 for f in files),
+                "user_id": current_user.id
+            },
+            user_id=current_user.id,
+            operation="batch_image_upload_start"
+        )
+        
+        # 预处理描述列表，确保长度匹配
+        if descriptions is None:
+            descriptions = [None] * len(files)
+        elif len(descriptions) != len(files):
+            # 如果描述列表长度不匹配，截断或填充None
+            if len(descriptions) < len(files):
+                descriptions.extend([None] * (len(files) - len(descriptions)))
+            else:
+                descriptions = descriptions[:len(files)]
+        
+        # 验证所有文件
+        validation_errors = []
+        for i, file in enumerate(files):
+            try:
+                _validate_uploaded_file(file)
+            except HTTPException as e:
+                validation_errors.append(BatchUploadItem(
+                    filename=file.filename or f"file_{i}",
+                    success=False,
+                    message=f"文件验证失败: {e.detail.get('message', str(e.detail))}",
+                    error_details=e.detail
+                ))
+        
+        # 如果有验证错误，返回错误结果
+        if validation_errors:
+            logger.warning(
+                "批量上传文件验证失败",
+                extra_data={
+                    "error_count": len(validation_errors),
+                    "errors": [item.model_dump() for item in validation_errors]
+                },
+                user_id=current_user.id,
+                operation="batch_upload_validation_failed"
+            )
+            
+            return BatchUploadResponse(
+                success=False,
+                message=f"文件验证失败，共 {len(validation_errors)} 个文件有问题",
+                total_files=len(files),
+                successful_uploads=0,
+                failed_uploads=len(validation_errors),
+                results=validation_errors
+            )
+        
+        # 创建图片服务实例
+        image_service = ImageUploadService(db)
+        
+        # 并发上传处理
+        upload_tasks = []
+        for i, (file, description) in enumerate(zip(files, descriptions)):
+            # 为每个文件创建异步上传任务
+            task = _upload_single_file(
+                image_service, file, str(current_user.id), description, i
+            )
+            upload_tasks.append(task)
+        
+        # 并发执行所有上传任务
+        upload_results = await asyncio.gather(*upload_tasks, return_exceptions=True)
+        
+        # 处理上传结果
+        successful_uploads = []
+        failed_uploads = []
+        
+        for i, result in enumerate(upload_results):
+            filename = files[i].filename or f"file_{i}"
+            
+            if isinstance(result, Exception):
+                # 上传过程中出现异常
+                failed_uploads.append(BatchUploadItem(
+                    filename=filename,
+                    success=False,
+                    message=f"上传异常: {str(result)}",
+                    error_details={"exception": type(result).__name__}
+                ))
+            elif isinstance(result, dict) and result.get("success"):
+                # 上传成功
+                successful_uploads.append(BatchUploadItem(
+                    filename=filename,
+                    success=True,
+                    image_id=result.get("image_id"),
+                    image_url=result.get("url"),
+                    cos_key=result.get("cos_key"),
+                    message="上传成功"
+                ))
+            else:
+                # 上传失败
+                failed_uploads.append(BatchUploadItem(
+                    filename=filename,
+                    success=False,
+                    message=result.get("message", "上传失败"),
+                    error_details=result.get("error_details", {})
+                ))
+        
+        # 组合所有结果
+        all_results = successful_uploads + failed_uploads
+        
+        upload_time = (datetime.now() - start_time).total_seconds()
+        
+        # 记录最终结果
+        logger.info(
+            "批量图片上传完成",
+            extra_data={
+                "total_files": len(files),
+                "successful_uploads": len(successful_uploads),
+                "failed_uploads": len(failed_uploads),
+                "upload_time": upload_time
+            },
+            user_id=current_user.id,
+            operation="batch_image_upload_complete"
+        )
+        
+        # 返回批量上传结果
+        is_success = len(successful_uploads) > 0
+        message = f"批量上传完成：成功 {len(successful_uploads)} 个，失败 {len(failed_uploads)} 个"
+        
+        return BatchUploadResponse(
+            success=is_success,
+            message=message,
+            total_files=len(files),
+            successful_uploads=len(successful_uploads),
+            failed_uploads=len(failed_uploads),
+            results=all_results
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        upload_time = (datetime.now() - start_time).total_seconds()
+        
+        logger.error(
+            "批量图片上传系统错误",
+            extra_data={
+                "file_count": len(files),
+                "upload_time": upload_time,
+                "exception_type": type(e).__name__,
+                "exception_message": str(e)
+            },
+            user_id=current_user.id,
+            operation="batch_image_upload_error",
+            exception=e
+        )
+        
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=ErrorResponse(
+                message=f"批量图片上传失败: {str(e)}",
+                error_code=ErrorCode.IMAGE_UPLOAD_FAILED,
+                error_details={
+                    "file_count": len(files),
+                    "upload_time": upload_time
+                }
+            ).model_dump()
+        )
+
+
+async def _upload_single_file(
+    image_service: ImageUploadService,
+    file: UploadFile,
+    user_id: str,
+    description: Optional[str],
+    index: int
+) -> dict:
+    """
+    上传单个文件的异步函数
+    
+    Args:
+        image_service: 图片上传服务实例
+        file: 上传的文件
+        user_id: 用户ID
+        description: 文件描述
+        index: 文件索引
+        
+    Returns:
+        dict: 上传结果
+    """
+    try:
+        # 重置文件指针位置（重要：并发上传时需要重置）
+        await file.seek(0)
+        
+        # 执行单个文件上传
+        result = await image_service.upload_user_image(
+            file=file,
+            user_id=user_id,
+            description=description
+        )
+        
+        return result
+        
+    except Exception as e:
+        return {
+            "success": False,
+            "message": str(e),
+            "error_details": {
+                "exception": type(e).__name__,
+                "index": index
+            }
+        }
 
 
 def _validate_uploaded_file(file: UploadFile) -> None:
