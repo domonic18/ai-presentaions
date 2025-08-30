@@ -201,14 +201,18 @@ async def get_image_access_url(
         
         # 生成访问URL
         access_url = None
-        storage_type = "local"
+        storage_type = "cos_public"
         expires_at = None
         
-        if image_response.cos_key:
-            # COS存储图片，生成预签名URL
+        if image_response.image_url and image_response.image_url.strip():
+            # 优先使用公开的COS URL（公有读存储桶）
+            access_url = image_response.image_url
+            storage_type = "cos_public"
+        elif image_response.cos_key:
+            # 如果image_url为空但有cos_key，生成预签名URL（备用方案）
             cos_service = image_service.cos_storage
-            access_url = cos_service.generate_url(image_response.cos_key, expires=expires)
-            storage_type = "cos"
+            access_url = await cos_service.generate_url(image_response.cos_key, expires=expires)
+            storage_type = "cos_presigned"
             expires_at = datetime.now().replace(microsecond=0) + timedelta(seconds=expires)
         else:
             raise HTTPException(

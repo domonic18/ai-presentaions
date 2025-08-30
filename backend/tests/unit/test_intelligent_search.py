@@ -1,14 +1,15 @@
 """
-智能图片检索服务单元测试
+智能图片检索服务单元测试 - 重构版本
 遵循项目测试规范：快速执行，无外部依赖
 """
 
 import pytest
 import hashlib
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from typing import List, Dict, Any
 
 from app.services.image.intelligent_search import IntelligentImageSearchService
+from app.services.image.intelligent.base_search import SearchResult
 
 
 @pytest.mark.unit
@@ -42,10 +43,20 @@ class TestIntelligentImageSearchService:
     
     @pytest.fixture
     def search_service(self, mock_db, mock_repository, mock_cos_service):
-        """创建智能检索服务实例"""
-        service = IntelligentImageSearchService(mock_db, mock_cos_service)
-        service.repository = mock_repository
-        return service
+        """创建智能检索服务实例 - 重构版本"""
+        with patch('app.services.image.intelligent_search.ExactSearchService') as mock_exact, \
+             patch('app.services.image.intelligent_search.SemanticSearchService') as mock_semantic, \
+             patch('app.services.image.intelligent_search.MetaInsightService') as mock_meta:
+            
+            service = IntelligentImageSearchService(mock_db, mock_cos_service)
+            service.repository = mock_repository
+            
+            # 配置模拟搜索服务
+            service.exact_search = mock_exact.return_value
+            service.semantic_search = mock_semantic.return_value
+            service.meta_insight = mock_meta.return_value
+            
+            return service
     
     def test_generate_prompt_hash(self, search_service):
         """测试提示词哈希生成"""
@@ -106,6 +117,14 @@ class TestIntelligentImageSearchService:
     async def test_search_existing_images_exact_match(self, search_service, mock_repository):
         """测试搜索已存在图片 - 精确匹配"""
         # 模拟精确匹配结果
+        exact_result = SearchResult(
+            image_id="test_id",
+            score=100.0,
+            match_type="exact_match_user",
+            confidence=1.0
+        )
+        
+        # 模拟图片数据
         mock_image = MagicMock()
         mock_image.id = "test_id"
         mock_image.prompt = "test prompt"
@@ -117,7 +136,9 @@ class TestIntelligentImageSearchService:
         mock_image.cos_region = "test_region"
         mock_image.created_at = "2024-01-01T00:00:00"
         
-        mock_repository.get_by_prompt_hash.return_value = [mock_image]
+        # 配置模拟
+        search_service.exact_search.search.return_value = [exact_result]
+        mock_repository.get_image_by_id.return_value = mock_image
         
         # 执行搜索
         results = await search_service.search_existing_images(
@@ -125,7 +146,8 @@ class TestIntelligentImageSearchService:
             model_name="test_model",
             user_id="test_user",
             width=1024,
-            height=768
+            height=768,
+            search_strategy="exact"
         )
         
         # 验证结果
@@ -133,9 +155,10 @@ class TestIntelligentImageSearchService:
         assert results[0]["id"] == "test_id"
         assert results[0]["match_type"] == "exact_match_user"
         assert results[0]["confidence"] == 1.0
+        assert results[0]["score"] == 100.0
         
         # 验证调用
-        mock_repository.get_by_prompt_hash.assert_called_once()
+        search_service.exact_search.search.assert_called_once()
     
     @pytest.mark.asyncio
     async def test_search_existing_images_no_match(self, search_service, mock_repository):

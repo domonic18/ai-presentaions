@@ -282,7 +282,7 @@ class IntelligentImageSearchService:
                 # 生成COS访问URL
                 cos_url = None
                 if image.cos_key:
-                    cos_url = self.cos_service.generate_presigned_url(image.cos_key)
+                    cos_url = await self.cos_service.generate_url(image.cos_key)
                 
                 # 处理日期格式化
                 created_at = None

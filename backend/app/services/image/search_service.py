@@ -72,7 +72,7 @@ class ImageSearchService:
             # 处理搜索结果，生成访问URL
             processed_results = []
             for result in results:
-                processed_result = self._process_search_result(result)
+                processed_result = await self._process_search_result(result)
                 processed_results.append(processed_result)
             
             logger.info(
@@ -168,7 +168,7 @@ class ImageSearchService:
             # 处理搜索结果
             processed_results = []
             for result in similar_results:
-                processed_result = self._process_search_result(result)
+                processed_result = await self._process_search_result(result)
                 processed_results.append(processed_result)
             
             logger.info(
@@ -298,16 +298,14 @@ class ImageSearchService:
             )
             return []
     
-    def _process_search_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
+    async def _process_search_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
         """处理搜索结果，生成前端需要的格式"""
         image = result["image"]
         
         # 生成访问URL
         access_url = ""
         if image.cos_key:
-            access_url = self.cos_storage.generate_presigned_url(image.cos_key)
-        elif image.access_url:
-            access_url = image.access_url
+            access_url = await self.cos_storage.generate_url(image.cos_key)
         
         return {
             "id": image.id,

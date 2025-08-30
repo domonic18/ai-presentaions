@@ -23,7 +23,7 @@ class Image(Base):
     
     # 图片内容字段
     prompt = Column(Text, nullable=True)  # 对于用户上传的图片，此字段可能为空
-    image_url = Column(Text, nullable=False)  # 原始图片URL
+    image_url = Column(Text, nullable=True)  # 允许为空，对于上传图片可能暂时没有URL
     
     # COS存储相关字段
     prompt_hash = Column(String(64), nullable=True, index=True)  # 提示词哈希值（仅生成图片）

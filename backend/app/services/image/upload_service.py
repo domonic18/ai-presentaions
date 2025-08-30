@@ -107,7 +107,7 @@ class ImageUploadService:
             # 创建图片记录
             create_data = ImageCreate(
                 prompt=description or file.filename,
-                image_url="",  # 对于上传图片，不使用原始URL
+                image_url=upload_result.url,  # 使用COS的公开URL，因为存储桶是公有读
                 model_name="user_upload",
                 width=None,  # 可以在后续处理中获取
                 height=None,
@@ -124,8 +124,8 @@ class ImageUploadService:
             
             image = await self.repository.create_image(create_data, user_id)
             
-            # 生成访问URL
-            access_url = await self.cos_storage.generate_url(cos_key)
+            # 对于公有读存储桶，直接使用公开URL，无需预签名
+            access_url = upload_result.url
             
             logger.info(
                 "用户图片上传成功",
@@ -133,7 +133,8 @@ class ImageUploadService:
                     "image_id": image.id,
                     "cos_key": cos_key,
                     "file_size": len(file_content),
-                    "original_filename": file.filename
+                    "original_filename": file.filename,
+                    "access_url": access_url
                 },
                 user_id=user_id,
                 operation="upload_user_image_success"
@@ -142,7 +143,7 @@ class ImageUploadService:
             return {
                 "success": True,
                 "image_id": image.id,
-                "url": access_url,
+                "url": access_url,  # 返回公开的COS URL
                 "reused": False,
                 "message": "图片上传成功"
             }

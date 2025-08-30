@@ -95,8 +95,8 @@ class COSStorage(BaseStorage):
             
             # 构建结果
             upload_url = (
-                f"https://{self.config.cos_bucket}."
-                f"cos.{self.config.cos_region}.myqcloud.com/{key}"
+                f"https://{self.config.bucket}."
+                f"cos.{self.config.region}.myqcloud.com/{key}"
             )
             
             return UploadResult(
@@ -104,8 +104,8 @@ class COSStorage(BaseStorage):
                 url=upload_url,
                 size=len(data),
                 mime_type=mime_type,
-                bucket=self.config.cos_bucket,
-                region=self.config.cos_region,
+                bucket=self.config.bucket,
+                region=self.config.region,
                 etag=response.get('ETag', '').strip('\"'),
                 uploaded_at=datetime.now()
             )
@@ -233,11 +233,16 @@ class COSStorage(BaseStorage):
                     f"不支持的操作类型: {operation}", "INVALID_OPERATION"
                 )
             
+            # 验证生成的URL
+            if not url or not isinstance(url, str):
+                raise StorageError("生成的预签名URL无效", "INVALID_URL")
+            
+            logger.info(f"成功生成COS预签名URL: {key[:50]}...")
             return url
             
         except Exception as e:
-            logger.error(f"COS生成URL失败: {str(e)}", extra_data={'key': key})
-            raise StorageError(f"生成访问URL失败: {str(e)}", "URL_ERROR")
+            logger.error(f"COS生成预签名URL失败: {str(e)}", extra_data={'key': key, 'expires': expires})
+            raise StorageError(f"生成预签名URL失败: {str(e)}", "URL_ERROR")
     
     async def exists(self, key: str) -> bool:
         """
@@ -302,3 +307,18 @@ class COSStorage(BaseStorage):
         except Exception as e:
             logger.error(f"COS获取元数据失败: {str(e)}", extra_data={'key': key})
             raise StorageError(f"获取文件元数据失败: {str(e)}", "METADATA_ERROR")
+    
+    # 兼容性方法 - 为BaseImageService提供
+    async def delete_image(self, key: str) -> bool:
+        """
+        删除图片文件（兼容性方法）
+        
+        这是对delete方法的包装，为了保持与BaseImageService的兼容性
+        
+        Args:
+            key: 存储键
+            
+        Returns:
+            bool: 删除是否成功
+        """
+        return await self.delete(key)
