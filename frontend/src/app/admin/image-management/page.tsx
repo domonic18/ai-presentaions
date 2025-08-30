@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, MoreVertical, Plus, X, Check } from "lucide-react";
+import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, MoreVertical, Plus, X, Check, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { API_BASE_URL } from "@/lib/api-config";
@@ -71,6 +71,7 @@ export default function ImageManagementPage() {
   const [uploadProgress, setUploadProgress] = useState<{[key: string]: number}>({});
   const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [previewImage, setPreviewImage] = useState<ImageItem | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
@@ -540,7 +541,7 @@ export default function ImageManagementPage() {
                           className="h-7 w-7 p-0"
                           onClick={(e) => {
                             e.stopPropagation();
-                            window.open(image.image_url, '_blank');
+                            setPreviewImage(image);
                           }}
                         >
                           <Eye className="h-3 w-3" />
@@ -616,7 +617,7 @@ export default function ImageManagementPage() {
                         variant="outline"
                         onClick={(e) => {
                           e.stopPropagation();
-                          window.open(image.image_url, '_blank');
+                          setPreviewImage(image);
                         }}
                       >
                         <Eye className="h-4 w-4" />
@@ -876,6 +877,72 @@ export default function ImageManagementPage() {
               )}
             </CardContent>
           </Card>
+        </div>
+      )}
+
+      {/* 图片预览模态框 */}
+      {previewImage && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" onClick={() => setPreviewImage(null)}>
+          <div className="relative max-w-4xl max-h-full" onClick={(e) => e.stopPropagation()}>
+            {/* 关闭按钮 */}
+            <button
+              className="absolute -top-12 right-0 text-white/80 hover:text-white transition-colors z-10"
+              onClick={() => setPreviewImage(null)}
+            >
+              <X className="h-8 w-8" />
+            </button>
+            
+            {/* 图片容器 */}
+            <div className="relative">
+              <img
+                src={previewImage.image_url}
+                alt={previewImage.prompt || "图片预览"}
+                className="max-w-full max-h-[80vh] object-contain rounded-lg"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.style.display = 'none';
+                }}
+              />
+              
+              {/* 图片信息 */}
+              <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm rounded-lg p-3 text-white">
+                <p className="text-sm font-medium truncate">
+                  {previewImage.prompt || "无描述"}
+                </p>
+                <div className="flex items-center justify-between text-xs text-white/80 mt-1">
+                  <span>{previewImage.model_name || "未知模型"}</span>
+                  <span>{formatFileSize(previewImage.file_size)}</span>
+                </div>
+              </div>
+            </div>
+            
+            {/* 操作按钮 */}
+            <div className="flex gap-3 mt-4 justify-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const a = document.createElement('a');
+                  a.href = previewImage.image_url;
+                  a.download = `image-${previewImage.id}.jpg`;
+                  a.click();
+                }}
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                下载
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.open(previewImage.image_url, '_blank')}
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                新标签页打开
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>
