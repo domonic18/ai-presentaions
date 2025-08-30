@@ -8,12 +8,14 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
-  Database,
   Home,
   ImageIcon,
   Key,
+  Search,
   Settings,
+  Upload,
   User,
+  Wand2,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -45,14 +47,24 @@ const navigation = [
     icon: Beaker,
   },
   {
-    name: "文生图测试",
-    href: "/admin/image-test",
-    icon: ImageIcon,
+    name: "图片管理",
+    href: "/admin/image-management",
+    icon: Upload,
   },
   {
-    name: "图片管理测试",
-    href: "/admin/image-management",
-    icon: Database,
+    name: "智能搜索",
+    href: "/admin/image-search",
+    icon: Search,
+  },
+  {
+    name: "生成集成",
+    href: "/admin/image-generation",
+    icon: Wand2,
+  },
+  {
+    name: "生成测试",
+    href: "/admin/image-generation-test",
+    icon: ImageIcon,
   },
   {
     name: "模型配置",
