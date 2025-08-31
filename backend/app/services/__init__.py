@@ -5,7 +5,7 @@ Service模块
 
 # 基础服务
 from .user import UserService
-from .document import BaseDocumentService
+from .document.service import BaseDocumentService
 from .presentation import PresentationService
 from .favorite import FavoriteDocumentService
 from .generation.service import GenerationService

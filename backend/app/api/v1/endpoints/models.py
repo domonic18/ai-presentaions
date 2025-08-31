@@ -8,20 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from urllib.parse import unquote
 
 from app.core.deps import get_current_user
-from app.core.logging import get_logger
 from app.models.user import User
 from app.db.database import get_db
-from app.repositories.ai_model import AIModelRepository
 from app.schemas.ai_model import AIModelCreate, AIModelUpdate, AIModelOut
-from app.models.ai_model import AIModel
-from app.utils.cuid import generate_cuid
-from app.core.config import settings
-from app.utils.crypto import encrypt_string
 from app.services.models.model_test_service import ModelTestService
-from app.services.models.model_service import ModelService
+from app.services.models.handler import ModelHandler
 
 router = APIRouter()
-logger = get_logger(__name__)
 
 
 @router.get("/")
@@ -30,8 +23,11 @@ async def get_available_models_slash(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取可用AI模型列表 - 带尾部斜杠"""
-    service = ModelService()
-    return await service.get_available_models(model_type=model_type, current_user_id=str(current_user.id))
+    handler = ModelHandler()
+    return await handler.handle_get_available_models(
+        model_type=model_type,
+        user_id=str(current_user.id)
+    )
 
 
 @router.get("")
@@ -40,8 +36,11 @@ async def get_available_models_no_slash(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取可用AI模型列表 - 不带尾部斜杠"""
-    service = ModelService()
-    return await service.get_available_models(model_type=model_type, current_user_id=str(current_user.id))
+    handler = ModelHandler()
+    return await handler.handle_get_available_models(
+        model_type=model_type,
+        user_id=str(current_user.id)
+    )
 
 
 @router.get("/defaults")
@@ -49,8 +48,8 @@ async def get_default_models(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取默认模型配置"""
-    service = ModelService()
-    return await service.get_default_models(current_user_id=str(current_user.id))
+    handler = ModelHandler()
+    return await handler.handle_get_default_models(user_id=str(current_user.id))
 
 
 # ==== Admin CRUD ==== #
