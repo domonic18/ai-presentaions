@@ -91,7 +91,7 @@ async def get_presentations(
             request=request,
             result_data={
                 "total_count": result.pagination.total,
-                "returned_count": len(result.presentations)
+                "returned_count": len(result.data)
             }
         )
         
