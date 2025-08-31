@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { API_BASE_URL } from "@/lib/api-config";
 import { useQuery } from "@tanstack/react-query";
-import { getModelsByType } from "@/app/_actions/models/modelActions";
+import { getAvailableModels } from "@/app/_actions/models/modelActions";
 
 interface GenerationStep {
   name: string;
@@ -88,24 +88,48 @@ export default function ImageGenerationPage() {
     isError: modelsError,
     error: modelsErrorDetail,
   } = useQuery({
-    queryKey: ["models", "image"],
-    queryFn: () => getModelsByType("image"),
+    queryKey: ["models", "all"],
+    queryFn: () => getAvailableModels(),
     staleTime: 5 * 60 * 1000, // 5分钟缓存
     retry: 2,
   });
 
-  const imageModels = modelsResponse?.data ?? [];
+  const imageModels = modelsResponse?.data?.image_models ?? [];
   const enabledImageModels = imageModels.filter((model) => model.enabled);
+  const modelDefaults = modelsResponse?.data?.defaults ?? {};
+
+  // 调试日志
+  useEffect(() => {
+    if (modelsResponse) {
+      console.log('Models API Response:', modelsResponse);
+      console.log('Image Models:', imageModels);
+      console.log('Enabled Image Models:', enabledImageModels);
+      console.log('Model Defaults:', modelDefaults);
+    }
+  }, [modelsResponse, imageModels, enabledImageModels, modelDefaults]);
 
   // 设置默认模型
   useEffect(() => {
-    if (enabledImageModels.length > 0 && !generationConfig.model_name) {
-      setGenerationConfig(prev => ({
-        ...prev,
-        model_name: enabledImageModels[0]?.name || "dall-e-3"
-      }));
+    if (modelsResponse?.success && !generationConfig.model_name) {
+      // 优先使用系统默认模型
+      const defaultImageModel = modelDefaults.image_model;
+      if (defaultImageModel && enabledImageModels.some(model => model.name === defaultImageModel)) {
+        setGenerationConfig(prev => ({
+          ...prev,
+          model_name: defaultImageModel
+        }));
+        addLog('info', `使用系统默认模型: ${defaultImageModel}`);
+      } else if (enabledImageModels.length > 0) {
+        // 如果没有系统默认或默认模型未启用，使用第一个可用模型
+        const firstModel = enabledImageModels[0];
+        setGenerationConfig(prev => ({
+          ...prev,
+          model_name: firstModel.name
+        }));
+        addLog('info', `使用第一个可用模型: ${firstModel.name}`);
+      }
     }
-  }, [enabledImageModels, generationConfig.model_name]);
+  }, [modelsResponse, enabledImageModels, modelDefaults, generationConfig.model_name]);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
     const newLog: LogEntry = {
@@ -265,31 +289,6 @@ export default function ImageGenerationPage() {
     }
   };
 
-  const getStepIcon = (status: GenerationStep["status"]) => {
-    switch (status) {
-      case "completed":
-        return <CheckCircle className="h-4 w-4 text-green-500" />;
-      case "processing":
-        return <RefreshCw className="h-4 w-4 text-blue-500 animate-spin" />;
-      case "error":
-        return <AlertCircle className="h-4 w-4 text-red-500" />;
-      default:
-        return <div className="h-4 w-4 rounded-full border-2 border-gray-300" />;
-    }
-  };
-
-  const getStepColor = (status: GenerationStep["status"]) => {
-    switch (status) {
-      case "completed":
-        return "text-green-600 bg-green-50 border-green-200";
-      case "processing":
-        return "text-blue-600 bg-blue-50 border-blue-200";
-      case "error":
-        return "text-red-600 bg-red-50 border-red-200";
-      default:
-        return "text-gray-600 bg-gray-50 border-gray-200";
-    }
-  };
 
   return (
     <div className="flex h-[calc(100vh-6rem)] gap-6">
@@ -299,7 +298,7 @@ export default function ImageGenerationPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">图片生成集成</h1>
-            <p className="text-muted-foreground">完整的文生图工作流程测试</p>
+            <p className="text-muted-foreground">智能图片生成与搜索集成</p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs">
@@ -408,12 +407,24 @@ export default function ImageGenerationPage() {
                     <Label className="text-sm">生成模型</Label>
                     <Select
                       value={generationConfig.model_name}
-                      onValueChange={(value) => 
-                        setGenerationConfig(prev => ({ ...prev, model_name: value }))
-                      }
+                      onValueChange={(value) => {
+                        setGenerationConfig(prev => ({ ...prev, model_name: value }));
+                        addLog('info', `切换生成模型: ${value}`);
+                      }}
                     >
                       <SelectTrigger>
-                        <SelectValue />
+                        <SelectValue placeholder="选择图像模型">
+                          {generationConfig.model_name && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs bg-muted px-2 py-1 rounded">
+                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.provider || 'AI'}
+                              </span>
+                              <span>
+                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.description || generationConfig.model_name}
+                              </span>
+                            </div>
+                          )}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {modelsLoading ? (
@@ -429,7 +440,19 @@ export default function ImageGenerationPage() {
                         ) : (
                           enabledImageModels.map((model) => (
                             <SelectItem key={model.name} value={model.name}>
-                              {model.name} ({model.provider})
+                              <div className="flex w-full items-center justify-between">
+                                <div className="flex flex-col">
+                                  <span className="font-medium">
+                                    {model.description || model.name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {model.name}
+                                  </span>
+                                </div>
+                                <span className="ml-2 text-xs px-2 py-1 bg-muted rounded">
+                                  {model.provider}
+                                </span>
+                              </div>
                             </SelectItem>
                           ))
                         )}
@@ -518,6 +541,26 @@ export default function ImageGenerationPage() {
                   onChange={(e) => setPrompt(e.target.value)}
                   className="min-h-[100px]"
                 />
+                <div className="mt-2">
+                  <Label className="text-xs text-muted-foreground mb-1 block">快速示例：</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      "现代简约的办公室场景，有落地窗、植物和简洁的办公桌",
+                      "未来科技感的城市夜景，霓虹灯光和飞行汽车",
+                      "温馨的家庭客厅，有壁炉、沙发和书架",
+                      "抽象的艺术图案，色彩鲜艳的几何形状"
+                    ].map((sample, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => setPrompt(sample)}
+                        className="text-xs bg-muted hover:bg-muted/80 px-2 py-1 rounded border transition-colors"
+                      >
+                        {sample.length > 20 ? sample.substring(0, 20) + '...' : sample}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
               
               <Button 
@@ -532,42 +575,53 @@ export default function ImageGenerationPage() {
                 )}
                 {loading ? "执行中..." : "开始完整流程"}
               </Button>
-              
-              <div className="text-sm text-muted-foreground space-y-2">
-                <p>✅ 智能搜索优先：{searchConfig.enabled ? '已启用' : '已禁用'}</p>
-                <p>✅ 完整流程：包含搜索、生成、存储、记录全流程</p>
-                <p>✅ 实时进度：可视化每个步骤的执行状态</p>
-              </div>
             </CardContent>
           </Card>
 
-          {/* 流程状态 */}
+          {/* 当前配置 */}
           <Card>
             <CardHeader>
-              <CardTitle>工作流程</CardTitle>
-              <CardDescription>实时显示每个步骤的执行状态</CardDescription>
+              <CardTitle>当前配置</CardTitle>
+              <CardDescription>确认当前生成配置参数</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {steps.map((step, index) => (
-                  <div
-                    key={index}
-                    className={`flex items-center gap-3 p-3 border rounded-lg ${getStepColor(step.status)}`}
-                  >
-                    {getStepIcon(step.status)}
-                    <div className="flex-1">
-                      <div className="font-medium text-sm">{step.name}</div>
-                      {step.message && (
-                        <div className="text-xs opacity-75">{step.message}</div>
-                      )}
+            <CardContent className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-muted-foreground">搜索状态</div>
+                  <div className="font-medium">{searchConfig.enabled ? '已启用' : '已禁用'}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">生成模型</div>
+                  <div className="font-medium">{generationConfig.model_name}</div>
+                </div>
+                {searchConfig.enabled && (
+                  <>
+                    <div>
+                      <div className="text-muted-foreground">匹配阈值</div>
+                      <div className="font-medium">{searchConfig.match_threshold}%</div>
                     </div>
-                    {step.data && (
-                      <Badge variant="outline" className="text-xs">
-                        {Array.isArray(step.data) ? `${step.data.length}项` : "详情"}
-                      </Badge>
-                    )}
-                  </div>
-                ))}
+                    <div>
+                      <div className="text-muted-foreground">置信度</div>
+                      <div className="font-medium">{searchConfig.confidence_threshold}%</div>
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground">搜索数量</div>
+                      <div className="font-medium">{searchConfig.limit}个</div>
+                    </div>
+                  </>
+                )}
+                <div>
+                  <div className="text-muted-foreground">图片尺寸</div>
+                  <div className="font-medium">{generationConfig.width}x{generationConfig.height}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">图片质量</div>
+                  <div className="font-medium">{generationConfig.quality}</div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">图片风格</div>
+                  <div className="font-medium">{generationConfig.style}</div>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -620,35 +674,6 @@ export default function ImageGenerationPage() {
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* 技术说明 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>技术说明</CardTitle>
-            <CardDescription>完整工作流程的技术实现</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-medium mb-2">智能优先策略</h4>
-                <ul className="text-muted-foreground space-y-1">
-                  <li>• 优先搜索COS中已有的相似图片</li>
-                  <li>• 避免重复生成，节省AI调用成本</li>
-                  <li>• 相似度阈值可配置（默认70%）</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-medium mb-2">完整技术栈</h4>
-                <ul className="text-muted-foreground space-y-1">
-                  <li>• 前端：Next.js + React + TypeScript</li>
-                  <li>• 后端：FastAPI + Python</li>
-                  <li>• 存储：腾讯云COS + 预签名URL</li>
-                  <li>• 搜索：腾讯云MetaInsight</li>
-                </ul>
-              </div>
-            </div>
           </CardContent>
         </Card>
       </div>
