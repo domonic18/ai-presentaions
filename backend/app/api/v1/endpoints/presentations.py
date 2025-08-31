@@ -11,6 +11,7 @@ from datetime import datetime
 
 from app.core.deps import get_current_user, get_db
 from app.core.logging import get_logger
+from app.utils.logger_helper import LoggerHelper
 from app.core.config import settings
 from app.models.user import User
 from app.schemas.presentation import (
@@ -46,16 +47,16 @@ async def get_presentations(
     """获取用户的演示文稿列表"""
     presentation_service = PresentationService(db)
     
-    logger.info(
-        message="获取演示文稿列表",
+    # 记录API请求开始
+    start_time = LoggerHelper.log_api_request(
+        operation="获取演示文稿列表",
+        user_id=str(current_user.id),
+        request=request,
         extra_data={
             "page": page,
             "limit": limit,
             "search": search
-        },
-        user_id=str(current_user.id),
-        request_id=getattr(request.state, "request_id", None),
-        operation="presentation_list"
+        }
     )
     
     # 计算skip值
@@ -69,7 +70,8 @@ async def get_presentations(
             search=search
         )
         
-        logger.user_action(
+        # 记录用户行为
+        LoggerHelper.log_user_action(
             action="查看演示文稿列表",
             user_id=str(current_user.id),
             details={
@@ -78,22 +80,38 @@ async def get_presentations(
                 "limit": limit,
                 "search": search
             },
-            request_id=getattr(request.state, "request_id", None)
+            request=request
+        )
+        
+        # 记录API成功响应
+        LoggerHelper.log_api_success(
+            operation="获取演示文稿列表",
+            start_time=start_time,
+            user_id=str(current_user.id),
+            request=request,
+            result_data={
+                "total_count": result.pagination.total,
+                "returned_count": len(result.presentations)
+            }
         )
         
         return result
         
     except Exception as e:
-        logger.error(
-            message="获取演示文稿列表失败",
-            operation="presentation_list_failed",
-            exception=e,
+        # 记录API错误
+        LoggerHelper.log_api_error(
+            operation="获取演示文稿列表",
+            error=e,
+            start_time=start_time,
+            user_id=str(current_user.id),
+            request=request,
             extra_data={
-                "user_id": str(current_user.id),
                 "page": page,
-                "limit": limit
+                "limit": limit,
+                "search": search
             }
         )
+        
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="获取演示文稿列表失败"

@@ -1,5 +1,6 @@
 """
-认证相关的API路由
+认证相关的API路由 - 优化日志版本
+采用LoggerHelper统一日志管理
 """
 
 from datetime import timedelta
@@ -10,13 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.deps import get_db
-from app.core.logging import get_logger
 from app.core.security import create_access_token
 from app.schemas.user import Token, UserCreate, User
 from app.services.user import UserService
+from app.utils.logger_helper import LoggerHelper
 
 router = APIRouter()
-logger = get_logger(__name__)
 
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
@@ -27,42 +27,63 @@ async def register(
 ) -> User:
     """用户注册"""
     user_service = UserService(db)
-    request_id = getattr(request.state, "request_id", None)
     
-    logger.info(
-        message="用户注册请求",
-        extra_data={"email": user_create.email},
-        request_id=request_id,
-        operation="user_register_attempt"
+    # 记录API请求开始
+    start_time = LoggerHelper.log_api_request(
+        operation="用户注册",
+        request=request,
+        extra_data={"email": user_create.email}
     )
     
     try:
         user = await user_service.create(user_create)
         
-        # 记录用户注册成功
-        logger.user_action(
+        # 记录用户行为
+        LoggerHelper.log_user_action(
             action="注册",
             user_id=str(user.id),
-            details={"email": user.email, "name": user.name},  # 改为name字段
-            request_id=request_id
+            details={"email": user.email, "name": user.name},
+            request=request
         )
         
-        logger.info(
-            message="用户注册成功",
-            extra_data={"user_id": str(user.id), "email": user.email},
-            request_id=request_id,
-            operation="user_register_success"
+        # 记录数据操作
+        LoggerHelper.log_data_operation(
+            operation="create",
+            entity_type="user",
+            entity_id=str(user.id),
+            user_id=str(user.id),
+            extra_data={"email": user.email}
+        )
+        
+        # 记录API成功响应
+        LoggerHelper.log_api_success(
+            operation="用户注册",
+            start_time=start_time,
+            user_id=str(user.id),
+            request=request,
+            result_data={"user_id": str(user.id), "email": user.email}
         )
         
         return user
+        
     except ValueError as e:
         error_msg = str(e)
         
-        logger.warning(
-            message="用户注册失败",
-            extra_data={"email": user_create.email, "error": error_msg},
-            request_id=request_id,
-            operation="user_register_failed"
+        # 记录安全事件（注册失败）
+        LoggerHelper.log_security_event(
+            event_type="注册失败",
+            severity="warning",
+            details={"email": user_create.email, "error": error_msg},
+            request=request
+        )
+        
+        # 记录API错误
+        LoggerHelper.log_api_error(
+            operation="用户注册",
+            error=e,
+            start_time=start_time,
+            request=request,
+            extra_data={"email": user_create.email}
         )
         
         if "邮箱" in error_msg:
@@ -75,13 +96,15 @@ async def register(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=error_msg
             ) from e
+            
     except Exception as e:
-        logger.error(
-            message="用户注册系统错误",
-            extra_data={"email": user_create.email},
-            request_id=request_id,
-            operation="user_register_error",
-            exception=e
+        # 记录API错误
+        LoggerHelper.log_api_error(
+            operation="用户注册",
+            error=e,
+            start_time=start_time,
+            request=request,
+            extra_data={"email": user_create.email}
         )
         
         raise HTTPException(
@@ -98,68 +121,95 @@ async def login(
 ) -> Token:
     """用户登录 - 使用OAuth2标准格式"""
     user_service = UserService(db)
-    request_id = getattr(request.state, "request_id", None)
     
-    logger.info(
-        message="用户登录请求",
-        extra_data={"username": form_data.username},
-        request_id=request_id,
-        operation="user_login_attempt"
+    # 记录API请求开始
+    start_time = LoggerHelper.log_api_request(
+        operation="用户登录",
+        request=request,
+        extra_data={"email": form_data.username}
     )
     
-    user = await user_service.authenticate(form_data.username, form_data.password)
-    
-    if not user:
-        logger.warning(
-            message="用户登录失败 - 用户名或密码错误",
-            extra_data={"username": form_data.username},
-            request_id=request_id,
-            operation="user_login_failed"
+    try:
+        # 验证用户凭据
+        user = await user_service.authenticate(
+            email=form_data.username,
+            password=form_data.password
+        )
+        
+        if not user:
+            # 记录安全事件（登录失败）
+            LoggerHelper.log_security_event(
+                event_type="登录失败",
+                severity="warning",
+                details={
+                    "email": form_data.username,
+                    "reason": "用户名或密码错误"
+                },
+                request=request
+            )
+            
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="用户名或密码错误",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        # 创建访问令牌
+        access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
+        access_token = create_access_token(
+            data={"sub": str(user.id)}, expires_delta=access_token_expires
+        )
+        
+        # 记录用户行为
+        LoggerHelper.log_user_action(
+            action="登录",
+            user_id=str(user.id),
+            details={"email": user.email, "login_method": "password"},
+            request=request
+        )
+        
+        # 记录安全事件（登录成功）
+        LoggerHelper.log_security_event(
+            event_type="登录成功",
+            user_id=str(user.id),
+            severity="info",
+            details={"email": user.email},
+            request=request
+        )
+        
+        # 记录API成功响应
+        LoggerHelper.log_api_success(
+            operation="用户登录",
+            start_time=start_time,
+            user_id=str(user.id),
+            request=request,
+            result_data={
+                "user_id": str(user.id),
+                "email": user.email,
+                "token_type": "bearer"
+            }
+        )
+        
+        return Token(
+            access_token=access_token,
+            token_type="bearer",
+            expires_in=settings.access_token_expire_minutes * 60,
+            user=user
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        # 记录API错误
+        LoggerHelper.log_api_error(
+            operation="用户登录",
+            error=e,
+            start_time=start_time,
+            request=request,
+            extra_data={"email": form_data.username}
         )
         
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    if not user_service.is_active(user):
-        logger.warning(
-            message="用户登录失败 - 用户已被禁用",
-            extra_data={"username": form_data.username, "user_id": str(user.id)},
-            request_id=request_id,
-            operation="user_login_inactive"
-        )
-        
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Inactive user",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # 创建访问令牌
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email},
-        expires_delta=access_token_expires
-    )
-    
-    # 记录登录成功
-    logger.user_action(
-        action="登录",
-        user_id=str(user.id),
-        details={"email": user.email},
-        request_id=request_id
-    )
-    
-    logger.info(
-        message="用户登录成功",
-        extra_data={"user_id": str(user.id), "email": user.email},
-        request_id=request_id,
-        operation="user_login_success"
-    )
-    
-    return Token(
-        access_token=access_token,
-        token_type="bearer"
-    ) 
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"登录失败: {str(e)}"
+        ) from e
