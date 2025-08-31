@@ -7,13 +7,13 @@ import pytest
 from unittest.mock import Mock, AsyncMock
 from typing import List, Optional
 
-from app.services.image.base_service import BaseImageService, ImageServiceError
+from app.services.image.management_service import ManagementService, ImageServiceError
 from app.models.image import Image
 
 
 @pytest.mark.unit
 @pytest.mark.image_service
-class TestBaseImageService:
+class TestManagementService:
     """图片服务基类测试"""
     
     def test_image_service_error_creation(self):
@@ -39,7 +39,7 @@ class TestBaseImageService:
         mock_db = Mock()
         
         # 创建一个具体的实现类来测试抽象基类
-        class ConcreteImageService(BaseImageService):
+        class ConcreteImageService(ManagementService):
             async def create_image(self, create_data, user_id):
                 pass
             
@@ -67,7 +67,7 @@ class TestBaseImageService:
     def test_abstract_methods_exist(self):
         """测试抽象方法是否存在"""
         # 验证BaseImageService包含所有预期的抽象方法
-        abstract_methods = BaseImageService.__abstractmethods__
+        abstract_methods = ManagementService.__abstractmethods__
         
         expected_methods = {
             'create_image',
@@ -86,7 +86,7 @@ class TestBaseImageService:
         mock_db = Mock()
         
         with pytest.raises(TypeError):
-            BaseImageService(mock_db)
+            ManagementService(mock_db)
 
 
 @pytest.mark.unit  
@@ -102,7 +102,7 @@ class TestImageServiceImplementation:
     @pytest.fixture
     def image_service(self, mock_db):
         """创建图片服务实例"""
-        class MockImageService(BaseImageService):
+        class MockImageService(ManagementService):
             def __init__(self, db):
                 super().__init__(db)
                 self.storage = Mock()
