@@ -147,15 +147,15 @@ export default function ImageManagementPage() {
       const data = await response.json();
       addLog('info', `上传API响应: ${response.status}`, data);
       
-      if (data.status === "success") {
+      if (response.ok && data.success) {
         addLog('success', '文件上传成功');
         toast.success("图片上传成功");
         setSelectedFiles([]);
         setShowUploadArea(false);
         await loadImages();
       } else {
-        addLog('error', `上传失败: ${data.message}`);
-        toast.error(data.message || "上传失败");
+        addLog('error', `上传失败: ${data.message || data.detail?.message || '未知错误'}`);
+        toast.error(data.message || data.detail?.message || "上传失败");
       }
     } catch (error) {
       addLog('error', '上传网络错误', error);

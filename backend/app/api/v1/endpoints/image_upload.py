@@ -147,14 +147,17 @@ async def batch_upload_images(
     
     # 构建批量上传响应
     batch_response = BatchUploadResponse(
-        successful_uploads=batch_result["successful_uploads"],
-        failed_uploads=batch_result["failed_uploads"],
-        summary=batch_result["summary"]
+        success=batch_result["summary"]["failed"] == 0,  # 所有文件都成功才算成功
+        message=f"批量上传处理完成，成功: {batch_result['summary']['successful']}，失败: {batch_result['summary']['failed']}",
+        total_files=batch_result["summary"]["total"],
+        successful_uploads=batch_result["summary"]["successful"],
+        failed_uploads=batch_result["summary"]["failed"],
+        results=batch_result["successful_uploads"] + batch_result["failed_uploads"]
     )
     
     # 返回标准响应
     return StandardResponse(
         success=True,
-        message=f"批量上传处理完成，成功: {batch_result['summary']['successful']}，失败: {batch_result['summary']['failed']}",
+        message=batch_response.message,
         data=batch_response.model_dump()
     )

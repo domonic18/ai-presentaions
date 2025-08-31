@@ -6,12 +6,11 @@
 import asyncio
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from fastapi import UploadFile
+from fastapi import UploadFile, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.image.upload_service import ImageUploadService
 from app.utils.file_validator import FileValidator
-from app.utils.error_handler import ErrorHandler
 from app.utils.logger_helper import LoggerHelper
 from app.schemas.image_upload import BatchUploadItem
 from app.db.database import AsyncSessionLocal
@@ -72,9 +71,10 @@ class ImageUploadHandler:
             )
             
             if not upload_result["success"]:
-                raise ErrorHandler.handle_service_error(
-                    service_result=upload_result,
-                    operation="图片上传"
+                error_message = upload_result.get('message', '未知错误')
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail=f"图片上传失败: {error_message}"
                 )
             
             # 记录成功日志
@@ -92,13 +92,22 @@ class ImageUploadHandler:
             
             return upload_result
             
+        except HTTPException:
+            raise
         except Exception as e:
-            raise ErrorHandler.handle_upload_error(
-                error=e,
+            # 记录错误日志
+            LoggerHelper.log_api_error(
                 operation="用户图片上传",
+                error=e,
+                start_time=start_time,
                 user_id=user_id,
-                extra_data={"filename": file.filename},
-                start_time=start_time
+                request=None,
+                extra_data={"filename": file.filename}
+            )
+            
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"图片上传失败: {str(e)}"
             )
     
     async def handle_batch_upload(
@@ -234,12 +243,19 @@ class ImageUploadHandler:
             }
             
         except Exception as e:
-            raise ErrorHandler.handle_upload_error(
-                error=e,
+            # 记录错误日志
+            LoggerHelper.log_api_error(
                 operation="批量图片上传",
+                error=e,
+                start_time=start_time,
                 user_id=user_id,
-                extra_data={"file_count": len(files)},
-                start_time=start_time
+                request=None,
+                extra_data={"file_count": len(files)}
+            )
+            
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"批量图片上传失败: {str(e)}"
             )
     
     async def _upload_single_file_with_session(
