@@ -19,7 +19,7 @@ from app.schemas.image_upload import (
     PresignedUrlResponse,
     BatchUploadResponse
 )
-from app.schemas.common import StandardResponse
+from app.schemas.common import StandardResponse, SuccessResponse
 
 router = APIRouter(prefix="/upload", tags=["Image Upload"])
 
@@ -156,8 +156,7 @@ async def batch_upload_images(
     )
     
     # 返回标准响应
-    return StandardResponse(
-        success=True,
+    return SuccessResponse(
         message=batch_response.message,
         data=batch_response.model_dump()
     )

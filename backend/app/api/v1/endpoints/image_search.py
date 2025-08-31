@@ -220,9 +220,9 @@ async def search_similar_images(
         # 创建搜索服务实例
         search_service = ImageSearchService(db)
         
-        # 首先获取参考图片信息
+        # 首先获取参考图片信息（使用COS URL）
         image_service = BaseImageService(db)
-        reference_image = await image_service.get_generated_image_by_id(image_id, current_user.id)
+        reference_image = await image_service.get_image_with_cos_url(image_id, current_user.id)
         
         if not reference_image:
             raise HTTPException(

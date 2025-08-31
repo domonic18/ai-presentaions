@@ -143,22 +143,43 @@ class BaseImageService:
                 detail=f"统计图片数量失败: {str(e)}"
             ) from e
 
-    # 兼容性方法 - 为保持向后兼容
-    async def get_generated_image_by_id(self, image_id: str, user_id: str) -> Optional[Image]:
-        """向后兼容的方法名"""
-        return await self.get_image(image_id, user_id)
+    async def get_image_with_cos_url(self, image_id: str, user_id: str):
+        """获取图片详情，并处理URL（优先使用COS URL）"""
+        from app.schemas.image import ImageResponse
+        image = await self.get_image(image_id, user_id)
+        if not image:
+            return None
+        
+        img_dict = image.to_dict()
+        # 如果有COS存储，使用COS URL替换原始URL
+        if image.cos_key:
+            from app.core.cos import get_cos_config
+            config = get_cos_config()
+            # 直接构建COS公共URL
+            img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{image.cos_key}"
+        
+        return ImageResponse.model_validate(img_dict)
     
-    async def list_generated_images(self, user_id: str, skip: int = 0, limit: int = 20):
-        """向后兼容的方法名，返回带分页信息的结果"""
-        from app.schemas.image import ImageListResponse
+    async def list_images_with_cos_urls(self, user_id: str, skip: int = 0, limit: int = 20):
+        """获取图片列表，并处理URL（优先使用COS URL）"""
+        from app.schemas.image import ImageListResponse, ImageResponse
         images, total = await self.list_images(user_id, skip, limit)
+        
+        # 处理图片URL，优先使用COS URL
+        processed_images = []
+        for img in images:
+            img_dict = img.to_dict()
+            # 如果有COS存储，使用COS URL替换原始URL
+            if img.cos_key:
+                from app.core.cos import get_cos_config
+                config = get_cos_config()
+                # 直接构建COS公共URL
+                img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{img.cos_key}"
+            processed_images.append(ImageResponse.model_validate(img_dict))
+        
         return ImageListResponse(
-            items=[ImageResponse.model_validate(img) for img in images],
+            items=processed_images,
             total=total,
             skip=skip,
             limit=limit
         )
-    
-    async def delete_generated_image(self, image_id: str, user_id: str) -> bool:
-        """向后兼容的方法名"""
-        return await self.delete_image(image_id, user_id)

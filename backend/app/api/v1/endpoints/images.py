@@ -58,8 +58,8 @@ async def list_images(
         # 创建服务实例
         image_service = BaseImageService(db)
         
-        # 获取图片列表
-        result = await image_service.list_generated_images(
+        # 获取图片列表（使用COS URL）
+        result = await image_service.list_images_with_cos_urls(
             user_id=current_user.id,
             skip=skip,
             limit=limit
@@ -187,8 +187,8 @@ async def get_image_access_url(
         # 创建服务实例
         image_service = BaseImageService(db)
         
-        # 获取图片信息
-        image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
+        # 获取图片信息（使用COS URL）
+        image_response = await image_service.get_image_with_cos_url(image_id, current_user.id)
         if not image_response:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -309,8 +309,8 @@ async def get_image_detail(
         # 创建服务实例
         image_service = BaseImageService(db)
         
-        # 获取图片信息
-        image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
+        # 获取图片信息（使用COS URL）
+        image_response = await image_service.get_image_with_cos_url(image_id, current_user.id)
         
         if not image_response:
             raise HTTPException(
