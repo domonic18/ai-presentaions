@@ -10,11 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { 
   RefreshCw, 
-  CheckCircle, 
-  AlertCircle,
   ImageIcon,
   Play,
   Settings,
@@ -74,7 +71,7 @@ export default function ImageGenerationPage() {
   
   // 生成配置
   const [generationConfig, setGenerationConfig] = useState<GenerationConfig>({
-    model_name: "dall-e-3",
+    model_name: "",
     width: 1024,
     height: 1024,
     quality: "standard",
@@ -110,7 +107,7 @@ export default function ImageGenerationPage() {
 
   // 设置默认模型
   useEffect(() => {
-    if (modelsResponse?.success && !generationConfig.model_name) {
+    if (modelsResponse?.success && generationConfig.model_name === "") {
       // 优先使用系统默认模型
       const defaultImageModel = modelDefaults.image_model;
       if (defaultImageModel && enabledImageModels.some(model => model.name === defaultImageModel)) {
@@ -122,14 +119,16 @@ export default function ImageGenerationPage() {
       } else if (enabledImageModels.length > 0) {
         // 如果没有系统默认或默认模型未启用，使用第一个可用模型
         const firstModel = enabledImageModels[0];
-        setGenerationConfig(prev => ({
-          ...prev,
-          model_name: firstModel.name
-        }));
-        addLog('info', `使用第一个可用模型: ${firstModel.name}`);
+        if (firstModel) {
+          setGenerationConfig(prev => ({
+            ...prev,
+            model_name: firstModel.name
+          }));
+          addLog('info', `使用第一个可用模型: ${firstModel.name}`);
+        }
       }
     }
-  }, [modelsResponse, enabledImageModels, modelDefaults, generationConfig.model_name]);
+  }, [modelsResponse, enabledImageModels, modelDefaults]);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
     const newLog: LogEntry = {
@@ -727,82 +726,6 @@ export default function ImageGenerationPage() {
           </CardContent>
         </Card>
 
-        {/* 当前配置卡片 */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">当前配置</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">搜索状态</span>
-              <span className={`font-medium ${searchConfig.enabled ? 'text-green-600' : 'text-red-600'}`}>
-                {searchConfig.enabled ? '已启用' : '已禁用'}
-              </span>
-            </div>
-            {searchConfig.enabled && (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">匹配阈值</span>
-                  <span className="font-medium">{searchConfig.match_threshold}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">置信度</span>
-                  <span className="font-medium">{searchConfig.confidence_threshold}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">搜索数量</span>
-                  <span className="font-medium">{searchConfig.limit}个</span>
-                </div>
-              </>
-            )}
-            <Separator />
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">生成模型</span>
-              <span className="font-medium">{generationConfig.model_name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">图片尺寸</span>
-              <span className="font-medium">{generationConfig.width}×{generationConfig.height}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">图片质量</span>
-              <span className="font-medium">
-                {generationConfig.quality === 'standard' ? '标准' : '高清'}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">图片风格</span>
-              <span className="font-medium">
-                {generationConfig.style === 'vivid' ? '生动' : '自然'}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 操作统计卡片 */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">操作统计</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">日志条数</span>
-              <span className="font-medium">{logs.length}/50</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">成功操作</span>
-              <span className="font-medium text-green-600">
-                {logs.filter(log => log.level === 'success').length}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">错误操作</span>
-              <span className="font-medium text-red-600">
-                {logs.filter(log => log.level === 'error').length}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
