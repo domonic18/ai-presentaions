@@ -3,7 +3,7 @@
 """
 
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db
@@ -14,10 +14,7 @@ from app.schemas.document import (
     BaseDocumentResponse,
     BaseDocumentListResponse
 )
-from app.services.document import BaseDocumentService
-from app.utils.logging_utils import get_logger
-
-logger = get_logger(__name__)
+from app.services.document.handler import DocumentHandler
 router = APIRouter()
 
 
@@ -32,31 +29,15 @@ async def get_documents(
     db: AsyncSession = Depends(get_db)
 ):
     """获取用户的文档列表"""
-    logger.info(f"获取用户文档列表: user_id={current_user.id}, skip={skip}, limit={limit}")
-    
-    service = BaseDocumentService(db)
-    
-    # 将字符串类型转换为枚举类型
-    doc_type_enum = None
-    if document_type:
-        from app.models.document import DocumentType
-        doc_type_enum = DocumentType(document_type)
-    
-    # 调用service方法（暂时不支持search和is_public过滤）
-    documents, total = await service.get_user_documents(
+    handler = DocumentHandler(db)
+    return await handler.handle_get_documents(
         user_id=current_user.id,
-        document_type=doc_type_enum,
         skip=skip,
-        limit=limit
+        limit=limit,
+        document_type=document_type,
+        search=search,
+        is_public=is_public
     )
-    
-    result = BaseDocumentListResponse(
-        documents=documents,
-        total=total
-    )
-    
-    logger.info(f"成功获取文档列表: total={result.total}, count={len(result.documents)}")
-    return result
 
 
 @router.post("/", response_model=BaseDocumentResponse, status_code=201)
@@ -66,13 +47,11 @@ async def create_document(
     db: AsyncSession = Depends(get_db)
 ):
     """创建新的基础文档"""
-    logger.info(f"创建文档: user_id={current_user.id}, title={document_data.title}, type={document_data.type}")
-    
-    service = BaseDocumentService(db)
-    document = await service.create_document(document_data, current_user.id)
-    
-    logger.info(f"成功创建文档: document_id={document.id}")
-    return document
+    handler = DocumentHandler(db)
+    return await handler.handle_create_document(
+        create_data=document_data,
+        user_id=current_user.id
+    )
 
 
 @router.get("/{document_id}", response_model=BaseDocumentResponse)
@@ -82,13 +61,11 @@ async def get_document(
     db: AsyncSession = Depends(get_db)
 ):
     """获取文档详情"""
-    logger.info(f"获取文档详情: document_id={document_id}, user_id={current_user.id}")
-    
-    service = BaseDocumentService(db)
-    document = await service.get_document_by_id(document_id, current_user.id)
-    
-    logger.info(f"成功获取文档详情: document_id={document.id}")
-    return document
+    handler = DocumentHandler(db)
+    return await handler.handle_get_document_by_id(
+        document_id=document_id,
+        user_id=current_user.id
+    )
 
 
 @router.put("/{document_id}", response_model=BaseDocumentResponse)
@@ -99,13 +76,12 @@ async def update_document(
     db: AsyncSession = Depends(get_db)
 ):
     """更新文档信息"""
-    logger.info(f"更新文档: document_id={document_id}, user_id={current_user.id}")
-    
-    service = BaseDocumentService(db)
-    document = await service.update_document(document_id, update_data, current_user.id)
-    
-    logger.info(f"成功更新文档: document_id={document.id}")
-    return document
+    handler = DocumentHandler(db)
+    return await handler.handle_update_document(
+        document_id=document_id,
+        update_data=update_data,
+        user_id=current_user.id
+    )
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -115,12 +91,11 @@ async def delete_document(
     db: AsyncSession = Depends(get_db)
 ):
     """删除文档"""
-    logger.info(f"删除文档: document_id={document_id}, user_id={current_user.id}")
-    
-    service = BaseDocumentService(db)
-    await service.delete_document(document_id, current_user.id)
-    
-    logger.info(f"成功删除文档: document_id={document_id}")
+    handler = DocumentHandler(db)
+    await handler.handle_delete_document(
+        document_id=document_id,
+        user_id=current_user.id
+    )
 
 
 @router.get("/public/list", response_model=BaseDocumentListResponse)
@@ -132,30 +107,13 @@ async def get_public_documents(
     db: AsyncSession = Depends(get_db)
 ):
     """获取公开文档列表（无需认证）"""
-    logger.info(f"获取公开文档列表: skip={skip}, limit={limit}")
-    
-    service = BaseDocumentService(db)
-    
-    # 将字符串类型转换为枚举类型
-    doc_type_enum = None
-    if document_type:
-        from app.models.document import DocumentType
-        doc_type_enum = DocumentType(document_type)
-    
-    # 调用service方法（暂时不支持search过滤）
-    documents, total = await service.get_public_documents(
-        document_type=doc_type_enum,
+    handler = DocumentHandler(db)
+    return await handler.handle_get_public_documents(
         skip=skip,
-        limit=limit
+        limit=limit,
+        document_type=document_type,
+        search=search
     )
-    
-    result = BaseDocumentListResponse(
-        documents=documents,
-        total=total
-    )
-    
-    logger.info(f"成功获取公开文档列表: total={result.total}, count={len(result.documents)}")
-    return result
 
 
 # 收藏相关的子路由
