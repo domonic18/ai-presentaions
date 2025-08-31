@@ -79,7 +79,7 @@ async def search_images(
             query=request.prompt,
             user_id=current_user.id,
             limit=request.limit,
-            match_threshold=70
+            match_threshold=request.match_threshold
         )
         
         # 从服务返回的结果中提取图片列表

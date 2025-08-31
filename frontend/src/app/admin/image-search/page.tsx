@@ -80,10 +80,15 @@ export default function ImageSearchPage() {
 
     try {
       setLoading(true);
-      addLog('info', '开始图片搜索', { searchMode, query: searchQuery, threshold: matchThreshold });
+      addLog('info', '开始图片搜索', { 
+        searchMode, 
+        query: searchQuery, 
+        threshold: matchThreshold,
+        limit: limit 
+      });
       
-      let requestBody;
-      let endpoint;
+      let requestBody: string | FormData;
+      let endpoint: string;
       
       if (searchMode === 'text') {
         endpoint = `${API_BASE_URL}/api/v1/images/search/`;
@@ -96,11 +101,23 @@ export default function ImageSearchPage() {
         // 以图搜图模式
         endpoint = `${API_BASE_URL}/api/v1/images/search/similar`;
         const formData = new FormData();
-        formData.append("image", selectedFiles[0]);
+        if (selectedFiles[0]) {
+          formData.append("image", selectedFiles[0]);
+        }
         formData.append("limit", limit.toString());
         formData.append("similarity_threshold", (matchThreshold / 100).toString());
         requestBody = formData;
       }
+
+      addLog('info', '发送搜索请求', {
+        endpoint,
+        searchMode,
+        requestPayload: searchMode === 'text' ? JSON.parse(requestBody as string) : {
+          image: selectedFiles[0]?.name,
+          limit: limit.toString(),
+          similarity_threshold: (matchThreshold / 100).toString()
+        }
+      });
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -304,17 +321,25 @@ export default function ImageSearchPage() {
               <div className="space-y-4 pt-4 border-t">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label>匹配阈值 ({matchThreshold}%)</Label>
+                    <Label>匹配精度 ({matchThreshold}%)</Label>
                     <Slider
                       value={[matchThreshold]}
                       onValueChange={([value]) => setMatchThreshold(value || 70)}
                       min={50}
                       max={100}
-                      step={5}
+                      step={1}
                     />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      值越高，匹配越精确但结果越少
-                    </p>
+                    <div className="text-xs text-muted-foreground mt-2 bg-blue-50 p-3 rounded border">
+                      <div className="font-medium mb-2">🎯 匹配精度说明：</div>
+                      <div className="space-y-1">
+                        <div><strong>文本搜索</strong>：控制语义理解的严格程度</div>
+                        <div><strong>以图搜图</strong>：控制视觉相似度的严格程度</div>
+                        <div className="text-amber-700 mt-2">
+                          ⚡ <strong>精度越高</strong>，匹配越精确但结果越少<br/>
+                          📊 <strong>精度较低</strong>，结果更丰富但可能不够精确
+                        </div>
+                      </div>
+                    </div>
                   </div>
                   <div>
                     <Label>返回数量</Label>
@@ -527,13 +552,19 @@ export default function ImageSearchPage() {
               <span className="font-medium">{results.length} 张</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">匹配阈值</span>
+              <span className="text-muted-foreground">匹配精度</span>
               <span className="font-medium">{matchThreshold}%</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">搜索模式</span>
               <span className="font-medium">
                 {searchMode === 'text' ? '文本搜索' : '以图搜图'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">内部阈值</span>
+              <span className="font-medium text-xs">
+                {searchMode === 'text' ? `${matchThreshold}` : `${(matchThreshold/100).toFixed(2)}`}
               </span>
             </div>
           </CardContent>

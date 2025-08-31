@@ -13,7 +13,7 @@ class ImageSearchRequest(BaseModel):
     model_name: Optional[str] = Field(None, description="指定模型名称")
     user_id: Optional[str] = Field(None, description="用户ID（用于用户隔离）")
     limit: int = Field(10, ge=1, le=100, description="返回结果数量限制")
-    similarity_threshold: float = Field(0.7, ge=0.0, le=1.0, description="相似度阈值")
+    match_threshold: int = Field(70, ge=50, le=100, description="匹配精度阈值（百分比，适用于所有搜索类型）")
     
     class Config:
         from_attributes = True

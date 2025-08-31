@@ -50,6 +50,7 @@ class ImageSearchService:
                     "query": query[:100],
                     "limit": limit,
                     "match_threshold": match_threshold,
+                    "confidence_threshold": match_threshold / 100.0,
                     "user_id": user_id
                 },
                 user_id=user_id,
@@ -60,7 +61,8 @@ class ImageSearchService:
             search_results = await self.search_provider.search(
                 query=query,
                 user_id=user_id,
-                limit=limit
+                limit=limit,
+                confidence_threshold=match_threshold / 100.0
             )
             
             # 处理搜索结果，生成访问URL
@@ -181,6 +183,7 @@ class ImageSearchService:
                     "image_id": image_id,
                     "limit": limit,
                     "match_threshold": match_threshold,
+                    "confidence_threshold": match_threshold / 100.0,
                     "user_id": user_id
                 },
                 user_id=user_id,
