@@ -402,7 +402,7 @@ async def delete_image(
         image_service = BaseImageService(db)
         
         # 首先获取图片信息以验证所有权
-        image_response = await image_service.get_generated_image_by_id(image_id, current_user.id)
+        image_response = await image_service.get_image_with_cos_url(image_id, current_user.id)
         
         if not image_response:
             raise HTTPException(
@@ -415,7 +415,7 @@ async def delete_image(
             )
         
         # 删除图片（包括COS存储和数据库记录）
-        success = await image_service.delete_generated_image(image_id, current_user.id)
+        success = await image_service.delete_image(image_id, current_user.id)
         
         if not success:
             raise HTTPException(
