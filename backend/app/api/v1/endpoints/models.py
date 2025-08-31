@@ -1,5 +1,6 @@
 """
 AI模型配置相关的API路由
+采用薄路由、重服务的架构设计
 """
 
 from typing import Dict, Any, Optional
@@ -8,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from urllib.parse import unquote
 
 from app.core.deps import get_current_user
+from app.core.logging import get_logger
 from app.models.user import User
 from app.db.database import get_db
 from app.schemas.ai_model import AIModelCreate, AIModelUpdate, AIModelOut
-from app.services.models.model_test_service import ModelTestService
 from app.services.models.handler import ModelHandler
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 
 @router.get("/")
@@ -60,11 +62,17 @@ async def list_models(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """获取模型列表（管理员）"""
     # 简单的管理员校验
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
-    service = ModelService()
-    return await service.list_models(db, model_type)
+    
+    handler = ModelHandler()
+    return await handler.handle_list_models(
+        model_type=model_type,
+        user_id=str(current_user.id),
+        db=db
+    )
 
 
 @router.post("/admin", response_model=AIModelOut)
@@ -73,11 +81,17 @@ async def create_model(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """创建模型（管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
-    service = ModelService()
+    
+    handler = ModelHandler()
     try:
-        return await service.create_model(db, payload)
+        return await handler.handle_create_model(
+            payload=payload,
+            user_id=str(current_user.id),
+            db=db
+        )
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -88,25 +102,19 @@ async def get_model(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """获取单个模型信息"""
+    """获取单个模型信息（管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     
     # 解码 URL 编码的模型名称
     decoded_name = unquote(name)
-    logger.info(
-        message="获取模型信息",
-        extra_data={"original_name": name, "decoded_name": decoded_name},
+    
+    handler = ModelHandler()
+    return await handler.handle_get_model_by_name(
+        model_name=decoded_name,
         user_id=str(current_user.id),
-        operation="get_model"
+        db=db
     )
-    
-    service = ModelService()
-    model = await service.get_model_by_name(db, decoded_name)
-    if not model:
-        raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
-    
-    return model
 
 
 @router.put("/admin/{name:path}", response_model=AIModelOut)
@@ -116,23 +124,20 @@ async def update_model(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """更新模型（管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     
     # 解码 URL 编码的模型名称
     decoded_name = unquote(name)
-    logger.info(
-        message="更新模型",
-        extra_data={"original_name": name, "decoded_name": decoded_name},
-        user_id=str(current_user.id),
-        operation="update_model"
-    )
     
-    service = ModelService()
-    updated = await service.update_model(db, decoded_name, payload)
-    if not updated:
-        raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
-    return updated
+    handler = ModelHandler()
+    return await handler.handle_update_model(
+        model_name=decoded_name,
+        payload=payload,
+        user_id=str(current_user.id),
+        db=db
+    )
 
 
 @router.delete("/admin/{name:path}")
@@ -141,20 +146,19 @@ async def delete_model(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """删除模型（管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     
     # 解码 URL 编码的模型名称
     decoded_name = unquote(name)
-    logger.info(
-        message="删除模型",
-        extra_data={"original_name": name, "decoded_name": decoded_name},
-        user_id=str(current_user.id),
-        operation="delete_model"
-    )
     
-    service = ModelService()
-    await service.delete_model(db, decoded_name)
+    handler = ModelHandler()
+    await handler.handle_delete_model(
+        model_name=decoded_name,
+        user_id=str(current_user.id),
+        db=db
+    )
     return {"success": True}
 
 
@@ -164,53 +168,19 @@ async def test_model(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """测试模型是否可用"""
+    """测试模型是否可用（管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     
     # 解码 URL 编码的模型名称
     decoded_name = unquote(name)
-    logger.info(
-        message="测试模型",
-        extra_data={"original_name": name, "decoded_name": decoded_name},
-        user_id=str(current_user.id),
-        operation="test_model"
-    )
     
-    try:
-        # 获取模型配置
-        service = ModelService()
-        model = await service.get_model_by_name(db, decoded_name)
-        if not model:
-            raise HTTPException(status_code=404, detail=f"模型不存在: {decoded_name}")
-        
-        if not model.enabled:
-            raise HTTPException(status_code=400, detail="模型已禁用，无法测试")
-        
-        # 委托给测试服务
-        test_service = ModelTestService()
-        test_result = await test_service.test_saved_model(model)
-        
-        return {
-            "success": bool(test_result.get("test_successful", True)) if isinstance(test_result, dict) else True,
-            "message": "模型测试成功" if bool(test_result.get("test_successful", True)) else "模型测试未通过",
-            "model_name": model.name,
-            "model_type": model.model_type,
-            "base_url": getattr(model, "base_url", None),
-            "test_result": test_result,
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(
-            message="模型测试失败",
-            extra_data={"model_name": decoded_name, "error": str(e)},
-            user_id=str(current_user.id),
-            operation="test_model_failed",
-            exception=e
-        )
-        raise HTTPException(status_code=500, detail=f"模型测试失败: {str(e)}")
+    handler = ModelHandler()
+    return await handler.handle_test_model(
+        model_name=decoded_name,
+        user_id=str(current_user.id),
+        db=db
+    )
 
 
 @router.post("/test")
@@ -218,55 +188,12 @@ async def test_model_config(
     payload: dict = Body(...),
     current_user: User = Depends(get_current_user),
 ):
-    """测试模型配置是否可用（用于新增模型时的测试）"""
+    """测试模型配置是否可用（用于新增模型时的测试，管理员）"""
     if not (getattr(current_user, "role", "USER") == "ADMIN" or getattr(current_user, "is_superuser", False)):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     
-    try:
-        # 验证必要的字段
-        required_fields = ["model_type", "provider", "base_url"]
-        for field in required_fields:
-            if not payload.get(field):
-                raise HTTPException(status_code=400, detail=f"缺少必要字段: {field}")
-        
-        model_type = payload["model_type"]
-        provider = payload["provider"]
-        base_url = payload["base_url"]
-        
-        logger.info(
-            message="测试模型配置",
-            extra_data={"model_type": model_type, "provider": provider, "base_url": base_url},
-            user_id=str(current_user.id),
-            operation="test_model_config"
-        )
-        
-        # 将API密钥添加到payload中
-        api_key = payload.get("api_key")
-        if not api_key:
-            raise HTTPException(status_code=400, detail="缺少API密钥")
-        payload["api_key"] = api_key
-        
-        # 委托给服务
-        service = ModelTestService()
-        test_result = await service.test_config(payload)
-        
-        return {
-            "success": bool(test_result.get("test_successful", True)) if isinstance(test_result, dict) else True,
-            "message": "模型配置测试成功" if bool(test_result.get("test_successful", True)) else "模型配置测试未通过",
-            "model_type": model_type,
-            "provider": provider,
-            "base_url": base_url,
-            "test_result": test_result,
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(
-            message="模型配置测试失败",
-            extra_data={"payload": payload, "error": str(e)},
-            user_id=str(current_user.id),
-            operation="test_model_config_failed",
-            exception=e
-        )
-        raise HTTPException(status_code=500, detail=f"模型配置测试失败: {str(e)}")
+    handler = ModelHandler()
+    return await handler.handle_test_model_config(
+        payload=payload,
+        user_id=str(current_user.id)
+    )

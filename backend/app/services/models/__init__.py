@@ -1,5 +1,5 @@
-from .model_service import ModelService
-from .model_test_service import ModelTestService
+from .service import ModelService
+from .test_service import ModelTestService
 
 __all__ = [
 	"ModelService",
