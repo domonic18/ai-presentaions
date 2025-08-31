@@ -35,6 +35,8 @@ import {
   RefreshCw,
   Trash2,
   Wand2,
+  Settings,
+  History,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -49,11 +51,33 @@ interface GeneratedImage {
   error?: string;
 }
 
+interface LogEntry {
+  timestamp: string;
+  level: 'info' | 'success' | 'warning' | 'error';
+  message: string;
+  details?: any;
+}
+
 export default function ImageTestPage() {
   const [prompt, setPrompt] = useState("");
   const [selectedModel, setSelectedModel] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [imageSize, setImageSize] = useState("1024x1024");
+  const [imageQuality, setImageQuality] = useState("standard");
+  const [imageStyle, setImageStyle] = useState("vivid");
+
+  const addLog = (level: LogEntry['level'], message: string, details?: any) => {
+    const newLog: LogEntry = {
+      timestamp: new Date().toLocaleTimeString(),
+      level,
+      message,
+      details
+    };
+    setLogs(prev => [newLog, ...prev.slice(0, 49)]);
+  };
 
   // 获取图像模型列表
   const {
@@ -77,6 +101,7 @@ export default function ImageTestPage() {
       const firstModel = enabledImageModels[0];
       if (firstModel) {
         setSelectedModel(firstModel.name);
+        addLog('info', `默认选择模型: ${firstModel.name}`);
       }
     }
   }, [enabledImageModels, selectedModel]);
@@ -105,14 +130,17 @@ export default function ImageTestPage() {
 
     setGeneratedImages((prev) => [newImage, ...prev]);
     setIsGenerating(true);
+    
+    addLog('info', '开始生成图像', { 
+      prompt: prompt.trim(), 
+      model: selectedModel,
+      size: imageSize,
+      quality: imageQuality,
+      style: imageStyle,
+      advanced_settings: showAdvanced
+    });
 
     try {
-      console.log("🔍 [DEBUG] 开始生成图像", {
-        prompt: prompt.trim(),
-        model: selectedModel,
-        imageId,
-      });
-
       const result = await generateImageDirectAction(
         prompt.trim(),
         selectedModel as
@@ -121,8 +149,6 @@ export default function ImageTestPage() {
           | "midjourney"
           | "stable-diffusion"
       );
-
-      console.log("🔍 [DEBUG] 图像生成结果", result);
 
       if (result.success && result.image && "url" in result.image) {
         setGeneratedImages((prev) =>
@@ -136,6 +162,7 @@ export default function ImageTestPage() {
               : img
           )
         );
+        addLog('success', '图像生成成功');
         toast.success("图像生成成功！");
       } else {
         setGeneratedImages((prev) =>
@@ -145,21 +172,23 @@ export default function ImageTestPage() {
               : img
           )
         );
+        addLog('error', `图像生成失败: ${result.error}`);
         toast.error(result.error ?? "图像生成失败");
       }
     } catch (error) {
-      console.error("❌ [ERROR] 图像生成错误:", error);
+      const errorMessage = error instanceof Error ? error.message : "生成失败";
       setGeneratedImages((prev) =>
         prev.map((img) =>
           img.id === imageId
             ? {
                 ...img,
                 status: "error",
-                error: error instanceof Error ? error.message : "生成失败",
+                error: errorMessage,
               }
             : img
         )
       );
+      addLog('error', `图像生成错误: ${errorMessage}`);
       toast.error("图像生成失败");
     } finally {
       setIsGenerating(false);
@@ -170,8 +199,10 @@ export default function ImageTestPage() {
   const handleCopyPrompt = async (prompt: string) => {
     try {
       await navigator.clipboard.writeText(prompt);
+      addLog('success', '提示词已复制到剪贴板');
       toast.success("提示词已复制到剪贴板");
     } catch (error) {
+      addLog('error', '复制提示词失败');
       toast.error("复制失败");
     }
   };
@@ -184,41 +215,55 @@ export default function ImageTestPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    addLog('success', '图像下载已开始');
     toast.success("图像下载已开始");
   };
 
   // 删除图像
   const handleDeleteImage = (imageId: string) => {
     setGeneratedImages((prev) => prev.filter((img) => img.id !== imageId));
+    addLog('info', '图像已删除');
     toast.success("图像已删除");
   };
 
   // 清空所有图像
   const handleClearAll = () => {
     setGeneratedImages([]);
+    addLog('info', '已清空所有图像');
     toast.success("已清空所有图像");
   };
 
+  const getLogColor = (level: LogEntry['level']) => {
+    switch (level) {
+      case 'success': return 'text-green-600';
+      case 'error': return 'text-red-600';
+      case 'warning': return 'text-yellow-600';
+      default: return 'text-gray-600';
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">文生图直接测试</h1>
-          <p className="text-muted-foreground">直接测试AI模型图像生成能力，不包含COS检索和存储</p>
+    <div className="flex h-[calc(100vh-6rem)] gap-6">
+      {/* 主内容区域 */}
+      <div className="flex-1 space-y-6">
+        {/* 页面标题 */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">文生图直接测试</h1>
+            <p className="text-muted-foreground">直接测试AI模型图像生成能力，不包含COS检索和存储</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="text-xs">
+              {enabledImageModels.length} 个可用模型
+            </Badge>
+            {generatedImages.length > 0 && (
+              <Button variant="outline" size="sm" onClick={handleClearAll}>
+                <Trash2 className="h-4 w-4 mr-2" />
+                清空所有
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs">
-            {enabledImageModels.length} 个可用模型
-          </Badge>
-          {generatedImages.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleClearAll}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              清空所有
-            </Button>
-          )}
-        </div>
-      </div>
 
       {/* 图像生成控制面板 */}
       <Card>
@@ -303,6 +348,78 @@ export default function ImageTestPage() {
             </div>
           </div>
 
+          {/* 高级参数设置 */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm font-medium">高级参数设置</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+              >
+                <Settings className="h-4 w-4 mr-2" />
+                {showAdvanced ? '隐藏参数' : '显示参数'}
+              </Button>
+            </div>
+
+            {showAdvanced && (
+              <div className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="image-size">图像尺寸</Label>
+                    <Select value={imageSize} onValueChange={setImageSize}>
+                      <SelectTrigger id="image-size">
+                        <SelectValue placeholder="选择尺寸" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="256x256">256×256 (小)</SelectItem>
+                        <SelectItem value="512x512">512×512 (中)</SelectItem>
+                        <SelectItem value="1024x1024">1024×1024 (大)</SelectItem>
+                        <SelectItem value="1792x1024">1792×1024 (宽屏)</SelectItem>
+                        <SelectItem value="1024x1792">1024×1792 (竖屏)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="image-quality">图像质量</Label>
+                    <Select value={imageQuality} onValueChange={setImageQuality}>
+                      <SelectTrigger id="image-quality">
+                        <SelectValue placeholder="选择质量" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="standard">标准质量</SelectItem>
+                        <SelectItem value="hd">高清质量</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="image-style">图像风格</Label>
+                    <Select value={imageStyle} onValueChange={setImageStyle}>
+                      <SelectTrigger id="image-style">
+                        <SelectValue placeholder="选择风格" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="vivid">生动风格</SelectItem>
+                        <SelectItem value="natural">自然风格</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="text-xs text-muted-foreground bg-blue-50 p-3 rounded border">
+                  <div className="font-medium mb-1">参数说明：</div>
+                  <ul className="space-y-1">
+                    <li>• <strong>图像尺寸</strong>：影响生成图片的分辨率和宽高比</li>
+                    <li>• <strong>图像质量</strong>：标准质量生成更快，高清质量细节更丰富</li>
+                    <li>• <strong>图像风格</strong>：生动风格色彩鲜艳，自然风格更接近真实</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* 生成按钮 */}
           <div className="flex items-center gap-4">
             <Button
@@ -366,20 +483,20 @@ export default function ImageTestPage() {
         </CardContent>
       </Card>
 
-      {/* 生成历史 */}
-      {generatedImages.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              生成历史
-            </CardTitle>
-            <CardDescription>
-              已生成 {generatedImages.length} 张图像
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* 生成历史 */}
+        {generatedImages.length > 0 && (
+          <Card className="flex-1">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                生成历史
+              </CardTitle>
+              <CardDescription>
+                已生成 {generatedImages.length} 张图像
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex-1 overflow-auto">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {generatedImages.map((image) => (
                 <Card key={image.id} className="overflow-hidden">
                   <div className="aspect-square bg-muted flex items-center justify-center relative">
@@ -478,11 +595,11 @@ export default function ImageTestPage() {
                     </div>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
       {/* 调试信息 */}
       <Card>
@@ -569,6 +686,119 @@ export default function ImageTestPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
+
+      {/* 右侧日志面板 */}
+      <div className="w-80 space-y-4">
+        <Card className="h-full">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="h-4 w-4" />
+              生成日志
+            </CardTitle>
+            <CardDescription>实时显示图片生成操作记录</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-auto p-0">
+            <div className="space-y-1 p-4">
+              {logs.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  暂无生成记录
+                </p>
+              ) : (
+                logs.map((log, index) => (
+                  <div 
+                    key={index} 
+                    className="text-xs border-l-2 pl-3 py-2" 
+                    style={{ 
+                      borderLeftColor: log.level === 'success' ? '#10b981' : 
+                                       log.level === 'error' ? '#ef4444' : 
+                                       log.level === 'warning' ? '#f59e0b' : '#6b7280' 
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">{log.timestamp}</span>
+                      <span className={`font-medium ${getLogColor(log.level)}`}>
+                        {log.level.toUpperCase()}
+                      </span>
+                    </div>
+                    <p className="mt-1">{log.message}</p>
+                    {log.details && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-muted-foreground">详情</summary>
+                        <pre className="mt-1 text-xs bg-muted p-2 rounded overflow-auto">
+                          {JSON.stringify(log.details, null, 2)}
+                        </pre>
+                      </details>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 生成参数卡片 */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">当前参数</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">模型</span>
+              <span className="font-medium">{selectedModel || "未选择"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">尺寸</span>
+              <span className="font-medium">{imageSize}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">质量</span>
+              <span className="font-medium">
+                {imageQuality === 'standard' ? '标准' : '高清'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">风格</span>
+              <span className="font-medium">
+                {imageStyle === 'vivid' ? '生动' : '自然'}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 生成统计卡片 */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">生成统计</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">总数</span>
+              <span className="font-medium">{generatedImages.length} 张</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">成功</span>
+              <span className="font-medium text-green-600">
+                {generatedImages.filter(img => img.status === 'success').length} 张
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">失败</span>
+              <span className="font-medium text-red-600">
+                {generatedImages.filter(img => img.status === 'error').length} 张
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">成功率</span>
+              <span className="font-medium text-blue-600">
+                {generatedImages.length > 0 
+                  ? Math.round((generatedImages.filter(img => img.status === 'success').length / generatedImages.length) * 100)
+                  : 0}%
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
