@@ -45,21 +45,42 @@ class ImageGenerationService:
                 message="开始生成图片",
                 extra_data={
                     "prompt": request.prompt[:100],
-                    "model": request.model_name
+                    "model": request.model_name,
+                    "search_enabled": request.search_enabled
                 },
                 user_id=user_id,
                 operation="generate_image_start"
             )
             
-            # 第一步：智能检索已存在的图片
-            search_results = await self.search_provider.search(
-                query=request.prompt,
-                user_id=user_id,
-                limit=3
-            )
+            # 第一步：根据配置决定是否进行智能检索
+            existing_images = []
+            if request.search_enabled:
+                logger.info(
+                    message="启用智能搜索，开始检索已存在的图片",
+                    extra_data={
+                        "match_threshold": request.match_threshold,
+                        "confidence_threshold": request.confidence_threshold,
+                        "search_limit": request.search_limit
+                    },
+                    user_id=user_id,
+                    operation="generate_image_search_start"
+                )
+                
+                search_results = await self.search_provider.search(
+                    query=request.prompt,
+                    user_id=user_id,
+                    limit=request.search_limit or 3,
+                    confidence_threshold=(request.confidence_threshold or 50) / 100.0
+                )
+            else:
+                logger.info(
+                    message="智能搜索已禁用，直接跳过搜索步骤",
+                    user_id=user_id,
+                    operation="generate_image_search_skipped"
+                )
+                search_results = []
             
             # 转换搜索结果格式
-            existing_images = []
             for result in search_results:
                 image = await self.repository.get_image_by_id(result.image_id)
                 if image:
@@ -76,7 +97,7 @@ class ImageGenerationService:
                         "confidence": result.confidence
                     })
             
-            if existing_images:
+            if existing_images and request.search_enabled:
                 # 找到匹配的图片，直接返回
                 best_match = existing_images[0]
                 logger.info(
@@ -119,7 +140,16 @@ class ImageGenerationService:
                     message=f"找到匹配的图片，匹配类型: {best_match['match_type']}"
                 )
             
-            # 第二步：没有找到匹配的图片，调用AI生成
+            # 第二步：没有找到匹配的图片或搜索被禁用，调用AI生成
+            logger.info(
+                message="未找到匹配图片或搜索被禁用，开始AI生成新图片",
+                extra_data={
+                    "search_enabled": request.search_enabled,
+                    "found_images": len(existing_images)
+                },
+                user_id=user_id,
+                operation="generate_image_fallback_to_ai"
+            )
             return await self._generate_new_image(request, user_id, with_cos=True)
                 
         except HTTPException:

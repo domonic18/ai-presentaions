@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   RefreshCw, 
   CheckCircle, 
@@ -22,6 +23,8 @@ import {
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { API_BASE_URL } from "@/lib/api-config";
+import { useQuery } from "@tanstack/react-query";
+import { getModelsByType } from "@/app/_actions/models/modelActions";
 
 interface GenerationStep {
   name: string;
@@ -77,6 +80,32 @@ export default function ImageGenerationPage() {
     quality: "standard",
     style: "vivid"
   });
+
+  // 获取图像模型列表
+  const {
+    data: modelsResponse,
+    isLoading: modelsLoading,
+    isError: modelsError,
+    error: modelsErrorDetail,
+  } = useQuery({
+    queryKey: ["models", "image"],
+    queryFn: () => getModelsByType("image"),
+    staleTime: 5 * 60 * 1000, // 5分钟缓存
+    retry: 2,
+  });
+
+  const imageModels = modelsResponse?.data ?? [];
+  const enabledImageModels = imageModels.filter((model) => model.enabled);
+
+  // 设置默认模型
+  useEffect(() => {
+    if (enabledImageModels.length > 0 && !generationConfig.model_name) {
+      setGenerationConfig(prev => ({
+        ...prev,
+        model_name: enabledImageModels[0]?.name || "dall-e-3"
+      }));
+    }
+  }, [enabledImageModels, generationConfig.model_name]);
 
   const addLog = (level: LogEntry['level'], message: string, details?: any) => {
     const newLog: LogEntry = {
@@ -387,8 +416,23 @@ export default function ImageGenerationPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="dall-e-3">DALL-E 3</SelectItem>
-                        <SelectItem value="dall-e-2">DALL-E 2</SelectItem>
+                        {modelsLoading ? (
+                          <div className="p-2 text-sm text-muted-foreground">加载模型中...</div>
+                        ) : modelsError ? (
+                          <div className="p-2 text-sm text-destructive">
+                            加载模型失败: {modelsErrorDetail?.message || '未知错误'}
+                          </div>
+                        ) : enabledImageModels.length === 0 ? (
+                          <div className="p-2 text-sm text-muted-foreground">
+                            暂无可用模型，请通过管理界面配置
+                          </div>
+                        ) : (
+                          enabledImageModels.map((model) => (
+                            <SelectItem key={model.name} value={model.name}>
+                              {model.name} ({model.provider})
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
                   </div>

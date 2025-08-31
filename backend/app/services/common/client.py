@@ -61,21 +61,6 @@ class BaseAIClient:
         self.text_models = []
         self.image_models = []
         
-        self.default_text_model = self.text_models[0] if self.text_models else None
-        self.default_image_model = self.image_models[0] if self.image_models else None
-        
-        # 添加调试日志
-        logger.info(
-            message="AI模型配置加载完成",
-            extra_data={
-                "text_models_count": len(self.text_models),
-                "text_models": [model.name for model in self.text_models],
-                "default_text_model": self.default_text_model.name if self.default_text_model else None,
-                "image_models_count": len(self.image_models),
-                "default_image_model": self.default_image_model.name if self.default_image_model else None
-            },
-            operation="ai_models_config_loaded"
-        )
         # 从数据库读取配置（唯一数据源）: 在有事件循环时用同步查询回退
         try:
             import asyncio
@@ -132,6 +117,25 @@ class BaseAIClient:
             if image_models:
                 self.image_models = image_models
                 self.default_image_model = image_models[0]
+            
+            # 最终设置默认值并记录日志
+            self.default_text_model = self.text_models[0] if self.text_models else None
+            self.default_image_model = self.image_models[0] if self.image_models else None
+            
+            # 添加调试日志
+            logger.info(
+                message="AI模型配置加载完成",
+                extra_data={
+                    "text_models_count": len(self.text_models),
+                    "text_models": [model.name for model in self.text_models],
+                    "default_text_model": self.default_text_model.name if self.default_text_model else None,
+                    "image_models_count": len(self.image_models),
+                    "image_models": [model.name for model in self.image_models],
+                    "default_image_model": self.default_image_model.name if self.default_image_model else None
+                },
+                operation="ai_models_config_loaded"
+            )
+            
         except Exception as e:
             logger.error(
                 message="从数据库加载模型配置失败，无可用模型",

@@ -59,6 +59,13 @@ class ImageGenerationRequest(BaseModel):
     width: Optional[int] = Field(1024, gt=0, le=2048, description="图片宽度")
     height: Optional[int] = Field(1024, gt=0, le=2048, description="图片高度")
     style: Optional[str] = Field(None, description="图片风格")
+    quality: Optional[str] = Field(None, description="图片质量")
+    
+    # MetaInsight搜索配置参数
+    search_enabled: Optional[bool] = Field(True, description="是否启用MetaInsight智能搜索")
+    match_threshold: Optional[int] = Field(70, ge=50, le=95, description="匹配阈值百分比")
+    confidence_threshold: Optional[int] = Field(50, ge=30, le=80, description="置信度阈值百分比")
+    search_limit: Optional[int] = Field(3, ge=1, le=10, description="搜索结果数量限制")
     
     class Config:
         from_attributes = True
