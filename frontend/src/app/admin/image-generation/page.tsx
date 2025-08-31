@@ -42,9 +42,9 @@ export default function ImageGenerationPage() {
 
   const workflowSteps: GenerationStep[] = [
     { name: "输入提示词", status: "pending" },
-    { name: "智能搜索相似图片", status: "pending" },
+    { name: "智能搜索", status: "pending" },
     { name: "AI图片生成", status: "pending" },
-    { name: "COS存储上传", status: "pending" },
+    { name: "COS存储", status: "pending" },
     { name: "数据库记录", status: "pending" },
     { name: "流程完成", status: "pending" }
   ];
@@ -70,44 +70,12 @@ export default function ImageGenerationPage() {
       updateStepStatus(0, "completed", "提示词已输入");
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      // 步骤2: 智能搜索
-      updateStepStatus(1, "processing", "正在搜索相似图片...");
-      const searchResponse = await fetch(`${API_BASE_URL}/api/v1/images/search/`, {
-        method: "POST",
-        headers: {
-          ...authClient.getAuthHeaders(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          prompt: prompt.trim(),
-          limit: 5,
-          match_threshold: 80,
-        }),
-      });
-
-      const searchData: ApiResponse = await searchResponse.json();
+      // 步骤2-5: 调用集成生成API（后端处理完整流程）
+      updateStepStatus(1, "processing", "开始智能搜索...");
+      updateStepStatus(2, "pending", "等待搜索结果");
+      updateStepStatus(3, "pending", "等待生成结果");
+      updateStepStatus(4, "pending", "等待存储结果");
       
-      if (searchData.success && searchData.data && searchData.data.length > 0) {
-        updateStepStatus(1, "completed", `找到 ${searchData.data.length} 个相似图片`, searchData.data);
-        toast.success("找到相似图片，将直接使用现有图片");
-        
-        // 直接使用搜索到的第一个图片
-        const firstResult = searchData.data[0];
-        setGeneratedImage(firstResult.cos_url);
-        
-        // 跳过生成步骤，直接完成
-        updateStepStatus(2, "completed", "使用现有图片，跳过生成");
-        updateStepStatus(3, "completed", "图片已就绪");
-        updateStepStatus(4, "completed", "使用现有记录");
-        updateStepStatus(5, "completed", "流程完成（使用现有图片）");
-        
-        return;
-      }
-      
-      updateStepStatus(1, "completed", "未找到相似图片，需要重新生成");
-
-      // 步骤3: AI图片生成
-      updateStepStatus(2, "processing", "调用AI模型生成图片...");
       const generateResponse = await fetch(`${API_BASE_URL}/api/v1/images/generate/`, {
         method: "POST",
         headers: {
@@ -117,31 +85,34 @@ export default function ImageGenerationPage() {
         body: JSON.stringify({
           prompt: prompt.trim(),
           model_name: "dall-e-3",
-          size: "1024x1024",
+          width: 1024,
+          height: 1024,
         }),
       });
 
-      const generateData: ApiResponse = await generateResponse.json();
+      const generateData = await generateResponse.json();
       
-      if (generateData.success && generateData.data) {
-        updateStepStatus(2, "completed", "图片生成成功", generateData.data);
-        
-        // 模拟后续步骤
-        updateStepStatus(3, "processing", "上传到COS存储...");
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        updateStepStatus(3, "completed", "COS上传完成");
-
-        updateStepStatus(4, "processing", "保存数据库记录...");
-        await new Promise(resolve => setTimeout(resolve, 500));
-        updateStepStatus(4, "completed", "数据库记录已保存");
-
-        updateStepStatus(5, "completed", "完整流程执行成功");
-        
-        if (generateData.data.url) {
-          setGeneratedImage(generateData.data.url);
+      if (generateData.success) {
+        // 根据是否复用图片更新步骤状态
+        if (generateData.reused) {
+          updateStepStatus(1, "completed", "找到相似图片，直接复用");
+          updateStepStatus(2, "completed", "跳过生成，使用现有图片");
+          updateStepStatus(3, "completed", "图片已就绪");
+          updateStepStatus(4, "completed", "使用现有记录");
+          toast.success("找到相似图片，直接使用现有图片");
+        } else {
+          updateStepStatus(1, "completed", "未找到相似图片");
+          updateStepStatus(2, "completed", "调用AI生成新图片");
+          updateStepStatus(3, "completed", "上传到COS存储");
+          updateStepStatus(4, "completed", "保存数据库记录");
+          toast.success("图片生成并保存成功");
         }
         
-        toast.success("图片生成并保存成功");
+        updateStepStatus(5, "completed", "完整流程执行成功");
+        
+        if (generateData.image && generateData.image.url) {
+          setGeneratedImage(generateData.image.url);
+        }
       } else {
         throw new Error(generateData.message || "图片生成失败");
       }

@@ -69,6 +69,8 @@ class ImageGenerationService:
                         "model_name": image.model_name,
                         "width": image.width,
                         "height": image.height,
+                        "cos_key": image.cos_key,
+                        "image_url": image.image_url,
                         "score": result.score,
                         "match_type": result.match_type,
                         "confidence": result.confidence
@@ -88,10 +90,14 @@ class ImageGenerationService:
                     operation="generate_image_reuse_existing"
                 )
                 
-                # 为复用的图片生成新的预签名URL
-                access_url = best_match.get('url', '')
+                # 为复用的图片生成访问URL
+                access_url = best_match.get('image_url', '')
                 if best_match.get('cos_key'):
+                    # 如果有COS key，生成预签名URL
                     access_url = await self.cos_storage.generate_url(best_match['cos_key'])
+                elif not access_url and best_match.get('image_url'):
+                    # 使用原始image_url作为fallback
+                    access_url = best_match['image_url']
                 
                 image_info = ImageGenerationImageInfo(
                     id=best_match["id"],
