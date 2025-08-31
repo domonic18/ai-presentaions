@@ -28,7 +28,7 @@ class ImageSearchHandler:
         """
         self.db = db
         self.search_service = ImageSearchService(db)
-        self.image_service = BaseImageService(db)
+        self.image_service = ManagementService(db)
 
     async def handle_search_images(
         self,
@@ -327,6 +327,7 @@ class ImageSearchHandler:
                     operation="转换搜索结果",
                     error=e,
                     user_id=user_id,
+                    start_time=datetime.now(),
                     extra_data={"result_data": result}
                 )
                 continue
