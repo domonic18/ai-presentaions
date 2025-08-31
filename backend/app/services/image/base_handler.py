@@ -17,8 +17,8 @@ from app.schemas.image import ImageResponse, ImageListResponse
 logger = get_logger(__name__)
 
 
-class ImageManagementHandler:
-    """图片管理业务处理器"""
+class BaseImageHandler:
+    """基础图片处理器 - 处理图片的CRUD操作，提供统一的错误处理和日志记录"""
     
     def __init__(self, db: AsyncSession):
         """
