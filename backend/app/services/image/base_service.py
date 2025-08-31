@@ -1,185 +1,60 @@
 """
-基础图片服务 - 实现图片的CRUD基础操作
+基础图片服务抽象类
+提供图片服务共有的基础功能和方法
 """
 
-from typing import List, Optional, Dict, Any
-from fastapi import HTTPException, status
+from abc import ABC, abstractmethod
+from typing import Dict, Any, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.image import Image
 from app.repositories.image import ImageRepository
-from app.schemas.image import ImageCreate, ImageUpdate, ImageResponse
 from app.services.image.storage.cos_storage import COSStorage
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
 
 
-class BaseImageService:
-    """基础图片服务 - 实现图片的CRUD基础操作"""
+class BaseImageService(ABC):
+    """基础图片服务抽象类"""
     
     def __init__(self, db: AsyncSession):
         self.db = db
         self.repository = ImageRepository(db)
         self.cos_storage = COSStorage()
     
-    async def create_image(self, create_data: ImageCreate, user_id: str) -> Image:
-        """创建图片记录"""
-        try:
-            image = await self.repository.create_image(create_data, user_id)
-            return image
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"创建图片记录失败: {str(e)}"
-            ) from e
+    @abstractmethod
+    async def execute_core_operation(self, *args, **kwargs) -> Dict[str, Any]:
+        """执行核心业务操作 - 由子类实现"""
+        pass
     
-    async def get_image(self, image_id: str, user_id: str) -> Optional[Image]:
-        """获取图片详情"""
-        image = await self.repository.get_image_by_id(image_id)
-        if not image:
-            return None
+    async def _process_search_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """处理搜索结果，生成前端需要的格式"""
+        image = result["image"]
         
-        if image.user_id != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="无权访问此图片"
-            )
-        
-        return image
-    
-    async def list_images(
-        self, 
-        user_id: str, 
-        skip: int = 0,
-        limit: int = 20
-    ) -> tuple[List[Image], int]:
-        """获取图片列表"""
-        try:
-            images, total = await self.repository.get_user_images(
-                user_id, skip, limit
-            )
-            return images, total
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"获取图片列表失败: {str(e)}"
-            ) from e
-    
-    async def update_image(
-        self, 
-        image_id: str, 
-        user_id: str, 
-        update_data: ImageUpdate
-    ) -> Optional[Image]:
-        """更新图片信息"""
-        # 先检查图片是否存在且属于用户
-        image = await self.get_image(image_id, user_id)
-        if not image:
-            return None
-        
-        try:
-            updated_image = await self.repository.update_image(image_id, update_data)
-            return updated_image
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"更新图片失败: {str(e)}"
-            ) from e
-    
-    async def delete_image(self, image_id: str, user_id: str) -> bool:
-        """删除图片"""
-        # 先检查图片是否存在且属于用户
-        image = await self.get_image(image_id, user_id)
-        if not image:
-            return False
-        
-        try:
-            # 如果图片存储在COS，先删除COS对象
-            if image.cos_key:
-                await self.cos_storage.delete_image(image.cos_key)
-                logger.info(
-                    message="删除COS图片对象",
-                    extra_data={"cos_key": image.cos_key},
-                    user_id=user_id,
-                    operation="delete_cos_image"
-                )
-            
-            return await self.repository.delete_image(image_id)
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"删除图片失败: {str(e)}"
-            ) from e
-    
-    async def get_image_url(
-        self, 
-        image_id: str, 
-        user_id: str, 
-        expires: int = 3600
-    ) -> Optional[str]:
-        """获取图片访问URL"""
-        image = await self.get_image(image_id, user_id)
-        if not image:
-            return None
-        
+        # 生成访问URL
+        access_url = ""
         if image.cos_key:
-            # COS存储图片，生成预签名URL
-            return await self.cos_storage.generate_url(image.cos_key, expires=expires)
-        else:
-            return None
+            access_url = await self.cos_storage.generate_url(image.cos_key)
+        
+        return {
+            "id": image.id,
+            "url": access_url,
+            "cos_key": image.cos_key,
+            "prompt": image.prompt,
+            "model_name": image.model_name,
+            "width": image.width,
+            "height": image.height,
+            "file_size": image.file_size,
+            "mime_type": image.mime_type,
+            "created_at": image.created_at.isoformat() if image.created_at else None,
+            "score": result.get("score", 0),
+            "match_type": result.get("match_type", "unknown"),
+            "confidence": result.get("confidence", 0.0),
+            "storage_type": "cos" if image.cos_key else "local",
+            "is_cos_stored": bool(image.cos_key)
+        }
     
-    async def count_images(
-        self, 
-        user_id: str
-    ) -> int:
-        """统计图片数量"""
-        try:
-            count = await self.repository.count_user_images(user_id)
-            return count
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"统计图片数量失败: {str(e)}"
-            ) from e
-
-    async def get_image_with_cos_url(self, image_id: str, user_id: str):
-        """获取图片详情，并处理URL（优先使用COS URL）"""
-        from app.schemas.image import ImageResponse
-        image = await self.get_image(image_id, user_id)
-        if not image:
-            return None
-        
-        img_dict = image.to_dict()
-        # 如果有COS存储，使用COS URL替换原始URL
-        if image.cos_key:
-            from app.core.cos import get_cos_config
-            config = get_cos_config()
-            # 直接构建COS公共URL
-            img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{image.cos_key}"
-        
-        return ImageResponse.model_validate(img_dict)
+    async def _get_image_by_id(self, image_id: str) -> Any:
+        """获取图片信息"""
+        return await self.repository.get_image_by_id(image_id)
     
-    async def list_images_with_cos_urls(self, user_id: str, skip: int = 0, limit: int = 20):
-        """获取图片列表，并处理URL（优先使用COS URL）"""
-        from app.schemas.image import ImageListResponse, ImageResponse
-        images, total = await self.list_images(user_id, skip, limit)
-        
-        # 处理图片URL，优先使用COS URL
-        processed_images = []
-        for img in images:
-            img_dict = img.to_dict()
-            # 如果有COS存储，使用COS URL替换原始URL
-            if img.cos_key:
-                from app.core.cos import get_cos_config
-                config = get_cos_config()
-                # 直接构建COS公共URL
-                img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{img.cos_key}"
-            processed_images.append(ImageResponse.model_validate(img_dict))
-        
-        return ImageListResponse(
-            items=processed_images,
-            total=total,
-            skip=skip,
-            limit=limit
-        )
+    async def _generate_cos_url(self, cos_key: str, expires: int = 3600) -> str:
+        """生成COS访问URL"""
+        return await self.cos_storage.generate_url(cos_key, expires)

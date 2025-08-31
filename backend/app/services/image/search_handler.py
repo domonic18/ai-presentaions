@@ -9,13 +9,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.image.search_service import ImageSearchService
-from app.services.image.base_service import BaseImageService
+from app.services.image.management_service import ManagementService
 from app.utils.error_handler import ErrorHandler
+from app.utils.logger_helper import LoggerHelper
 from app.schemas.image_search import ImageSearchResult
 from app.schemas.common import ErrorResponse, ErrorCode
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 class ImageSearchHandler:
@@ -54,16 +52,15 @@ class ImageSearchHandler:
         start_time = datetime.now()
 
         try:
-            logger.info(
-                "图片搜索请求",
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="图片搜索",
+                user_id=user_id,
                 extra_data={
                     "prompt": query[:100],
                     "limit": limit,
-                    "match_threshold": match_threshold,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="image_search_request"
+                    "match_threshold": match_threshold
+                }
             )
 
             # 执行搜索
@@ -82,15 +79,16 @@ class ImageSearchHandler:
             # 转换搜索结果格式
             results = self._convert_search_results(search_results, user_id)
 
-            logger.info(
-                "图片搜索成功",
-                extra_data={
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="图片搜索",
+                user_id=user_id,
+                start_time=start_time,
+                result_data={
                     "prompt": query[:100],
                     "results_count": len(results),
                     "search_time": search_time
-                },
-                user_id=user_id,
-                operation="image_search_success"
+                }
             )
 
             return {
@@ -101,6 +99,19 @@ class ImageSearchHandler:
             }
 
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="图片搜索",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={
+                    "query": query[:100],
+                    "limit": limit,
+                    "match_threshold": match_threshold
+                }
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="图片搜索",
@@ -135,16 +146,15 @@ class ImageSearchHandler:
         start_time = datetime.now()
 
         try:
-            logger.info(
-                "以图搜图请求",
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="以图搜图",
+                user_id=user_id,
                 extra_data={
                     "image_id": image_id,
                     "limit": limit,
-                    "similarity_threshold": similarity_threshold,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="search_similar_images_request"
+                    "similarity_threshold": similarity_threshold
+                }
             )
 
             # 首先获取参考图片信息（使用COS URL）
@@ -176,15 +186,16 @@ class ImageSearchHandler:
             # 转换搜索结果格式
             results = self._convert_search_results(search_results, user_id, default_match_type="visual")
 
-            logger.info(
-                "以图搜图成功",
-                extra_data={
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="以图搜图",
+                user_id=user_id,
+                start_time=start_time,
+                result_data={
                     "image_id": image_id,
                     "results_count": len(results),
                     "search_time": search_time
-                },
-                user_id=user_id,
-                operation="search_similar_images_success"
+                }
             )
 
             return {
@@ -197,6 +208,19 @@ class ImageSearchHandler:
         except HTTPException:
             raise
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="以图搜图",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={
+                    "image_id": image_id,
+                    "limit": limit,
+                    "similarity_threshold": similarity_threshold
+                }
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="以图搜图",
@@ -223,27 +247,35 @@ class ImageSearchHandler:
             Dict[str, Any]: 搜索统计信息
         """
         try:
-            logger.info(
-                "获取搜索统计信息请求",
-                extra_data={"user_id": user_id},
-                user_id=user_id,
-                operation="get_search_statistics"
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="获取搜索统计信息",
+                user_id=user_id
             )
 
             # 获取搜索统计信息
             stats_result = await self.search_service.get_search_statistics(user_id)
             statistics = stats_result.get("statistics", {})
 
-            logger.info(
-                "获取搜索统计信息成功",
-                extra_data={"statistics": statistics},
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="获取搜索统计信息",
                 user_id=user_id,
-                operation="get_search_statistics_success"
+                start_time=start_time,
+                result_data={"statistics": statistics}
             )
 
             return statistics
 
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="获取搜索统计信息",
+                error=e,
+                user_id=user_id,
+                start_time=datetime.now()
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="获取搜索统计信息",
@@ -290,13 +322,12 @@ class ImageSearchHandler:
                 )
                 results.append(search_result)
             except Exception as e:
-                logger.error(
-                    "转换搜索结果失败",
-                    extra_data={
-                        "result_data": result,
-                        "error": str(e)
-                    },
-                    user_id=user_id
+                # 记录转换错误
+                LoggerHelper.log_api_error(
+                    operation="转换搜索结果",
+                    error=e,
+                    user_id=user_id,
+                    extra_data={"result_data": result}
                 )
                 continue
 

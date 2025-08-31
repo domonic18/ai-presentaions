@@ -7,22 +7,26 @@ from typing import List, Dict, Any, Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.image import ImageRepository
 from app.services.image.search.providers import MetaInsightProvider
-from app.services.image.storage.cos_storage import COSStorage
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
+from app.services.image.base_service import BaseImageService
 
 
-class ImageSearchService:
+class ImageSearchService(BaseImageService):
     """图片搜索服务 - 处理图片搜索相关的业务逻辑"""
     
     def __init__(self, db: AsyncSession):
-        self.db = db
-        self.repository = ImageRepository(db)
+        super().__init__(db)
         self.search_provider = MetaInsightProvider(db)
-        self.cos_storage = COSStorage()
+    
+    async def execute_core_operation(self, *args, **kwargs) -> Dict[str, Any]:
+        """执行核心业务操作 - 搜索图片的默认实现"""
+        # 默认实现调用search_images方法
+        query = kwargs.get('query', '')
+        user_id = kwargs.get('user_id', '')
+        limit = kwargs.get('limit', 10)
+        match_threshold = kwargs.get('match_threshold', 70)
+        
+        return await self.search_images(query, user_id, limit, match_threshold)
     
     async def search_images(
         self, 
@@ -44,19 +48,6 @@ class ImageSearchService:
             Dict: 搜索结果
         """
         try:
-            logger.info(
-                "开始图片搜索",
-                extra_data={
-                    "query": query[:100],
-                    "limit": limit,
-                    "match_threshold": match_threshold,
-                    "confidence_threshold": match_threshold / 100.0,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="search_images_start"
-            )
-            
             # 使用MetaInsight提供商搜索
             search_results = await self.search_provider.search(
                 query=query,
@@ -69,15 +60,8 @@ class ImageSearchService:
             processed_results = []
             for result in search_results:
                 # 获取完整的图片信息
-                image = await self.repository.get_image_by_id(result.image_id)
+                image = await self._get_image_by_id(result.image_id)
                 if not image:
-                    logger.warning(
-                        "未找到图片记录",
-                        extra_data={
-                            "image_id": result.image_id
-                        },
-                        user_id=user_id
-                    )
                     continue
                     
                 # 转换为兼容格式
@@ -90,16 +74,6 @@ class ImageSearchService:
                 processed_result = await self._process_search_result(converted_result)
                 processed_results.append(processed_result)
             
-            logger.info(
-                "图片搜索完成",
-                extra_data={
-                    "query": query[:100],
-                    "total_results": len(processed_results)
-                },
-                user_id=user_id,
-                operation="search_images_complete"
-            )
-            
             return {
                 "success": True,
                 "query": query,
@@ -109,17 +83,6 @@ class ImageSearchService:
             }
             
         except Exception as e:
-            logger.error(
-                "图片搜索失败",
-                extra_data={
-                    "query": query[:100],
-                    "exception_type": type(e).__name__,
-                    "exception_message": str(e)
-                },
-                user_id=user_id,
-                operation="search_images_failed"
-            )
-            
             return {
                 "success": False,
                 "query": query,
@@ -177,19 +140,6 @@ class ImageSearchService:
             Dict: 搜索结果
         """
         try:
-            logger.info(
-                "开始以图搜图",
-                extra_data={
-                    "image_id": image_id,
-                    "limit": limit,
-                    "match_threshold": match_threshold,
-                    "confidence_threshold": match_threshold / 100.0,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="search_similar_images_start"
-            )
-            
             # 使用MetaInsight提供商搜索相似图片
             search_results = await self.search_provider.search_similar(
                 reference_image_id=image_id,
@@ -202,15 +152,8 @@ class ImageSearchService:
             processed_results = []
             for result in search_results:
                 # 获取完整的图片信息
-                image = await self.repository.get_image_by_id(result.image_id)
+                image = await self._get_image_by_id(result.image_id)
                 if not image:
-                    logger.warning(
-                        "未找到相似图片记录",
-                        extra_data={
-                            "image_id": result.image_id
-                        },
-                        user_id=user_id
-                    )
                     continue
                     
                 # 转换为兼容格式
@@ -223,16 +166,6 @@ class ImageSearchService:
                 processed_result = await self._process_search_result(converted_result)
                 processed_results.append(processed_result)
             
-            logger.info(
-                "以图搜图完成",
-                extra_data={
-                    "image_id": image_id,
-                    "total_results": len(processed_results)
-                },
-                user_id=user_id,
-                operation="search_similar_images_complete"
-            )
-            
             return {
                 "success": True,
                 "reference_image_id": image_id,
@@ -242,17 +175,6 @@ class ImageSearchService:
             }
             
         except Exception as e:
-            logger.error(
-                "以图搜图失败",
-                extra_data={
-                    "image_id": image_id,
-                    "exception_type": type(e).__name__,
-                    "exception_message": str(e)
-                },
-                user_id=user_id,
-                operation="search_similar_images_failed"
-            )
-            
             return {
                 "success": False,
                 "reference_image_id": image_id,
@@ -271,14 +193,6 @@ class ImageSearchService:
                 "statistics": stats
             }
         except Exception as e:
-            logger.error(
-                "获取搜索统计信息失败",
-                extra_data={
-                    "exception_type": type(e).__name__,
-                    "exception_message": str(e)
-                },
-                user_id=user_id
-            )
             return {
                 "success": False,
                 "error": str(e),

@@ -8,7 +8,7 @@ from typing import Optional
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.image.base_handler import BaseImageHandler
+from app.services.image.management_handler import ManagementHandler
 from app.schemas.common import StandardResponse
 from app.core.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,7 +43,7 @@ async def list_images(
         StandardResponse: 包含图片列表和分页信息的响应
     """
     # 使用业务处理器处理列表逻辑
-    handler = BaseImageHandler(db)
+    handler = ManagementHandler(db)
     list_result = await handler.handle_list_images(
         user_id=str(current_user.id),
         skip=skip,
@@ -112,7 +112,7 @@ async def get_image_access_url(
         StandardResponse: 包含图片访问URL的响应
     """
     # 使用业务处理器处理URL获取逻辑
-    handler = BaseImageHandler(db)
+    handler = ManagementHandler(db)
     url_result = await handler.handle_get_image_access_url(
         image_id=image_id,
         user_id=str(current_user.id),
@@ -153,7 +153,7 @@ async def get_image_detail(
         HTTPException: 当图片不存在时抛出异常
     """
     # 使用业务处理器处理详情获取逻辑
-    handler = BaseImageHandler(db)
+    handler = ManagementHandler(db)
     image_detail = await handler.handle_get_image_detail(
         image_id=image_id,
         user_id=str(current_user.id)
@@ -193,7 +193,7 @@ async def delete_image(
         HTTPException: 当删除失败时抛出异常
     """
     # 使用业务处理器处理删除逻辑
-    handler = BaseImageHandler(db)
+    handler = ManagementHandler(db)
     await handler.handle_delete_image(
         image_id=image_id,
         user_id=str(current_user.id)

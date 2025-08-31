@@ -1,5 +1,5 @@
 """
-图片管理业务处理器
+基础图片处理器
 处理图片的CRUD操作，提供统一的错误处理和日志记录
 """
 
@@ -8,16 +8,14 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.image.base_service import BaseImageService
+from app.services.image.management_service import ManagementService
 from app.utils.error_handler import ErrorHandler
+from app.utils.logger_helper import LoggerHelper
 from app.schemas.common import ErrorResponse, ErrorCode
-from app.core.logging import get_logger
 from app.schemas.image import ImageResponse, ImageListResponse
 
-logger = get_logger(__name__)
 
-
-class BaseImageHandler:
+class ManagementHandler:
     """基础图片处理器 - 处理图片的CRUD操作，提供统一的错误处理和日志记录"""
     
     def __init__(self, db: AsyncSession):
@@ -28,7 +26,7 @@ class BaseImageHandler:
             db: 数据库会话
         """
         self.db = db
-        self.image_service = BaseImageService(db)
+        self.image_service = ManagementService(db)
     
     async def handle_list_images(
         self,
@@ -50,15 +48,14 @@ class BaseImageHandler:
         start_time = datetime.now()
         
         try:
-            logger.info(
-                "获取图片列表请求",
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="获取图片列表",
+                user_id=user_id,
                 extra_data={
                     "skip": skip,
-                    "limit": limit,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="list_images_request"
+                    "limit": limit
+                }
             )
             
             # 获取图片列表（使用COS URL）
@@ -68,16 +65,17 @@ class BaseImageHandler:
                 limit=limit
             )
             
-            logger.info(
-                "获取图片列表成功",
-                extra_data={
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="获取图片列表",
+                user_id=user_id,
+                start_time=start_time,
+                result_data={
                     "total": result.total,
                     "returned": len(result.items),
                     "skip": skip,
                     "limit": limit
-                },
-                user_id=user_id,
-                operation="list_images_success"
+                }
             )
             
             return {
@@ -92,6 +90,15 @@ class BaseImageHandler:
             }
             
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="获取图片列表",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={"skip": skip, "limit": limit}
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="获取图片列表",
@@ -120,15 +127,14 @@ class BaseImageHandler:
         start_time = datetime.now()
         
         try:
-            logger.info(
-                "请求图片访问URL",
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="获取图片访问URL",
+                user_id=user_id,
                 extra_data={
                     "image_id": image_id,
-                    "expires": expires,
-                    "user_id": user_id
-                },
-                user_id=user_id,
-                operation="get_image_access_url"
+                    "expires": expires
+                }
             )
             
             # 获取图片信息（使用COS URL）
@@ -168,15 +174,16 @@ class BaseImageHandler:
                     ).model_dump()
                 )
             
-            logger.info(
-                "生成图片访问URL成功",
-                extra_data={
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="获取图片访问URL",
+                user_id=user_id,
+                start_time=start_time,
+                result_data={
                     "image_id": image_id,
                     "storage_type": storage_type,
                     "expires_at": expires_at.isoformat() if expires_at else None
-                },
-                user_id=user_id,
-                operation="get_image_access_url_success"
+                }
             )
             
             return {
@@ -190,6 +197,15 @@ class BaseImageHandler:
         except HTTPException:
             raise
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="获取图片访问URL",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={"image_id": image_id, "expires": expires}
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="获取图片访问URL",
@@ -216,14 +232,11 @@ class BaseImageHandler:
         start_time = datetime.now()
         
         try:
-            logger.info(
-                "获取图片详情请求",
-                extra_data={
-                    "image_id": image_id,
-                    "user_id": user_id
-                },
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="获取图片详情",
                 user_id=user_id,
-                operation="get_image_detail_request"
+                extra_data={"image_id": image_id}
             )
             
             # 获取图片信息（使用COS URL）
@@ -239,14 +252,15 @@ class BaseImageHandler:
                     ).model_dump()
                 )
             
-            logger.info(
-                "获取图片详情成功",
-                extra_data={
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="获取图片详情",
+                user_id=user_id,
+                start_time=start_time,
+                result_data={
                     "image_id": image_id,
                     "prompt": image_response.prompt[:50] if image_response.prompt else None
-                },
-                user_id=user_id,
-                operation="get_image_detail_success"
+                }
             )
             
             return image_response
@@ -254,6 +268,15 @@ class BaseImageHandler:
         except HTTPException:
             raise
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="获取图片详情",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={"image_id": image_id}
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="获取图片详情",
@@ -280,14 +303,11 @@ class BaseImageHandler:
         start_time = datetime.now()
         
         try:
-            logger.info(
-                "删除图片请求",
-                extra_data={
-                    "image_id": image_id,
-                    "user_id": user_id
-                },
+            # 记录操作开始
+            start_time = LoggerHelper.log_api_request(
+                operation="删除图片",
                 user_id=user_id,
-                operation="delete_image_request"
+                extra_data={"image_id": image_id}
             )
             
             # 首先获取图片信息以验证所有权
@@ -316,11 +336,12 @@ class BaseImageHandler:
                     ).model_dump()
                 )
             
-            logger.info(
-                "删除图片成功",
-                extra_data={"image_id": image_id},
+            # 记录操作成功
+            LoggerHelper.log_api_success(
+                operation="删除图片",
                 user_id=user_id,
-                operation="delete_image_success"
+                start_time=start_time,
+                result_data={"image_id": image_id}
             )
             
             return True
@@ -328,6 +349,15 @@ class BaseImageHandler:
         except HTTPException:
             raise
         except Exception as e:
+            # 记录操作错误
+            LoggerHelper.log_api_error(
+                operation="删除图片",
+                error=e,
+                user_id=user_id,
+                start_time=start_time,
+                extra_data={"image_id": image_id}
+            )
+            
             raise ErrorHandler.handle_upload_error(
                 error=e,
                 operation="删除图片",

@@ -13,9 +13,6 @@ from app.utils.logger_helper import LoggerHelper
 from app.utils.error_handler import ErrorHandler
 from app.schemas.image_generation import ImageGenerationRequest, ImageGenerationResponse
 from app.schemas.common import StandardResponse, ErrorResponse, ErrorCode
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 class ImageGenerationHandler:
