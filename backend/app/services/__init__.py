@@ -4,7 +4,7 @@ Service模块
 """
 
 # 基础服务
-from .user import UserService
+from .user.service import UserService
 from .document.service import BaseDocumentService
 from .presentation import PresentationService
 from .favorite import FavoriteDocumentService
