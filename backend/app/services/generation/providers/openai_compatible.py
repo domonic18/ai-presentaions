@@ -112,10 +112,6 @@ class OpenAICompatibleImageProvider(BaseImageProvider):
                 success=False,
                 error_message=error_msg % (e.status_code, str(e))
             )
-
-        except (openai.APIConnectionError, openai.RateLimitError, openai.APIStatusError):
-            # 已经处理过的OpenAI特定异常，重新抛出
-            raise
         except Exception as e:
             error_msg = "OpenAI图片生成失败: %s"
             logger.error(error_msg, str(e), exc_info=True)
