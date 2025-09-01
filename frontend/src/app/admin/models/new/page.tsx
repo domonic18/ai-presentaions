@@ -77,29 +77,8 @@ const MODEL_TYPE_DESCRIPTIONS: Record<ModelType, string> = {
   embedding: "用于文本向量化、相似度计算等任务",
 };
 
-// 常见提供商列表
-const COMMON_PROVIDERS = [
-  "OpenAI",
-  "Anthropic",
-  "Google",
-  "Meta",
-  "Stability AI",
-  "Midjourney",
-  "Cohere",
-  "Hugging Face",
-  "Azure OpenAI",
-  "AWS Bedrock",
-  "Claude",
-  "Gemini",
-  "Llama",
-  "Mistral",
-  "Qwen",
-  "Baichuan",
-  "Zhipu AI",
-  "MiniMax",
-  "Moonshot",
-  "其他",
-];
+// 使用统一的提供商列表配置
+import { COMMON_PROVIDERS } from "@/lib/model-providers";
 
 // 图像质量选项
 const IMAGE_QUALITY_OPTIONS = [

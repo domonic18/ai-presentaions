@@ -8,6 +8,10 @@ from app.core.logging import get_logger
 from app.services.common import BaseAIClient
 from mlflow.entities import SpanType
 
+# 导入提供商相关模块
+from app.core.factory import ImageProviderFactory
+from app.core.base import ImageGenerationResult
+
 logger = get_logger(__name__)
 
 # 注意：不要在模块导入时全局启用 autolog，以免在 MLflow 不可用时阻塞启动。
@@ -15,7 +19,7 @@ logger = get_logger(__name__)
 
 
 class ImageGenerator(BaseAIClient):
-    """图片生成器 - 使用MLflow官方推荐的追踪方式"""
+    """图片生成器 - 支持多提供商"""
     
     def __init__(self):
         # 初始化父类
@@ -34,7 +38,7 @@ class ImageGenerator(BaseAIClient):
         style: Optional[str] = None,
         **_  # 接受其他可能的参数，但不使用
     ) -> Optional[str]:
-        """生成图片 - 使用MLflow官方推荐的追踪方式"""
+        """生成图片 - 支持多提供商"""
         
         # 记录输入参数
         mlflow.set_tag("operation", "image_generation")
@@ -195,7 +199,7 @@ class ImageGenerator(BaseAIClient):
         quality: Optional[str] = None, 
         size: Optional[str] = None
     ) -> Optional[str]:
-        """调用图像生成API - MLflow会自动追踪OpenAI调用"""
+        """使用提供商工厂调用图像生成API"""
         
         # 记录API调用参数
         mlflow.set_tag("model_name", model_config.name)
@@ -205,35 +209,31 @@ class ImageGenerator(BaseAIClient):
         mlflow.set_tag("quality", quality or model_config.quality)
         
         try:
-            # 调用图像生成API - MLflow会自动追踪这个调用
-            client = model_config.get_client()
-            response = await client.images.generate(
-                model=model_config.name,
+            # 使用提供商工厂创建适配器实例
+            provider = ImageProviderFactory.create_provider(model_config)
+            
+            # 调用提供商生成图片
+            result = await provider.generate_image(
                 prompt=prompt,
                 size=size or model_config.size,
-                quality=quality or model_config.quality,
-                n=1
+                quality=quality or model_config.quality
             )
-            
-            # 获取生成的图像URL
-            image_url = response.data[0].url if response.data else None
             
             # 记录API响应结果
             mlflow.set_tag("api_call_success", "true")
-            mlflow.set_tag("response_data_count", len(response.data) if response.data else 0)
+            mlflow.set_tag("provider_type", model_config.provider)
             
-            if image_url:
+            if result.success and result.image_url:
                 mlflow.set_tag("image_generated", "true")
-                mlflow.set_tag("url_domain", image_url.split('/')[2] if '/' in image_url else "unknown")
+                mlflow.set_tag("url_domain", result.image_url.split('/')[2] if '/' in result.image_url else "unknown")
+                return result.image_url
             else:
                 mlflow.set_tag("image_generated", "false")
-            
-            return image_url
-            
+                return None
+                
         except Exception as e:
             # 记录API调用错误的详细信息
             error_message = str(e)
-            
             mlflow.set_tag("api_error", error_message[:200])
             mlflow.set_tag("api_call_success", "false")
             raise e 
