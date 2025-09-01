@@ -1,0 +1,27 @@
+{
+  "//": "统一提供商配置 - 前后端共享的提供商映射配置",
+  "//": "前端显示名称 -> 后端提供商类型映射",
+  
+  "providerMappings": {
+    "OpenAI Compatible": "openai",
+    "通义千问": "qwen"
+  },
+  
+  "providerMetadata": {
+    "openai": {
+      "displayName": "OpenAI Compatible",
+      "description": "OpenAI兼容接口，支持DALL-E等模型",
+      "supportedModels": ["dall-e-3", "dall-e-2"]
+    },
+    "qwen": {
+      "displayName": "通义千问",
+      "description": "阿里云通义千问文生图API",
+      "supportedModels": ["qwen-image", "qwen-image-vl", "tongyi-image"]
+    }
+  },
+  
+  "frontendProviders": [
+    "OpenAI Compatible", 
+    "通义千问"
+  ]
+}
