@@ -77,8 +77,8 @@ const MODEL_TYPE_DESCRIPTIONS: Record<ModelType, string> = {
   embedding: "用于文本向量化、相似度计算等任务",
 };
 
-// 使用统一的提供商列表配置
-import { COMMON_PROVIDERS } from "@/lib/model-providers";
+// 使用动态提供商列表配置
+import { getFrontendProviders } from "@/lib/provider-config";
 
 // 图像质量选项
 const IMAGE_QUALITY_OPTIONS = [
@@ -107,6 +107,7 @@ export default function NewModelPage() {
   const [customQuality, setCustomQuality] = useState("");
   const [customSize, setCustomSize] = useState("");
   const [testing, setTesting] = useState(false);
+  const [frontendProviders, setFrontendProviders] = useState<string[]>([]);
 
   // 自动生成描述信息
   useEffect(() => {
@@ -115,6 +116,20 @@ export default function NewModelPage() {
       setForm((prev) => ({ ...prev, description: autoDescription }));
     }
   }, [form.name, form.provider, form.model_type, form.description]);
+
+  // 获取动态提供商列表
+  useEffect(() => {
+    const fetchProviders = async () => {
+      try {
+        const providers = await getFrontendProviders();
+        setFrontendProviders(providers);
+      } catch (error) {
+        console.error("获取提供商列表失败:", error);
+      }
+    };
+
+    void fetchProviders();
+  }, []);
 
   // 检查是否有复制的模型数据
   useEffect(() => {
@@ -126,7 +141,7 @@ export default function NewModelPage() {
         // 检查提供商是否在预定义列表中
         if (
           modelData.provider &&
-          !COMMON_PROVIDERS.includes(modelData.provider)
+          !frontendProviders.includes(modelData.provider)
         ) {
           // 如果不在预定义列表中，设置为"其他"并保存实际值到customProvider
           setCustomProvider(modelData.provider);
@@ -150,7 +165,7 @@ export default function NewModelPage() {
         localStorage.removeItem("copiedModel");
       }
     }
-  }, []);
+  }, [frontendProviders]);
 
   const buildJsonHeaders = (): HeadersInit => {
     const token = authClient.getToken();
@@ -442,7 +457,7 @@ export default function NewModelPage() {
                     <SelectValue placeholder="选择提供商" />
                   </SelectTrigger>
                   <SelectContent>
-                    {COMMON_PROVIDERS.map((provider) => (
+                    {frontendProviders.map((provider) => (
                       <SelectItem key={provider} value={provider}>
                         {provider}
                       </SelectItem>

@@ -49,8 +49,8 @@ interface AIModelUpdate {
   size?: string;
 }
 
-// 使用统一的提供商列表配置
-import { COMMON_PROVIDERS } from "@/lib/model-providers";
+// 使用动态提供商列表配置
+import { getFrontendProviders } from "@/lib/provider-config";
 
 // 图像质量选项
 const IMAGE_QUALITY_OPTIONS = [
@@ -82,6 +82,7 @@ export default function EditModelPage({
   const [showApiKey, setShowApiKey] = useState(false);
   const [newApiKey, setNewApiKey] = useState("");
   const [testing, setTesting] = useState(false);
+  const [frontendProviders, setFrontendProviders] = useState<string[]>([]);
 
   const buildJsonHeaders = (): HeadersInit => {
     const token = authClient.getToken();
@@ -93,6 +94,10 @@ export default function EditModelPage({
   useEffect(() => {
     const fetchData = async () => {
       try {
+        // 获取动态提供商列表
+        const providers = await getFrontendProviders();
+        setFrontendProviders(providers);
+
         const res = await fetch(
           `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(name)}`,
           {
@@ -106,7 +111,7 @@ export default function EditModelPage({
           // 检查提供商是否在预定义列表中
           if (
             modelData.provider &&
-            !COMMON_PROVIDERS.includes(modelData.provider)
+            !providers.includes(modelData.provider)
           ) {
             // 如果不在预定义列表中，设置为"其他"并保存实际值到customProvider
             setCustomProvider(modelData.provider);
@@ -355,7 +360,7 @@ export default function EditModelPage({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {COMMON_PROVIDERS.map((provider) => (
+                    {frontendProviders.map((provider) => (
                       <SelectItem key={provider} value={provider}>
                         {provider}
                       </SelectItem>
