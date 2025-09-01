@@ -186,7 +186,7 @@ class AuthHandler:
                 )
             
             # 创建访问令牌
-            access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
+            access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
             access_token = create_access_token(
                 data={"sub": str(user.id)}, expires_delta=access_token_expires
             )
@@ -224,7 +224,7 @@ class AuthHandler:
             return Token(
                 access_token=access_token,
                 token_type="bearer",
-                expires_in=settings.access_token_expire_minutes * 60,
+                expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
                 user=user
             )
             

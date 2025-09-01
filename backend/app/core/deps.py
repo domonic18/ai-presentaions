@@ -35,8 +35,8 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    email = payload.get("sub")
-    if email is None:
+    user_id = payload.get("sub")
+    if user_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="无效的认证凭证",
@@ -44,7 +44,7 @@ async def get_current_user(
         )
     
     user_service = UserService(db)
-    user = await user_service.get_by_email(email)
+    user = await user_service.get_by_id(user_id)
     
     if user is None:
         raise HTTPException(
