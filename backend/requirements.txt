@@ -69,3 +69,6 @@ isort==5.13.2
 
 # 类型提示
 types-requests==2.31.0.20240125 
+
+# 第三方SDK
+dashscope
