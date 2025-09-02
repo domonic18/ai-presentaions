@@ -92,12 +92,12 @@ async def get_current_user_from_query(
             detail="无效的认证凭证",
         )
     
-    email = payload.get("sub")
-    if email is None:
+    user_id = payload.get("sub")
+    if user_id is None:
         logger.error(
-            message="❌ SSE认证失败：token中无邮箱信息",
+            message="❌ SSE认证失败：token中无用户ID信息",
             extra_data={"payload_keys": list(payload.keys()) if payload else []},
-            operation="sse_auth_no_email"
+            operation="sse_auth_no_user_id"
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -106,12 +106,12 @@ async def get_current_user_from_query(
     
     logger.info(
         message="✅ Token验证成功，查找用户",
-        extra_data={"email": email},
+        extra_data={"user_id": user_id},
         operation="sse_auth_token_valid"
     )
     
     user_service = UserService(db)
-    user = await user_service.get_by_email(email)
+    user = await user_service.get_by_id(user_id)
     
     if user is None:
         logger.error(
