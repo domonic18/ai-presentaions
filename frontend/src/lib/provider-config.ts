@@ -18,7 +18,8 @@ export interface ProviderConfig {
 const DEFAULT_CONFIG: ProviderConfig = {
   providerMappings: {
     "OpenAI Compatible": "openai",
-    "通义千问": "qwen"
+    "通义千问": "qwen",
+    "火山引擎方舟": "volcengine_ark"
   },
   providerMetadata: {
     "openai": {
@@ -30,11 +31,17 @@ const DEFAULT_CONFIG: ProviderConfig = {
       displayName: "通义千问",
       description: "阿里云通义千问文生图API",
       supportedModels: ["qwen-image", "qwen-image-vl", "tongyi-image"]
+    },
+    "volcengine_ark": {
+      displayName: "火山引擎方舟",
+      description: "火山引擎方舟文生图API，支持豆包Seedream等模型",
+      supportedModels: ["doubao-seedream-3-0-t2i-250415", "doubao-seedream-3-0-t2i", "doubao-seedream-2-0-t2i", "doubao-seedream-1-0-t2i"]
     }
   },
   frontendProviders: [
     "OpenAI Compatible", 
-    "通义千问"
+    "通义千问",
+    "火山引擎方舟"
   ]
 };
 
@@ -120,7 +127,8 @@ export async function getProviderMetadata(providerType: string): Promise<Provide
 // 预定义的常用提供商列表（用于类型定义）
 export const COMMON_PROVIDERS = [
   "OpenAI Compatible", 
-  "通义千问"
+  "通义千问",
+  "火山引擎方舟"
 ] as const;
 
 export type ProviderType = typeof COMMON_PROVIDERS[number];
