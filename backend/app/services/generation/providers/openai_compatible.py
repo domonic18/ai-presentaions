@@ -30,9 +30,21 @@ class OpenAICompatibleImageProvider(BaseImageProvider):
         if not hasattr(self.model_config, 'api_key') or not self.model_config.api_key:
             raise ValueError("OpenAI API密钥未配置")
 
+        base_url = getattr(self.model_config, 'base_url', self.DEFAULT_BASE_URL)
+        
+        # 清理base_url：去除前后空格
+        if base_url:
+            base_url = base_url.strip()
+        
+        # 确保base_url包含协议前缀
+        if base_url and not base_url.startswith(('http://', 'https://')):
+            # 如果没有协议前缀，默认使用https
+            base_url = f"https://{base_url}"
+            logger.warning("base_url缺少协议前缀，已自动添加https://")
+
         return openai.AsyncOpenAI(
             api_key=self.model_config.api_key,
-            base_url=getattr(self.model_config, 'base_url', self.DEFAULT_BASE_URL),
+            base_url=base_url,
             timeout=getattr(self.model_config, 'timeout', self.DEFAULT_TIMEOUT),
             max_retries=getattr(self.model_config, 'max_retries', self.DEFAULT_MAX_RETRIES)
         )

@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AIModelBase(BaseModel):
@@ -15,6 +15,18 @@ class AIModelBase(BaseModel):
     max_tokens: Optional[int] = None
     quality: Optional[str] = None
     size: Optional[str] = None
+
+    @field_validator('base_url')
+    @classmethod
+    def validate_base_url(cls, v: str) -> str:
+        """验证base_url包含协议前缀"""
+        if v:
+            # 清理base_url：去除前后空格
+            v = v.strip()
+            if not v.startswith(('http://', 'https://')):
+                # 如果没有协议前缀，默认使用https
+                v = f"https://{v}"
+        return v
 
 
 class AIModelCreate(AIModelBase):
@@ -32,6 +44,18 @@ class AIModelUpdate(BaseModel):
     max_tokens: Optional[int] = None
     quality: Optional[str] = None
     size: Optional[str] = None
+
+    @field_validator('base_url')
+    @classmethod
+    def validate_base_url(cls, v: Optional[str]) -> Optional[str]:
+        """验证base_url包含协议前缀"""
+        if v:
+            # 清理base_url：去除前后空格
+            v = v.strip()
+            if not v.startswith(('http://', 'https://')):
+                # 如果没有协议前缀，默认使用https
+                v = f"https://{v}"
+        return v
 
 
 class AIModelOut(AIModelBase):

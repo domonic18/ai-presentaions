@@ -25,11 +25,20 @@ class ModelTestService:
             raise Exception("服务端未配置模型加密密钥")
 
         api_key = decrypt_string(model.encrypted_api_key, settings.models_encryption_key)
+        base_url = model.base_url
+        
+        # 清理base_url：去除前后空格
+        if base_url:
+            base_url = base_url.strip()
+        
+        # 确保base_url包含协议前缀
+        if base_url and not base_url.startswith(('http://', 'https://')):
+            base_url = f"https://{base_url}"
 
         if model.model_type == "text":
             return await self._test_text(
                 name=model.name,
-                base_url=model.base_url,
+                base_url=base_url,
                 api_key=api_key,
                 temperature=model.temperature,
                 max_tokens=model.max_tokens,
@@ -37,7 +46,7 @@ class ModelTestService:
         if model.model_type == "image":
             return await self._test_image(
                 name=model.name,
-                base_url=model.base_url,
+                base_url=base_url,
                 api_key=api_key,
                 quality=model.quality,
                 size=model.size,
@@ -45,7 +54,7 @@ class ModelTestService:
         if model.model_type == "embedding":
             return await self._test_embedding(
                 name=model.name,
-                base_url=model.base_url,
+                base_url=base_url,
                 api_key=api_key,
             )
         raise Exception(f"不支持的模型类型: {model.model_type}")
@@ -60,6 +69,13 @@ class ModelTestService:
             raise Exception("缺少 base_url 配置")
         if not api_key:
             raise Exception("缺少API密钥")
+            
+        # 清理base_url：去除前后空格
+        base_url = base_url.strip()
+        
+        # 确保base_url包含协议前缀
+        if base_url and not base_url.startswith(('http://', 'https://')):
+            base_url = f"https://{base_url}"
 
         if model_type == "text":
             return await self._test_text(
