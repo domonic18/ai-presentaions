@@ -1,10 +1,11 @@
 """
 OpenRouter Gemini 图片生成适配器
-支持通过OpenRouter调用Gemini 2.5模型进行对话式图片生成
+支持通过OpenRouter调用Gemini模型进行对话式图片生成
 """
 
 import logging
 import json
+import re
 import aiohttp
 from typing import Optional, List, Dict, Any
 from app.core.base import BaseImageProvider, ImageGenerationResult
@@ -15,14 +16,31 @@ logger = logging.getLogger(__name__)
 class OpenRouterGeminiImageProvider(BaseImageProvider):
     """OpenRouter Gemini 图片生成适配器 - 对话式图片生成"""
     
-    # OpenRouter API配置
+    # API配置常量
     OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-    DEFAULT_TIMEOUT = 120  # 对话式生成可能需要更长时间
+    DEFAULT_TIMEOUT = 120
     DEFAULT_MAX_RETRIES = 2
+    DEFAULT_MAX_TOKENS = 4096
     
-    # Gemini 2.5 模型配置
-    GEMINI_MODEL_NAME = "google/gemini-2.5-flash-image-preview"
+    # HTTP头信息
+    HTTP_HEADERS = {
+        "Content-Type": "application/json",
+    }
     
+    # 质量映射
+    QUALITY_MAP = {
+        "hd": "高质量",
+        "standard": "标准质量"
+    }
+    
+    # 支持的模型列表
+    SUPPORTED_MODELS = [
+        "google/gemini-2.5-flash-image-preview",
+        "gemini-2.5-flash-image-preview",
+        "gemini-2.5",
+        "google/gemini-2.5"
+    ]
+
     def __init__(self, model_config):
         super().__init__(model_config)
         self.session = None
@@ -41,216 +59,252 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
         quality: Optional[str] = None,
         **kwargs
     ) -> ImageGenerationResult:
-        """
-        通过OpenRouter调用Gemini 2.5进行对话式图片生成
-        
-        Gemini 2.5 使用对话方式生成图片，不是标准的图片生成API
-        """
+        """通过OpenRouter调用Gemini进行对话式图片生成"""
         try:
             await self._ensure_session()
             
-            # 验证配置
-            if not hasattr(self.model_config, 'api_key') or not self.model_config.api_key:
-                raise ValueError("OpenRouter API密钥未配置")
+            self._validate_config()
             
-            # 构建对话式请求
-            messages = [
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": f"请根据以下描述生成一张图片：{prompt}"
-                        }
-                    ]
-                }
-            ]
-            
-            # 添加尺寸和质量要求到提示词
-            if size:
-                messages[0]["content"][0]["text"] += f"，尺寸要求：{size}"
-            if quality:
-                quality_map = {"hd": "高质量", "standard": "标准质量"}
-                quality_text = quality_map.get(quality, quality)
-                messages[0]["content"][0]["text"] += f"，{quality_text}"
-            
-            request_payload = {
-                "model": self.GEMINI_MODEL_NAME,
-                "messages": messages,
-                "max_tokens": 4096
-            }
+            messages = self._build_messages(prompt, size, quality)
+            request_payload = self._build_request_payload(messages)
             
             logger.info(
                 "调用OpenRouter Gemini图片生成: model=%s, prompt_length=%d",
-                self.GEMINI_MODEL_NAME, len(prompt)
+                self.model_config.name, len(prompt)
             )
             
-            # 调用OpenRouter API
-            headers = {
-                "Authorization": f"Bearer {self.model_config.api_key}",
-                "Content-Type": "application/json",
-                "HTTP-Referer": "https://ai-presentation.example.com",
-                "X-Title": "AI幻灯片助手"
-            }
+            response_data = await self._call_openrouter_api(request_payload)
             
-            async with self.session.post(
-                f"{self.OPENROUTER_BASE_URL}/chat/completions",
-                headers=headers,
-                json=request_payload
-            ) as response:
+            if response_data:
+                return self._handle_success_response(response_data, prompt, size, quality)
+            else:
+                return self._create_error_result("OpenRouter API调用失败")
                 
-                if response.status == 200:
-                    response_data = await response.json()
-                    image_url = self._extract_image_url(response_data)
-                    
-                    if image_url:
-                        logger.info("OpenRouter Gemini图片生成成功")
-                        
-                        metadata = self._extract_metadata(response_data, {
-                            "prompt": prompt,
-                            "size": size,
-                            "quality": quality
-                        })
-                        
-                        return ImageGenerationResult(
-                            success=True,
-                            image_url=image_url,
-                            metadata=metadata
-                        )
-                    else:
-                        error_msg = "OpenRouter API返回的响应中没有找到图片URL"
-                        logger.warning(error_msg)
-                        return ImageGenerationResult(
-                            success=False,
-                            error_message=error_msg
-                        )
-                else:
-                    error_text = await response.text()
-                    error_msg = f"OpenRouter API错误: {response.status} - {error_text}"
-                    logger.error(error_msg)
-                    return ImageGenerationResult(
-                        success=False,
-                        error_message=error_msg
-                    )
-                        
         except aiohttp.ClientError as e:
             error_msg = f"OpenRouter网络连接错误: {str(e)}"
             logger.error(error_msg)
-            return ImageGenerationResult(
-                success=False,
-                error_message=error_msg
-            )
+            return self._create_error_result(error_msg)
         except Exception as e:
             error_msg = f"OpenRouter图片生成失败: {str(e)}"
             logger.error(error_msg, exc_info=True)
+            return self._create_error_result(error_msg)
+    
+    def _validate_config(self):
+        """验证配置"""
+        if not hasattr(self.model_config, 'api_key') or not self.model_config.api_key:
+            raise ValueError("OpenRouter API密钥未配置")
+    
+    def _build_messages(self, prompt: str, size: Optional[str], quality: Optional[str]) -> List[Dict]:
+        """构建对话消息"""
+        text_content = f"请根据以下描述生成一张图片：{prompt}"
+        
+        if size:
+            text_content += f"，尺寸要求：{size}"
+        if quality:
+            quality_text = self.QUALITY_MAP.get(quality, quality)
+            text_content += f"，{quality_text}"
+        
+        return [
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": text_content}]
+            }
+        ]
+    
+    def _build_request_payload(self, messages: List[Dict]) -> Dict:
+        """构建API请求负载"""
+        return {
+            "model": self.model_config.name,
+            "messages": messages,
+            "max_tokens": self.DEFAULT_MAX_TOKENS
+        }
+    
+    async def _call_openrouter_api(self, request_payload: Dict) -> Optional[Dict]:
+        """调用OpenRouter API"""
+        headers = self._build_headers()
+        
+        async with self.session.post(
+            f"{self.OPENROUTER_BASE_URL}/chat/completions",
+            headers=headers,
+            json=request_payload
+        ) as response:
+            
+            if response.status == 200:
+                response_data = await response.json()
+                logger.info("OpenRouter API响应结构: choices=%s, message_keys=%s", 
+                          len(response_data.get("choices", [])),
+                          list(response_data.get("choices", [{}])[0].get("message", {}).keys()) if response_data.get("choices") else [])
+                return response_data
+            else:
+                error_text = await response.text()
+                logger.error("OpenRouter API错误: %d - %s", response.status, error_text)
+                return None
+    
+    def _build_headers(self) -> Dict:
+        """构建HTTP头信息"""
+        headers = self.HTTP_HEADERS.copy()
+        headers["Authorization"] = f"Bearer {self.model_config.api_key}"
+        return headers
+    
+    def _handle_success_response(self, response_data: Dict, prompt: str, size: str, quality: str) -> ImageGenerationResult:
+        """处理成功响应"""
+        image_url = self._extract_image_url(response_data)
+        
+        if image_url:
+            logger.info("OpenRouter Gemini图片生成成功")
+            
+            metadata = self._extract_metadata(response_data, {
+                "prompt": prompt,
+                "size": size,
+                "quality": quality
+            })
+            
             return ImageGenerationResult(
-                success=False,
-                error_message=error_msg
+                success=True,
+                image_url=image_url,
+                metadata=metadata
             )
+        else:
+            error_msg = "OpenRouter API返回的响应中没有找到图片URL"
+            logger.warning(error_msg)
+            return self._create_error_result(error_msg)
+    
+    def _create_error_result(self, error_message: str) -> ImageGenerationResult:
+        """创建错误结果"""
+        return ImageGenerationResult(
+            success=False,
+            error_message=error_message
+        )
     
     def _extract_image_url(self, response_data: Dict[str, Any]) -> Optional[str]:
         """从OpenRouter响应中提取图片URL或base64编码的图片数据"""
         try:
-            # Gemini 2.5 通常会在响应中返回图片URL或base64编码的图片数据
-            if response_data.get("choices") and len(response_data["choices"]) > 0:
-                choice = response_data["choices"][0]
-                message = choice.get("message", {})
+            if not (response_data.get("choices") and len(response_data["choices"]) > 0):
+                logger.debug("响应中没有choices字段或choices为空")
+                return None
                 
-                # 检查是否有图片内容 - 优先检查message中的images字段
-                if message.get("images") and isinstance(message["images"], list):
-                    for image_item in message["images"]:
-                        if isinstance(image_item, dict):
-                            # 检查是否有image_url字段包含base64数据
-                            image_url_data = image_item.get("image_url")
-                            if image_url_data:
-                                # 如果image_url是字典，检查其中的url字段
-                                if isinstance(image_url_data, dict):
-                                    url_value = image_url_data.get("url")
-                                    if url_value and isinstance(url_value, str):
-                                        # 检查是否是base64编码的数据 (data:image/格式)
-                                        if url_value.startswith("data:image/"):
-                                            return url_value
-                                        # 或者是普通的URL
-                                        elif url_value.startswith("http"):
-                                            return url_value
-                                # 如果image_url直接是字符串
-                                elif isinstance(image_url_data, str):
-                                    # 检查是否是base64编码的数据 (data:image/格式)
-                                    if image_url_data.startswith("data:image/"):
-                                        return image_url_data
-                                    # 或者是普通的URL
-                                    elif image_url_data.startswith("http"):
-                                        return image_url_data
-                
-                # 检查是否有图片内容
-                if message.get("content"):
-                    content = message["content"]
-                    
-                    # 如果是字符串，尝试解析JSON或查找URL/base64
-                    if isinstance(content, str):
-                        # 尝试解析为JSON
-                        try:
-                            content_data = json.loads(content)
-                            if isinstance(content_data, dict):
-                                # 检查是否有image_url字段
-                                image_url = content_data.get("image_url")
-                                if image_url:
-                                    # 检查是否是base64编码的数据
-                                    if image_url.startswith("data:image/"):
-                                        return image_url
-                                    # 或者是普通的URL
-                                    elif image_url.startswith("http"):
-                                        return image_url
-                        except json.JSONDecodeError:
-                            # 如果不是JSON，在文本中查找URL或base64数据
-                            import re
-                            # 查找base64编码的图片数据
-                            base64_pattern = r'data:image\/[^;]+;base64,[^\s\"]+'
-                            base64_matches = re.findall(base64_pattern, content)
-                            if base64_matches:
-                                return base64_matches[0]
-                            
-                            # 查找普通URL
-                            url_pattern = r'https?:\/\/[^\s\"]+'
-                            urls = re.findall(url_pattern, content)
-                            if urls:
-                                return urls[0]
-                    
-                    # 如果是列表，查找图片URL或base64数据
-                    elif isinstance(content, list):
-                        for item in content:
-                            if isinstance(item, dict):
-                                # 检查image_url字段
-                                image_url = item.get("image_url")
-                                if image_url:
-                                    # 检查是否是base64编码的数据
-                                    if image_url.startswith("data:image/"):
-                                        return image_url
-                                    # 或者是普通的URL
-                                    elif image_url.startswith("http"):
-                                        return image_url
-                                
-                                # 检查url字段
-                                url = item.get("url")
-                                if url:
-                                    # 检查是否是base64编码的数据
-                                    if url.startswith("data:image/"):
-                                        return url
-                                    # 或者是普通的URL
-                                    elif url.startswith("http"):
-                                        return url
+            choice = response_data["choices"][0]
+            message = choice.get("message", {})
             
+            logger.info("解析message字段内容: %s", json.dumps(message, ensure_ascii=False)[:500])
+            
+            # 优先检查images字段
+            image_url = self._extract_from_images_field(message)
+            if image_url:
+                logger.debug("从images字段找到图片URL: %s", image_url[:100])
+                return image_url
+            
+            # 检查content字段
+            image_url = self._extract_from_content_field(message)
+            if image_url:
+                logger.debug("从content字段找到图片URL: %s", image_url[:100])
+                return image_url
+            
+            logger.debug("未在响应中找到图片URL")
             return None
             
         except Exception as e:
             logger.warning("提取图片URL失败: %s", str(e))
             return None
     
+    def _extract_from_images_field(self, message: Dict) -> Optional[str]:
+        """从images字段提取图片URL"""
+        if not (message.get("images") and isinstance(message["images"], list)):
+            return None
+        
+        for image_item in message["images"]:
+            if not isinstance(image_item, dict):
+                continue
+                
+            image_url_data = image_item.get("image_url")
+            if not image_url_data:
+                continue
+                
+            return self._process_image_url_data(image_url_data)
+        
+        return None
+    
+    def _extract_from_content_field(self, message: Dict) -> Optional[str]:
+        """从content字段提取图片URL"""
+        content = message.get("content")
+        if not content:
+            return None
+        
+        if isinstance(content, str):
+            return self._extract_from_string_content(content)
+        elif isinstance(content, list):
+            return self._extract_from_list_content(content)
+        
+        return None
+    
+    def _extract_from_string_content(self, content: str) -> Optional[str]:
+        """从字符串内容中提取图片URL"""
+        # 尝试解析为JSON
+        try:
+            content_data = json.loads(content)
+            if isinstance(content_data, dict):
+                image_url = content_data.get("image_url")
+                if image_url:
+                    return self._process_image_url_data(image_url)
+        except json.JSONDecodeError:
+            pass
+        
+        # 查找base64编码的图片数据
+        base64_matches = re.findall(r'data:image\/[^;]+;base64,[^\s\"]+', content)
+        if base64_matches:
+            return base64_matches[0]
+        
+        # 查找普通URL
+        urls = re.findall(r'https?:\/\/[^\s\"]+', content)
+        if urls:
+            return urls[0]
+        
+        return None
+    
+    def _extract_from_list_content(self, content: List) -> Optional[str]:
+        """从列表内容中提取图片URL"""
+        for item in content:
+            if not isinstance(item, dict):
+                continue
+                
+            # 检查image_url字段
+            image_url = item.get("image_url")
+            if image_url:
+                result = self._process_image_url_data(image_url)
+                if result:
+                    return result
+            
+            # 检查url字段
+            url = item.get("url")
+            if url and isinstance(url, str):
+                result = self._process_image_url_data(url)
+                if result:
+                    return result
+        
+        return None
+    
+    def _process_image_url_data(self, image_url_data: Any) -> Optional[str]:
+        """处理图片URL数据"""
+        if isinstance(image_url_data, dict):
+            url_value = image_url_data.get("url")
+            if url_value and isinstance(url_value, str):
+                return self._validate_and_return_url(url_value)
+        elif isinstance(image_url_data, str):
+            return self._validate_and_return_url(image_url_data)
+        
+        return None
+    
+    def _validate_and_return_url(self, url: str) -> Optional[str]:
+        """验证并返回有效的URL"""
+        if url.startswith("data:image/") or url.startswith("http"):
+            return url
+        return None
+    
     def _extract_metadata(self, response_data: Dict[str, Any], api_params: Dict[str, Any]) -> Dict[str, Any]:
         """提取OpenRouter响应元数据"""
         metadata = {
             'provider': 'openrouter',
-            'model': self.GEMINI_MODEL_NAME,
+            'model': self.model_config.name,
             'prompt': api_params.get('prompt'),
             'size': api_params.get('size'),
             'quality': api_params.get('quality')
@@ -267,21 +321,12 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
         return metadata
     
     def supports_model(self, model_name: str) -> bool:
-        """检查是否支持Gemini 2.5模型"""
-        return model_name.lower() in [
-            self.GEMINI_MODEL_NAME.lower(),
-            "gemini-2.5-flash-image-preview",
-            "gemini-2.5",
-            "google/gemini-2.5"
-        ]
+        """检查是否支持指定的模型"""
+        return model_name.lower() in [model.lower() for model in self.SUPPORTED_MODELS]
     
     def get_supported_models(self) -> List[str]:
         """获取支持的模型列表"""
-        return [
-            self.GEMINI_MODEL_NAME,
-            "gemini-2.5-flash-image-preview",
-            "gemini-2.5"
-        ]
+        return self.SUPPORTED_MODELS.copy()
     
     async def close(self):
         """关闭会话"""

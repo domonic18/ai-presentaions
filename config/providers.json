@@ -28,7 +28,7 @@
     "openrouter_gemini": {
       "displayName": "OpenRouter Gemini",
       "description": "通过OpenRouter调用Google Gemini 2.5进行对话式图片生成",
-      "supportedModels": ["google/gemini-2.5-image-preview", "gemini-2.5-image-preview", "gemini-2.5"]
+      "supportedModels": ["google/gemini-2.5-flash-image-preview", "gemini-2.5-flash-image-preview", "gemini-2.5"]
     }
   },
   
