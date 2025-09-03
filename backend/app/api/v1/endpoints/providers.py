@@ -12,7 +12,7 @@ from app.core.provider_config import provider_config
 router = APIRouter()
 
 
-@router.get("/providers", response_model=Dict[str, Any])
+@router.get("/", response_model=Dict[str, Any])
 async def get_providers_config():
     """
     获取提供商配置信息
@@ -29,7 +29,7 @@ async def get_providers_config():
         raise HTTPException(status_code=500, detail=f"获取提供商配置失败: {str(e)}")
 
 
-@router.get("/providers/frontend", response_model=List[str])
+@router.get("/frontend", response_model=List[str])
 async def get_frontend_providers():
     """
     获取前端显示的提供商列表
@@ -41,7 +41,7 @@ async def get_frontend_providers():
         raise HTTPException(status_code=500, detail=f"获取前端提供商列表失败: {str(e)}")
 
 
-@router.get("/providers/mapping", response_model=Dict[str, str])
+@router.get("/mapping", response_model=Dict[str, str])
 async def get_provider_mappings():
     """
     获取提供商映射关系
@@ -55,7 +55,7 @@ async def get_provider_mappings():
         raise HTTPException(status_code=500, detail=f"获取提供商映射失败: {str(e)}")
 
 
-@router.get("/providers/metadata/{provider_type}", response_model=Dict[str, Any])
+@router.get("/metadata/{provider_type}", response_model=Dict[str, Any])
 async def get_provider_metadata(provider_type: str):
     """
     获取特定提供商的元数据
@@ -73,7 +73,7 @@ async def get_provider_metadata(provider_type: str):
         raise HTTPException(status_code=404, detail=f"提供商 {provider_type} 的元数据不存在")
 
 
-@router.get("/providers/resolve/{provider_name}")
+@router.get("/resolve/{provider_name}")
 async def resolve_provider_type(provider_name: str):
     """
     解析提供商名称到实际类型

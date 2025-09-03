@@ -1,6 +1,8 @@
 // 提供商配置工具 - 通过API动态获取配置
 // 避免前后端配置重复，统一维护在 config/providers.json
 
+import { API_BASE_URL } from "./api-config";
+
 // 提供商配置接口
 export interface ProviderMetadata {
   displayName: string;
@@ -51,7 +53,7 @@ let configCache: ProviderConfig | null = null;
 // 通过API加载配置
 async function fetchProviderConfig(): Promise<ProviderConfig> {
   try {
-    const response = await fetch('/api/v1/providers');
+    const response = await fetch(`${API_BASE_URL}/api/v1/providers`);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }

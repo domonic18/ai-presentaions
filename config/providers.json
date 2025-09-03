@@ -5,7 +5,8 @@
   "providerMappings": {
     "OpenAI Compatible": "openai",
     "通义千问": "qwen",
-    "火山引擎方舟": "volcengine_ark"
+    "火山引擎方舟": "volcengine_ark",
+    "OpenRouter Gemini": "openrouter_gemini"
   },
   
   "providerMetadata": {
@@ -23,12 +24,18 @@
       "displayName": "火山引擎方舟",
       "description": "火山引擎方舟文生图API，支持豆包Seedream等模型",
       "supportedModels": ["doubao-seedream-3-0-t2i-250415", "doubao-seedream-3-0-t2i", "doubao-seedream-2-0-t2i", "doubao-seedream-1-0-t2i"]
+    },
+    "openrouter_gemini": {
+      "displayName": "OpenRouter Gemini",
+      "description": "通过OpenRouter调用Google Gemini 2.5进行对话式图片生成",
+      "supportedModels": ["google/gemini-2.5-image-preview", "gemini-2.5-image-preview", "gemini-2.5"]
     }
   },
   
   "frontendProviders": [
     "OpenAI Compatible", 
     "通义千问",
-    "火山引擎方舟"
+    "火山引擎方舟",
+    "OpenRouter Gemini"
   ]
 }
