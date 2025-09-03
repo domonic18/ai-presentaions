@@ -2,7 +2,7 @@
 
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/lib/auth/auth-store";
-import { LogOut, Settings, User } from "lucide-react";
+import { LogOut, Settings, User, Image } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
 
@@ -38,6 +38,11 @@ const UserDropdown = () => {
   const handleSettings = () => {
     setIsOpen(false);
     router.push("/settings");
+  };
+
+  const handleImageManagement = () => {
+    setIsOpen(false);
+    router.push("/my-images");
   };
 
   if (!user) {
@@ -95,6 +100,14 @@ const UserDropdown = () => {
 
           {/* 菜单项 */}
           <div className="py-1">
+            <button
+              onClick={handleImageManagement}
+              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <Image className="w-4 h-4 mr-3" />
+              图片管理
+            </button>
+
             <button
               onClick={handleSettings}
               className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
