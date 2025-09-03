@@ -143,6 +143,33 @@ class ManagementService:
                 detail=f"统计图片数量失败: {str(e)}"
             ) from e
 
+    def _get_cos_config(self):
+        """获取COS配置（缓存单次调用）"""
+        from app.core.cos import get_cos_config
+        return get_cos_config()
+    
+    def _get_fallback_url(self, cos_key: str) -> str:
+        """获取备用的公开URL"""
+        config = self._get_cos_config()
+        return f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{cos_key}"
+    
+    async def _process_image_with_cos_url(self, image) -> dict:
+        """处理单个图片的COS URL生成"""
+        img_dict = image.to_dict()
+        
+        # 如果有COS存储，生成预签名URL
+        if image.cos_key:
+            try:
+                # 生成预签名URL，使用配置的过期时间
+                config = self._get_cos_config()
+                img_dict['image_url'] = await self.cos_storage.generate_url(image.cos_key, expires=config.url_expires)
+            except Exception as e:
+                logger.warning(f"生成预签名URL失败: {str(e)}", extra_data={"cos_key": image.cos_key})
+                # 如果生成预签名URL失败，保持原始URL
+                img_dict['image_url'] = self._get_fallback_url(image.cos_key)
+        
+        return img_dict
+    
     async def get_image_with_cos_url(self, image_id: str, user_id: str):
         """获取图片详情，并处理URL（优先使用COS URL）"""
         from app.schemas.image import ImageResponse
@@ -150,19 +177,7 @@ class ManagementService:
         if not image:
             return None
         
-        img_dict = image.to_dict()
-        # 如果有COS存储，生成预签名URL
-        if image.cos_key:
-            try:
-                # 生成预签名URL，有效期1小时
-                img_dict['image_url'] = await self.cos_storage.generate_url(image.cos_key, expires=3600)
-            except Exception as e:
-                logger.warning(f"生成预签名URL失败: {str(e)}", extra_data={"cos_key": image.cos_key})
-                # 如果生成预签名URL失败，保持原始URL
-                from app.core.cos import get_cos_config
-                config = get_cos_config()
-                img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{image.cos_key}"
-        
+        img_dict = await self._process_image_with_cos_url(image)
         return ImageResponse.model_validate(img_dict)
     
     async def list_images_with_cos_urls(self, user_id: str, skip: int = 0, limit: int = 20):
@@ -173,18 +188,7 @@ class ManagementService:
         # 处理图片URL，优先使用COS URL
         processed_images = []
         for img in images:
-            img_dict = img.to_dict()
-            # 如果有COS存储，生成预签名URL
-            if img.cos_key:
-                try:
-                    # 生成预签名URL，有效期1小时
-                    img_dict['image_url'] = await self.cos_storage.generate_url(img.cos_key, expires=3600)
-                except Exception as e:
-                    logger.warning(f"生成预签名URL失败: {str(e)}", extra_data={"cos_key": img.cos_key})
-                    # 如果生成预签名URL失败，保持原始URL
-                    from app.core.cos import get_cos_config
-                    config = get_cos_config()
-                    img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{img.cos_key}"
+            img_dict = await self._process_image_with_cos_url(img)
             processed_images.append(ImageResponse.model_validate(img_dict))
         
         return ImageListResponse(
