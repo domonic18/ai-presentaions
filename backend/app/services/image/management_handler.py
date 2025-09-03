@@ -151,19 +151,19 @@ class ManagementHandler:
             
             # 生成访问URL
             access_url = None
-            storage_type = "cos_public"
+            storage_type = "cos_presigned"
             expires_at = None
             
-            if image_response.image_url and image_response.image_url.strip():
-                # 优先使用公开的COS URL（公有读存储桶）
-                access_url = image_response.image_url
-                storage_type = "cos_public"
-            elif image_response.cos_key:
-                # 如果image_url为空但有cos_key，生成预签名URL（备用方案）
+            if image_response.cos_key:
+                # 优先使用预签名URL（私有存储桶）
                 cos_service = self.image_service.cos_storage
                 access_url = await cos_service.generate_url(image_response.cos_key, expires=expires)
                 storage_type = "cos_presigned"
                 expires_at = datetime.now().replace(microsecond=0) + timedelta(seconds=expires)
+            elif image_response.image_url and image_response.image_url.strip():
+                # 如果cos_key为空但有image_url，使用公开URL（备用方案）
+                access_url = image_response.image_url
+                storage_type = "cos_public"
             else:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,

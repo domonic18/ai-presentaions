@@ -151,12 +151,17 @@ class ManagementService:
             return None
         
         img_dict = image.to_dict()
-        # 如果有COS存储，使用COS URL替换原始URL
+        # 如果有COS存储，生成预签名URL
         if image.cos_key:
-            from app.core.cos import get_cos_config
-            config = get_cos_config()
-            # 直接构建COS公共URL
-            img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{image.cos_key}"
+            try:
+                # 生成预签名URL，有效期1小时
+                img_dict['image_url'] = await self.cos_storage.generate_url(image.cos_key, expires=3600)
+            except Exception as e:
+                logger.warning(f"生成预签名URL失败: {str(e)}", extra_data={"cos_key": image.cos_key})
+                # 如果生成预签名URL失败，保持原始URL
+                from app.core.cos import get_cos_config
+                config = get_cos_config()
+                img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{image.cos_key}"
         
         return ImageResponse.model_validate(img_dict)
     
@@ -169,12 +174,17 @@ class ManagementService:
         processed_images = []
         for img in images:
             img_dict = img.to_dict()
-            # 如果有COS存储，使用COS URL替换原始URL
+            # 如果有COS存储，生成预签名URL
             if img.cos_key:
-                from app.core.cos import get_cos_config
-                config = get_cos_config()
-                # 直接构建COS公共URL
-                img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{img.cos_key}"
+                try:
+                    # 生成预签名URL，有效期1小时
+                    img_dict['image_url'] = await self.cos_storage.generate_url(img.cos_key, expires=3600)
+                except Exception as e:
+                    logger.warning(f"生成预签名URL失败: {str(e)}", extra_data={"cos_key": img.cos_key})
+                    # 如果生成预签名URL失败，保持原始URL
+                    from app.core.cos import get_cos_config
+                    config = get_cos_config()
+                    img_dict['image_url'] = f"https://{config.bucket}.cos.{config.region}.myqcloud.com/{img.cos_key}"
             processed_images.append(ImageResponse.model_validate(img_dict))
         
         return ImageListResponse(
