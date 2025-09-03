@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     # ==================== COS存储配置 ====================
     cos_secret_id: str = ""
     cos_secret_key: str = ""
-    cos_region: str = "ap-nanjing"
+    cos_region: str = "ap-beijing"
     cos_bucket: str = ""
     cos_scheme: str = "https"
     
@@ -246,10 +246,10 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     """获取应用配置实例"""
-    # 在获取配置前加载COS环境变量
+    # 加载主环境变量文件（包含所有配置）
     from .config_utils import load_env_file, get_config_path
-    cos_env_file = get_config_path(".env.cos")
-    load_env_file(cos_env_file, ["COS_SECRET_ID", "COS_SECRET_KEY", "COS_BUCKET"])
+    main_env_file = get_config_path(".env")
+    load_env_file(main_env_file)
     
     return Settings()
 
