@@ -25,7 +25,7 @@ class MetaInsightAPIClient:
         self.secret_id = settings.cos_secret_id
         self.secret_key = settings.cos_secret_key
         self.region = settings.cos_region
-        self.app_id = settings.meta_insight_app_id or self._extract_app_id_from_bucket()
+        self.app_id = self._extract_app_id_from_bucket()
         self.dataset_name = settings.meta_insight_dataset_name
         self.timeout = settings.meta_insight_timeout
         
