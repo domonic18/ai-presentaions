@@ -14,6 +14,7 @@ import { ExportButton } from "./buttons/ExportButton";
 import { PresentButton } from "./buttons/PresentButton";
 import { SaveStatus } from "./buttons/SaveStatus";
 import { ShareButton } from "./buttons/ShareButton";
+import LanguageSelector from "@/components/ui/LanguageSelector";
 
 interface PresentationHeaderProps {
   title?: string;
@@ -51,6 +52,9 @@ export default function PresentationHeader({ title }: PresentationHeaderProps) {
 
       {/* Right section with actions */}
       <div className="flex items-center gap-2">
+        {/* Language selector - Keep this on all pages */}
+        <LanguageSelector />
+
         {/* Save status indicator */}
         <SaveStatus />
 

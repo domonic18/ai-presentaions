@@ -211,6 +211,10 @@
       "title": "幻灯片"
     }
   },
+  "LanguageSelector": {
+    "title": "语言选择",
+    "description": "选择界面语言"
+  },
   "presentation": {
     "menu": {
       "rename": "重命名",

@@ -2,6 +2,7 @@
 
 import SideBarDropdown from "@/components/auth/Dropdown";
 import { Brain } from "@/components/ui/icons";
+import LanguageSelector from "@/components/ui/LanguageSelector";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -57,6 +58,7 @@ export function SharedLayout({
             {/* Right section with user dropdown */}
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 bg-muted rounded-full animate-pulse" />
+              <div className="w-8 h-8 bg-muted rounded-full animate-pulse" />
             </div>
           </header>
         )}
@@ -88,6 +90,7 @@ export function SharedLayout({
 
           {/* Right section with user dropdown */}
           <div className="flex items-center gap-2">
+            <LanguageSelector />
             <SideBarDropdown />
           </div>
         </header>

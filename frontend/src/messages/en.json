@@ -211,6 +211,10 @@
       "title": "Slides"
     }
   },
+  "LanguageSelector": {
+    "title": "Language Selection",
+    "description": "Select interface language"
+  },
   "presentation": {
     "menu": {
       "rename": "Rename",
