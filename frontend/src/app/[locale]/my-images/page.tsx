@@ -7,13 +7,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RefreshCw, Upload, Trash2, Grid, List, ImageIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL } from "@/lib/api-config";
-import { ImageItem, ApiResponse, ImageListResponse } from "@/types/image";
+import { API_ENDPOINTS } from "@/lib/api-config";
+import type { ImageItem, ApiResponse, ImageListResponse, ImageSearchResponse, ImageSearchResult, BatchUploadResponse } from "@/types/image";
 import { ImageGrid } from "@/components/image/ImageGrid";
 import { ImageList } from "@/components/image/ImageList";
 import { ImageUploadModal } from "@/components/image/ImageUploadModal";
 import { ImagePreviewModal } from "@/components/image/ImagePreviewModal";
 import { ImageFilters } from "@/components/image/ImageFilters";
+import { MetaInsightSearch } from "@/components/image/MetaInsightSearch";
 
 export default function MyImagesPage() {
   const [images, setImages] = useState<ImageItem[]>([]);
@@ -25,12 +26,13 @@ export default function MyImagesPage() {
   const [sourceFilter, setSourceFilter] = useState<'all' | 'generated' | 'uploaded'>('all');
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewImage, setPreviewImage] = useState<ImageItem | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const loadImages = async () => {
     try {
       setLoading(true);
       
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/my-images?limit=50`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?limit=50`, {
         headers: authClient.getAuthHeaders(),
       });
 
@@ -40,7 +42,7 @@ export default function MyImagesPage() {
         setImages(data.data.items);
         toast.success(`加载了 ${data.data.items.length} 张图片`);
       } else {
-        toast.error(data.message || "获取图片列表失败");
+        toast.error(data.message ?? "获取图片列表失败");
       }
     } catch (error) {
       toast.error("加载图片列表失败");
@@ -58,16 +60,16 @@ export default function MyImagesPage() {
         formData.append("files", file);
       });
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/upload/batch`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.UPLOAD}batch`, {
         method: "POST",
         headers: authClient.getAuthHeaders(),
         body: formData,
       });
 
-      const data = await response.json();
+      const data: BatchUploadResponse = await response.json();
       
-      if (data.status === "success" && data.data) {
-        const { successful_uploads, failed_uploads } = data.data;
+      if (data.success) {
+        const { successful_uploads, failed_uploads } = data;
         
         if (successful_uploads > 0) {
           toast.success(`成功上传 ${successful_uploads} 张图片`);
@@ -79,7 +81,7 @@ export default function MyImagesPage() {
         setShowUploadModal(false);
         await loadImages();
       } else {
-        toast.error(data.message || "上传失败");
+        toast.error(data.message ?? "上传失败");
       }
     } catch (error) {
       toast.error("上传失败");
@@ -96,12 +98,12 @@ export default function MyImagesPage() {
 
     for (const imageId of imageIds) {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/images/${imageId}`, {
+        const response = await fetch(API_ENDPOINTS.IMAGES.DELETE(imageId), {
           method: "DELETE",
           headers: authClient.getAuthHeaders(),
         });
 
-        const data = await response.json();
+        const data: ApiResponse = await response.json();
         
         if (data.status === "success") {
           successCount++;
@@ -147,6 +149,61 @@ export default function MyImagesPage() {
     a.click();
   };
 
+  const handleMetaInsightSearch = async (query: string, similarityThreshold: number, maxResults: number) => {
+    try {
+      setSearchLoading(true);
+      
+      const response = await fetch(
+        API_ENDPOINTS.IMAGES.SEARCH,
+        {
+          method: "POST",
+          headers: {
+            ...authClient.getAuthHeaders(),
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt: query,
+            limit: maxResults,
+            match_threshold: Math.round(similarityThreshold * 100), // Convert 0.1-1.0 to 10-100
+          }),
+        }
+      );
+
+      const data: ImageSearchResponse = await response.json();
+      
+      if (data.success && data.results) {
+        // Convert ImageSearchResult to ImageItem format
+        const imageItems: ImageItem[] = data.results.map((result: ImageSearchResult) => ({
+          id: result.id,
+          prompt: result.prompt,
+          image_url: result.url ?? '',
+          model_name: result.model_name,
+          width: result.width,
+          height: result.height,
+          file_size: result.file_size,
+          mime_type: result.mime_type,
+          source_type: 'generated' as const, // Search results are typically generated images
+          created_at: result.created_at ?? new Date().toISOString(),
+          cos_key: result.cos_key,
+        }));
+        
+        setImages(imageItems);
+        toast.success(`找到 ${imageItems.length} 张相关图片`);
+      } else {
+        toast.error(data.error ?? "搜索失败");
+      }
+    } catch (error) {
+      toast.error("搜索失败");
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  const handleClearSearch = () => {
+    setFilterTerm("");
+    void loadImages();
+  };
+
   const filteredImages = images.filter(image => {
     if (sourceFilter !== 'all' && image.source_type !== sourceFilter) {
       return false;
@@ -154,15 +211,15 @@ export default function MyImagesPage() {
     if (filterTerm) {
       const searchStr = filterTerm.toLowerCase();
       return (
-        (image.prompt || "").toLowerCase().includes(searchStr) ||
-        (image.model_name || "").toLowerCase().includes(searchStr)
+        (image.prompt ?? "").toLowerCase().includes(searchStr) ||
+        (image.model_name ?? "").toLowerCase().includes(searchStr)
       );
     }
     return true;
   });
 
   useEffect(() => {
-    loadImages();
+    void loadImages();
   }, []);
 
   return (
@@ -196,6 +253,13 @@ export default function MyImagesPage() {
           </Button>
         </div>
       </div>
+
+      {/* MetaInsight智能搜索 */}
+      <MetaInsightSearch
+        onSearch={handleMetaInsightSearch}
+        onClear={handleClearSearch}
+        loading={searchLoading}
+      />
 
       {/* Filters and actions */}
       <Card>

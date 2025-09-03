@@ -39,6 +39,9 @@ export interface UploadResult {
 }
 
 export interface BatchUploadResponse {
+  success: boolean;
+  message: string;
+  total_files: number;
   successful_uploads: number;
   failed_uploads: number;
   results: UploadResult[];
@@ -52,4 +55,30 @@ export interface ImageFilters {
   end_date?: string;
   limit?: number;
   skip?: number;
+}
+
+// Search related interfaces
+export interface ImageSearchResult {
+  id: string;
+  prompt: string;
+  prompt_hash?: string;
+  model_name: string;
+  width?: number;
+  height?: number;
+  file_size?: number;
+  mime_type?: string;
+  created_at?: string;
+  cos_key?: string;
+  cos_bucket?: string;
+  cos_region?: string;
+  url?: string;
+  match_type: string;
+  confidence: number;
+}
+
+export interface ImageSearchResponse {
+  success: boolean;
+  results: ImageSearchResult[];
+  total: number;
+  error?: string;
 }
