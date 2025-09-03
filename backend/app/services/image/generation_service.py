@@ -238,13 +238,22 @@ class ImageGenerationService(BaseImageService):
         if with_cos:
             try:
                 from app.schemas.image import ImageCreate
+                # 获取文件大小，如果image_data存在则使用，否则为0
+                file_size = 0
+                if 'image_data' in locals():
+                    file_size = len(image_data)
+                elif image_url.startswith("data:image/") and ";base64," in image_url:
+                    # 对于base64数据，计算解码后的大小
+                    base64_data = image_url.split(";base64,")[1]
+                    file_size = len(base64_data) * 3 // 4  # base64解码后的大致大小
+                
                 create_data = ImageCreate(
                     prompt=request.prompt,
                     image_url=image_url,
                     model_name=request.model_name,
                     width=request.width,
                     height=request.height,
-                    file_size=len(image_data) if 'image_data' in locals() else 0,
+                    file_size=file_size,
                     mime_type="image/jpeg",
                     cos_key=cos_key,
                     cos_bucket=cos_bucket,
@@ -294,17 +303,30 @@ class ImageGenerationService(BaseImageService):
         return result
     
     async def _download_image_data(self, image_url: str) -> bytes:
-        """下载图片数据"""
+        """下载图片数据 - 支持HTTP URL和base64数据URI"""
         try:
-            import aiohttp
-            
-            async with aiohttp.ClientSession() as session:
-                async with session.get(image_url) as response:
-                    if response.status == 200:
-                        return await response.read()
-                    else:
-                        raise Exception(f"下载图片失败，状态码: {response.status}")
-                        
+            # 检查是否是base64数据URI
+            if image_url.startswith("data:image/"):
+                # 处理base64编码的图片数据
+                import base64
+                # 提取base64部分 (data:image/png;base64,<data>)
+                if ";base64," in image_url:
+                    base64_data = image_url.split(";base64,")[1]
+                    # 解码base64数据
+                    return base64.b64decode(base64_data)
+                else:
+                    raise ValueError("不支持的base64数据格式")
+            else:
+                # 处理HTTP URL
+                import aiohttp
+                
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(image_url) as response:
+                        if response.status == 200:
+                            return await response.read()
+                        else:
+                            raise Exception(f"下载图片失败，状态码: {response.status}")
+                            
         except Exception:
             raise
     
