@@ -234,11 +234,11 @@ export const PresentationImageElement = withHOC(
               error={error}
               onRegenerateWithSamePrompt={() => {
                 if (props.element.query) {
-                  void generateImage(props.element.query);
+                  void generateImageAction(props.element.query, imageModel, 1024, 1024, false);
                 }
               }}
               onGenerateWithNewPrompt={(newPrompt) => {
-                void generateImage(newPrompt);
+                void generateImageAction(newPrompt, imageModel, 1024, 1024, false);
               }}
               onImageSelect={(selectedImageUrl) => {
                 setImageUrl(selectedImageUrl);

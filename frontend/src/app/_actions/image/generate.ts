@@ -47,7 +47,8 @@ export async function generateImageAction(
   prompt: string,
   model: ImageModelList = "dall-e-3",
   width = 1024,
-  height = 1024
+  height = 1024,
+  searchEnabled = true
 ): Promise<ImageGenerationResult> {
   try {
     // 🔍 添加调试信息 - 图像生成开始
@@ -55,6 +56,7 @@ export async function generateImageAction(
     console.log("🔍 [DEBUG] Prompt:", prompt);
     console.log("🔍 [DEBUG] Model:", model);
     console.log("🔍 [DEBUG] Size:", `${width}x${height}`);
+    console.log("🔍 [DEBUG] Search Enabled:", searchEnabled);
 
     // 从authClient获取认证token
     const token = authClient.getToken();
@@ -73,6 +75,7 @@ export async function generateImageAction(
       width,
       height,
       style: "standard",
+      search_enabled: searchEnabled,
     };
 
     console.log("🔍 [DEBUG] 请求参数:", JSON.stringify(requestBody));

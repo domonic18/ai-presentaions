@@ -72,7 +72,7 @@ export const PresentationImageEditor = ({
     setInternalIsGenerating(true);
 
     try {
-      const result = await generateImageAction(newPrompt, imageModel);
+      const result = await generateImageAction(newPrompt, imageModel, 1024, 1024, false);
 
       if (result.success && result.image?.url) {
         toast.success("Image generated successfully!");

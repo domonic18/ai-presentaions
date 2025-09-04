@@ -65,7 +65,7 @@ export default function RootImage({
     setError(undefined);
 
     try {
-      const result = await generateImageAction(prompt, imageModel);
+      const result = await generateImageAction(prompt, imageModel, 1024, 1024, false);
 
       if (result.success && result.image?.url) {
         const newImageUrl = result.image.url;
