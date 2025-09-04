@@ -4,12 +4,13 @@ import { type ImageModelList } from "@/app/_actions/image/generate";
 import { getPresentation } from "@/app/_actions/presentation/presentationActions";
 import { getCustomThemeById } from "@/app/_actions/presentation/theme-actions";
 import { PresentationGenerationManager } from "@/components/presentation/dashboard/PresentationGenerationManager";
-import { Header } from "@/components/presentation/outline/Header";
 import { OutlineList } from "@/components/presentation/outline/OutlineList";
 import { PromptInput } from "@/components/presentation/outline/PromptInput";
 import { ThemeBackground } from "@/components/presentation/theme/ThemeBackground";
 import { ThemeSettings } from "@/components/presentation/theme/ThemeSettings";
 import { ImageModelSelector } from "@/components/presentation/theme/ImageModelSelector";
+import { ModelSelector } from "@/components/presentation/outline/ModelSelector";
+import { PresentationControls } from "@/components/presentation/dashboard/PresentationControls";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -191,16 +192,27 @@ export default function PresentationGenerateWithIdPage() {
 
         <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6 pb-24">
           <div className="space-y-8">
-            <Header />
             
-            {/* 模型选择器区域 - 将文本和图像模型选择器放在一起 */}
-            <div className="flex items-center gap-4 p-4 rounded-lg border bg-muted/20">
-              <div className="flex-1">
-                <ImageModelSelector shouldShowLabel={true} />
+            {/* 演示文稿主题卡片 */}
+            <div className="space-y-4 rounded-lg border bg-muted/30 p-6">
+              <h2 className="text-lg font-semibold">演示文稿主题</h2>
+              <PromptInput />
+            </div>
+            
+            {/* 模型控制卡片 */}
+            <div className="space-y-4 rounded-lg border bg-muted/30 p-6">
+              <h2 className="text-lg font-semibold">模型设置</h2>
+              <div className="space-y-4">
+                <div className="flex items-center gap-6">
+                  <ModelSelector shouldShowLabel={false} />
+                  <PresentationControls shouldShowLabel={false} />
+                </div>
+                <div className="flex items-center gap-6">
+                  <ImageModelSelector shouldShowLabel={false} />
+                </div>
               </div>
             </div>
             
-            <PromptInput />
             <OutlineList />
 
             <div className="!mb-32 space-y-4 rounded-lg border bg-muted/30 p-6">
