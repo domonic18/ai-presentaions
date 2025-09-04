@@ -120,4 +120,10 @@ export const API_ENDPOINTS = {
 
   // 配置相关
   CONFIG: `${API_BASE_URL}/api/v1/config`,
+
+  // AI生成相关
+  GENERATION: {
+    SLIDES: `${API_BASE_URL}/api/v1/generate/slides`,
+    OUTLINE: `${API_BASE_URL}/api/v1/generate/outline`,
+  },
 };

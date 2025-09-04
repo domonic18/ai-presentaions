@@ -76,6 +76,11 @@ const navigation = [
     href: "/admin/settings",
     icon: Settings,
   },
+  {
+    name: "流式调试",
+    href: "/admin/stream-debug",
+    icon: Wand2,
+  },
 ];
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
