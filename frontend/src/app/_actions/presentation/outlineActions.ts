@@ -64,7 +64,7 @@ export async function generateOutlineAction(
 
     // 调用后端大纲生成API
     const response = await fetch(
-      `${API_ENDPOINTS.MODELS.replace("/models", "")}/generate/outline/markdown`,
+      API_ENDPOINTS.GENERATION.OUTLINE,
       {
         method: "POST",
         headers: {
@@ -150,7 +150,7 @@ export async function generateOutlineStreamAction(
 
     // 调用后端大纲生成API
     const response = await fetch(
-      `${API_ENDPOINTS.MODELS.replace("/models", "")}/generate/outline/markdown`,
+      API_ENDPOINTS.GENERATION.OUTLINE,
       {
         method: "POST",
         headers: {
