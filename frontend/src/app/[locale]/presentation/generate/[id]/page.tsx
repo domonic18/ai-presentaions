@@ -92,7 +92,8 @@ export default function PresentationGenerateWithIdPage() {
       setCurrentPresentation(presentationData.id, presentationData.title);
       setPresentationInput(presentationData.title);
 
-      if (presentationData.outline) {
+      // Only load existing outline if we're not generating a new one
+      if (presentationData.outline && !isGeneratingOutline) {
         setOutline(presentationData.outline);
       }
 
@@ -145,6 +146,7 @@ export default function PresentationGenerateWithIdPage() {
   }, [
     presentationData,
     isLoadingPresentation,
+    isGeneratingOutline,
     setCurrentPresentation,
     setPresentationInput,
     setOutline,
@@ -243,10 +245,10 @@ export default function PresentationGenerateWithIdPage() {
             size="lg"
             className="gap-2 px-8"
             onClick={handleGenerate}
-            disabled={isGeneratingPresentation}
+            disabled={isGeneratingPresentation || isGeneratingOutline}
           >
             <Wand2 className="h-5 w-5" />
-            {isGeneratingPresentation ? t("generating") : t("generate")}
+            {isGeneratingPresentation || isGeneratingOutline ? t("generating") : t("generate")}
           </Button>
         </div>
       </ThemeBackground>
