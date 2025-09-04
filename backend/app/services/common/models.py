@@ -26,8 +26,8 @@ class ModelConfig:
         self.size = config_dict.get("size", "1024x1024")
     
         # 网络配置
-        self.timeout = config_dict.get("timeout", 60)  # 默认60秒超时
-        self.max_retries = config_dict.get("max_retries", 2)  # 默认重试2次
+        self.timeout = config_dict.get("timeout", 180)  # 默认180秒超时
+        self.max_retries = config_dict.get("max_retries", 1)  # 默认重试2次
         
         # 默认模型标记
         self.is_default = config_dict.get("is_default", False)
