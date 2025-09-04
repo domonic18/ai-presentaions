@@ -9,6 +9,7 @@ import { OutlineList } from "@/components/presentation/outline/OutlineList";
 import { PromptInput } from "@/components/presentation/outline/PromptInput";
 import { ThemeBackground } from "@/components/presentation/theme/ThemeBackground";
 import { ThemeSettings } from "@/components/presentation/theme/ThemeSettings";
+import { ImageModelSelector } from "@/components/presentation/theme/ImageModelSelector";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -191,6 +192,14 @@ export default function PresentationGenerateWithIdPage() {
         <div className="mx-auto max-w-4xl space-y-8 p-8 pt-6 pb-24">
           <div className="space-y-8">
             <Header />
+            
+            {/* 模型选择器区域 - 将文本和图像模型选择器放在一起 */}
+            <div className="flex items-center gap-4 p-4 rounded-lg border bg-muted/20">
+              <div className="flex-1">
+                <ImageModelSelector shouldShowLabel={true} />
+              </div>
+            </div>
+            
             <PromptInput />
             <OutlineList />
 

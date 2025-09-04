@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 import { usePresentationState } from "@/states/presentation-state";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { ImageModelSelector } from "./ImageModelSelector";
 import { ThemeModal } from "./ThemeModal";
 
 const PRESENTATION_STYLES = [
@@ -92,10 +91,6 @@ export function ThemeSettings() {
             );
           })}
         </div>
-      </div>
-
-      <div className="space-y-4">
-        <ImageModelSelector shouldShowLabel={true} />
       </div>
 
       {isThemeCreatorOpen && (
