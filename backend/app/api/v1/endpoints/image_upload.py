@@ -88,7 +88,7 @@ async def get_presigned_upload_url(
         image_service = ImageUploadService(db)
         
         # 生成预签名URL
-        presigned_result = await image_service.generate_presigned_upload_url(
+        presigned_result = await image_service.generate_presigned_upload_url_with_metadata(
             filename=request.filename,
             content_type=request.content_type,
             user_id=str(current_user.id)

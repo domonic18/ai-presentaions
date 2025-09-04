@@ -12,7 +12,7 @@ from app.repositories.image import ImageRepository
 from app.schemas.image import ImageCreate
 from app.services.image.storage.cos_storage import COSStorage
 from app.core.logging import get_logger
-from app.core.cos import get_storage_path
+from app.core.cos import get_storage_path, get_cos_config
 
 logger = get_logger(__name__)
 
@@ -76,7 +76,6 @@ class ImageUploadService:
             # 不再计算文件哈希和检查重复文件，直接上传新文件
             
             # 生成COS存储路径
-            from app.core.cos import get_cos_config
             cos_config = get_cos_config()
             cos_key = get_storage_path(
                 cos_config,
@@ -124,8 +123,12 @@ class ImageUploadService:
             
             image = await self.repository.create_image(create_data, user_id)
             
-            # 对于公有读存储桶，直接使用公开URL，无需预签名
-            access_url = upload_result.url
+            # 生成预签名访问URL，确保图片可以正常访问
+            access_url = await self.generate_presigned_upload_url(
+                cos_key=cos_key,
+                expires=3600,  # 1小时有效期
+                operation="get"
+            )
             
             logger.info(
                 "用户图片上传成功",
@@ -180,6 +183,64 @@ class ImageUploadService:
             str: 预签名URL
         """
         return await self.cos_storage.generate_url(cos_key, expires=expires, operation=operation)
+    
+    async def generate_presigned_upload_url_with_metadata(
+        self,
+        filename: str,
+        content_type: str,
+        user_id: str,
+        expires: int = 3600
+    ) -> Dict[str, Any]:
+        """
+        生成预签名上传URL（包含元数据信息）
+        
+        Args:
+            filename: 文件名
+            content_type: 文件类型
+            user_id: 用户ID
+            expires: 过期时间（秒）
+            
+        Returns:
+            Dict[str, Any]: 包含预签名URL和相关信息
+        """
+        try:
+            # 生成COS存储路径
+            cos_config = get_cos_config()
+            cos_key = get_storage_path(
+                cos_config,
+                user_id=user_id,
+                date_str=datetime.now().strftime("%Y%m%d"),
+                filename=f"uploaded_{datetime.now().strftime('%H%M%S')}_{filename}"
+            )
+            
+            # 生成预签名上传URL
+            upload_url = await self.cos_storage.generate_url(
+                cos_key, expires=expires, operation="put"
+            )
+            
+            # 生成预签名访问URL
+            access_url = await self.cos_storage.generate_url(
+                cos_key, expires=expires, operation="get"
+            )
+            
+            return {
+                "success": True,
+                "upload_url": upload_url,
+                "access_url": access_url,
+                "cos_key": cos_key,
+                "expires_in": expires,
+                "message": "预签名URL生成成功"
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "upload_url": None,
+                "access_url": None,
+                "cos_key": None,
+                "expires_in": 0,
+                "message": f"预签名URL生成失败: {str(e)}"
+            }
     
     def _validate_file_type(self, content_type: str) -> bool:
         """验证文件类型是否为支持的图片格式"""
