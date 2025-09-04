@@ -106,7 +106,7 @@ export function ImageSelectionModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-hidden">
+        <DialogContent className="sm:max-w-[75vw] max-w-[800px] max-h-[98vh] h-auto overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ImageIcon className="h-5 w-5" />
@@ -201,13 +201,14 @@ export function ImageSelectionModal({
               </div>
             </TabsContent>
 
-            <TabsContent value="management" className="mt-4">
+            <TabsContent value="management" className="mt-4 flex-1 flex flex-col">
               <ImageManagementTab 
                 onImageSelect={(imageUrl) => {
                   onImageSelect(imageUrl);
                   toast.success("图片已成功替换");
                   onOpenChange(false);
                 }}
+                maxHeight="calc(98vh - 160px)"
               />
             </TabsContent>
           </Tabs>

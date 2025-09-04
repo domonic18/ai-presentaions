@@ -15,11 +15,13 @@ import type { ImageItem, ApiResponse, ImageListResponse, ImageSearchResponse, Im
 interface ImageManagementTabProps {
   onImageSelect: (imageUrl: string) => void;
   className?: string;
+  maxHeight?: string | number;
 }
 
 export function ImageManagementTab({ 
   onImageSelect, 
-  className = "" 
+  className = "",
+  maxHeight 
 }: ImageManagementTabProps) {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,12 +29,19 @@ export function ImageManagementTab({
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [similarityThreshold, setSimilarityThreshold] = useState(0.7);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    skip: 0,
+    limit: 50,
+    has_next: false,
+    has_prev: false
+  });
 
-  const loadImages = async () => {
+  const loadImages = async (skip: number = 0) => {
     try {
       setLoading(true);
       
-      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?limit=50`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?limit=${pagination.limit}&skip=${skip}`, {
         headers: authClient.getAuthHeaders(),
       });
 
@@ -40,6 +49,7 @@ export function ImageManagementTab({
       
       if (data.status === "success" && data.data) {
         setImages(data.data.items);
+        setPagination(data.data.pagination);
       } else {
         toast.error(data.message ?? "获取图片列表失败");
       }
@@ -47,6 +57,18 @@ export function ImageManagementTab({
       toast.error("加载图片列表失败");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (pagination.has_next) {
+      void loadImages(pagination.skip + pagination.limit);
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (pagination.has_prev) {
+      void loadImages(Math.max(0, pagination.skip - pagination.limit));
     }
   };
 
@@ -108,7 +130,7 @@ export function ImageManagementTab({
 
   const handleClearSearch = () => {
     setSearchQuery("");
-    void loadImages(); // Reload original images
+    void loadImages(0); // Reload original images from first page
   };
 
   const handleImageSelect = (imageId: string) => {
@@ -129,18 +151,25 @@ export function ImageManagementTab({
     void loadImages();
   }, []);
 
+  // Calculate height for exactly 1 row of images including gaps and padding
+  const gridHeight = `calc(120px + 12px + 32px)`; // 1 row * (image height + row gap) + card padding
+  
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className={`space-y-4 ${className}`} style={maxHeight ? { 
+      maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight, 
+      display: 'flex', 
+      flexDirection: 'column' 
+    } : undefined}>
       {/* MetaInsight Smart Search */}
       <Card>
-        <CardContent className="p-4 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold">MetaInsight 智能搜索</h3>
-          </div>
-          
-          {/* Search Input */}
-          <div className="flex items-center gap-2">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-4">
+            {/* Title and Search Input */}
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              <span className="text-sm font-medium whitespace-nowrap">智能搜索</span>
+            </div>
+            
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -151,37 +180,33 @@ export function ImageManagementTab({
                 className="pl-10"
               />
             </div>
+            
             <Button 
               onClick={handleSearch} 
               disabled={searchLoading || !searchQuery.trim()}
               size="sm"
+              className="whitespace-nowrap"
             >
               <Search className="h-4 w-4 mr-1" />
               {searchLoading ? "搜索中..." : "搜索"}
             </Button>
+            
             {searchQuery && (
               <Button 
                 variant="outline" 
                 size="sm" 
                 onClick={handleClearSearch}
                 disabled={searchLoading}
+                className="whitespace-nowrap"
               >
                 <X className="h-4 w-4" />
               </Button>
             )}
           </div>
 
-          {/* Similarity Threshold Control */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium">
-                相似度阈值: {similarityThreshold.toFixed(1)}
-              </label>
-              <span className="text-sm text-muted-foreground">
-                {similarityThreshold < 0.5 ? "宽松" : 
-                 similarityThreshold < 0.8 ? "适中" : "严格"}
-              </span>
-            </div>
+          {/* Similarity Threshold Control - Compact */}
+          <div className="flex items-center gap-3 mt-3">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">相似度:</span>
             <input
               type="range"
               min={0.1}
@@ -189,19 +214,22 @@ export function ImageManagementTab({
               step={0.1}
               value={similarityThreshold}
               onChange={(e) => setSimilarityThreshold(parseFloat(e.target.value))}
-              className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+              className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
             />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>宽松匹配</span>
-              <span>精确匹配</span>
-            </div>
+            <span className="text-xs font-medium min-w-[2rem] text-center">
+              {similarityThreshold.toFixed(1)}
+            </span>
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              {similarityThreshold < 0.5 ? "宽松" : 
+               similarityThreshold < 0.8 ? "适中" : "严格"}
+            </span>
           </div>
         </CardContent>
       </Card>
 
       {/* Images Grid */}
-      <Card className="flex-1">
-        <CardContent className="p-4">
+      <Card className="flex-1 flex flex-col">
+        <CardContent className="p-4" style={{ height: gridHeight, overflow: 'auto' }}>
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -225,6 +253,33 @@ export function ImageManagementTab({
             />
           )}
         </CardContent>
+        
+        {/* Pagination - Always visible but disabled when not applicable */}
+        <div className="flex items-center justify-between p-4 border-t bg-muted/20">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrevPage}
+            disabled={!pagination.has_prev || loading}
+            className="min-w-[80px]"
+          >
+            上一页
+          </Button>
+          
+          <span className="text-sm text-muted-foreground">
+            {pagination.total > 0 ? `第 ${Math.floor(pagination.skip / pagination.limit) + 1} 页，共 ${Math.ceil(pagination.total / pagination.limit)} 页` : '暂无数据'}
+          </span>
+          
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleNextPage}
+            disabled={!pagination.has_next || loading}
+            className="min-w-[80px]"
+          >
+            下一页
+          </Button>
+        </div>
       </Card>
 
       {/* Confirm Button */}
