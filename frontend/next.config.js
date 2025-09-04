@@ -28,6 +28,18 @@ const config = {
         protocol: "https",
         hostname: "sc-maas.oss-cn-shanghai.aliyuncs.com",
       },
+      {
+        protocol: "https",
+        hostname: "*.cos.*.myqcloud.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.cos.ap-beijing.myqcloud.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.cos.ap-nanjing.myqcloud.com",
+      },
     ],
   },
   // 禁用ESLint
