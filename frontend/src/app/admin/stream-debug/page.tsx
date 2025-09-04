@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,12 +24,59 @@ export default function StreamDebugPage() {
   const token = getToken();
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamContent, setStreamContent] = useState("");
-  const [title, setTitle] = useState("");
-  const [language, setLanguage] = useState("zh");
-  const [tone, setTone] = useState("professional");
+  const [selectedEndpoint, setSelectedEndpoint] = useState("slides");
   const [selectedModel, setSelectedModel] = useState("");
-  const [outline, setOutline] = useState("");
+  const [requestParams, setRequestParams] = useState("");
   const [controller, setController] = useState<AbortController | null>(null);
+
+  // API端点配置
+  const API_ENDPOINTS_CONFIG = {
+    slides: {
+      name: "幻灯片生成",
+      endpoint: API_ENDPOINTS.GENERATION.SLIDES,
+      method: "POST",
+      defaultParams: JSON.stringify({
+        title: "可再生能源的重要性",
+        outline: [
+          "# 可再生能源的重要性\n- 可再生能源是应对气候变化的关键\n- 有助于减少对化石燃料的依赖\n- 促进能源结构的多元化",
+          "# 太阳能技术的发展\n- 光伏技术效率不断提高\n- 新型太阳能电池材料的应用\n- 太阳能发电成本持续下降",
+          "# 风能技术的进步\n- 风力发电机设计更加高效\n- 海上风电成为新的增长点\n- 智能控制技术提升风能利用率"
+        ],
+        language: "zh",
+        tone: "professional"
+      }, null, 2)
+    },
+    outline: {
+      name: "大纲生成", 
+      endpoint: API_ENDPOINTS.GENERATION.OUTLINE,
+      method: "POST",
+      defaultParams: JSON.stringify({
+        prompt: "关于可再生能源的重要性和发展趋势",
+        numberOfCards: 8,
+        language: "zh"
+      }, null, 2)
+    }
+  };
+
+  // 初始化请求参数
+  useEffect(() => {
+    setRequestParams(API_ENDPOINTS_CONFIG[selectedEndpoint as keyof typeof API_ENDPOINTS_CONFIG].defaultParams);
+  }, [selectedEndpoint]);
+
+  // 处理模型选择变化
+  useEffect(() => {
+    if (selectedModel && requestParams) {
+      try {
+        const params = JSON.parse(requestParams);
+        if (params.model !== selectedModel) {
+          const updatedParams = { ...params, model: selectedModel };
+          setRequestParams(JSON.stringify(updatedParams, null, 2));
+        }
+      } catch (e) {
+        console.warn("无法解析JSON参数");
+      }
+    }
+  }, [selectedModel, requestParams]);
 
   // 获取模型列表
   const {
@@ -63,20 +109,10 @@ export default function StreamDebugPage() {
     }
   }, [enabledModels, selectedModel, defaultTextModel]);
 
-  const sampleOutline = JSON.stringify([
-    "# 可再生能源的重要性\n- 可再生能源是应对气候变化的关键\n- 有助于减少对化石燃料的依赖\n- 促进能源结构的多元化",
-    "# 太阳能技术的发展\n- 光伏技术效率不断提高\n- 新型太阳能电池材料的应用\n- 太阳能发电成本持续下降",
-    "# 风能技术的进步\n- 风力发电机设计更加高效\n- 海上风电成为新的增长点\n- 智能控制技术提升风能利用率",
-    "# 生物质能源的创新\n- 利用农业废弃物和城市垃圾作为原料\n- 生物燃料生产工艺的改进\n- 生物质能源在交通领域的应用前景",
-    "# 地热能的开发与利用\n- 地热资源分布广泛，潜力巨大\n- 增强型地热系统技术突破\n- 地热能在供暖和电力供应中的作用",
-    "# 水能技术的新进展\n- 小水电站建设更加环保\n- 抽水蓄能电站平衡电网负荷\n- 潮汐能和波浪能的研究进展",
-    "# 能源存储技术\n- 电池储能技术快速发展\n- 热能储存技术的应用\n- 氢能作为长期储能解决方案",
-    "# 未来展望与挑战\n- 技术创新推动可再生能源普及\n- 政策支持和市场机制的作用\n- 面临的技术、经济和社会挑战"
-  ], null, 2);
 
   const startStream = async () => {
-    if (!title.trim() || !outline.trim()) {
-      alert("请填写标题和大纲");
+    if (!requestParams.trim()) {
+      alert("请填写请求参数");
       return;
     }
 
@@ -87,6 +123,7 @@ export default function StreamDebugPage() {
     setController(abortController);
 
     try {
+      const endpointConfig = API_ENDPOINTS_CONFIG[selectedEndpoint as keyof typeof API_ENDPOINTS_CONFIG];
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       };
@@ -95,27 +132,28 @@ export default function StreamDebugPage() {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      console.log('🔍 [DEBUG] 开始流式请求');
-      console.log('🔍 [DEBUG] 请求URL:', API_ENDPOINTS.GENERATION.SLIDES);
-      console.log('🔍 [DEBUG] 请求头:', headers);
-      console.log('🔍 [DEBUG] 请求体:', {
-        title: title.trim(),
-        outline: JSON.parse(outline),
-        language,
-        tone,
-        model: selectedModel || undefined
-      });
+      let requestBody;
+      try {
+        requestBody = JSON.parse(requestParams);
+        // 如果选择了模型，添加到请求体中
+        if (selectedModel) {
+          requestBody.model = selectedModel;
+        }
+      } catch (e) {
+        alert("请求参数格式错误，必须是有效的JSON");
+        setIsStreaming(false);
+        return;
+      }
 
-      const response = await fetch(API_ENDPOINTS.GENERATION.SLIDES, {
-        method: 'POST',
+      console.log('🔍 [DEBUG] 开始流式请求');
+      console.log('🔍 [DEBUG] 请求URL:', endpointConfig.endpoint);
+      console.log('🔍 [DEBUG] 请求头:', headers);
+      console.log('🔍 [DEBUG] 请求体:', requestBody);
+
+      const response = await fetch(endpointConfig.endpoint, {
+        method: endpointConfig.method,
         headers,
-        body: JSON.stringify({
-          title: title.trim(),
-          outline: JSON.parse(outline),
-          language,
-          tone,
-          model: selectedModel || undefined
-        }),
+        body: JSON.stringify(requestBody),
         signal: abortController.signal
       });
 
@@ -183,7 +221,7 @@ export default function StreamDebugPage() {
       <div>
         <h1 className="text-3xl font-bold">流式输出调试</h1>
         <p className="text-muted-foreground">
-          测试幻灯片生成过程中的流式输出，实时查看后端响应内容
+          测试AI生成API的流式输出，实时查看后端响应内容
         </p>
       </div>
 
@@ -191,49 +229,24 @@ export default function StreamDebugPage() {
         {/* 输入配置区域 */}
         <Card>
           <CardHeader>
-            <CardTitle>生成配置</CardTitle>
+            <CardTitle>API调试配置</CardTitle>
             <CardDescription>
-              设置幻灯片生成参数
+              选择API端点并配置请求参数
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="title">标题</Label>
-              <Input
-                id="title"
-                placeholder="输入演示文稿标题"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                disabled={isStreaming}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="language">语言</Label>
-              <Select value={language} onValueChange={setLanguage} disabled={isStreaming}>
+              <Label htmlFor="api-endpoint">API端点</Label>
+              <Select value={selectedEndpoint} onValueChange={setSelectedEndpoint} disabled={isStreaming}>
                 <SelectTrigger>
-                  <SelectValue placeholder="选择语言" />
+                  <SelectValue placeholder="选择API端点" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="zh">中文</SelectItem>
-                  <SelectItem value="en-US">English</SelectItem>
-                  <SelectItem value="es">Español</SelectItem>
-                  <SelectItem value="fr">Français</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="tone">语气风格</Label>
-              <Select value={tone} onValueChange={setTone} disabled={isStreaming}>
-                <SelectTrigger>
-                  <SelectValue placeholder="选择语气" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="professional">专业</SelectItem>
-                  <SelectItem value="creative">创意</SelectItem>
-                  <SelectItem value="casual">随意</SelectItem>
-                  <SelectItem value="formal">正式</SelectItem>
+                  {Object.entries(API_ENDPOINTS_CONFIG).map(([key, config]) => (
+                    <SelectItem key={key} value={key}>
+                      {config.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -265,7 +278,7 @@ export default function StreamDebugPage() {
                   disabled={isStreaming}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="选择模型" />
+                    <SelectValue placeholder="选择模型（可选）" />
                   </SelectTrigger>
                   <SelectContent>
                     {enabledModels.map((model) => (
@@ -294,24 +307,16 @@ export default function StreamDebugPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="outline">大纲（JSON格式）</Label>
+              <Label htmlFor="request-params">请求参数（JSON格式）</Label>
               <Textarea
-                id="outline"
-                placeholder="输入大纲JSON"
-                value={outline}
-                onChange={(e) => setOutline(e.target.value)}
+                id="request-params"
+                placeholder="输入请求参数JSON"
+                value={requestParams}
+                onChange={(e) => setRequestParams(e.target.value)}
                 disabled={isStreaming}
-                rows={8}
+                rows={12}
                 className="font-mono text-sm"
               />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setOutline(sampleOutline)}
-                disabled={isStreaming}
-              >
-                使用示例大纲
-              </Button>
             </div>
 
             <div className="flex gap-2">
@@ -365,7 +370,7 @@ export default function StreamDebugPage() {
                   流式输出中...
                 </Badge>
               )}
-              <div className="bg-muted rounded-md p-4 min-h-[400px] max-h-[400px] overflow-auto">
+              <div className="bg-muted rounded-md p-4 min-h-[600px] max-h-[600px] overflow-auto">
                 <pre className="text-sm whitespace-pre-wrap break-words font-mono">
                   {streamContent || "输出内容将在这里显示..."}
                 </pre>

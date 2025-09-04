@@ -124,6 +124,6 @@ export const API_ENDPOINTS = {
   // AI生成相关
   GENERATION: {
     SLIDES: `${API_BASE_URL}/api/v1/generate/slides`,
-    OUTLINE: `${API_BASE_URL}/api/v1/generate/outline`,
+    OUTLINE: `${API_BASE_URL}/api/v1/generate/outline/markdown`,
   },
 };
