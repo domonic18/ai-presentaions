@@ -208,10 +208,10 @@ export default function PresentationGenerateWithIdPage() {
                     <label className="w-20 text-sm font-medium text-gray-700 dark:text-gray-300">
                       文本模型
                     </label>
-                    <div className="flex-1">
+                    <div className="flex-1 pr-4">
                       <ModelSelector shouldShowLabel={false} />
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 pr-4">
                       <PresentationControls shouldShowLabel={false} />
                     </div>
                   </div>
@@ -221,7 +221,7 @@ export default function PresentationGenerateWithIdPage() {
                     <label className="w-20 text-sm font-medium text-gray-700 dark:text-gray-300">
                       图片模型
                     </label>
-                    <div className="flex-1">
+                    <div className="flex-1 pr-4">
                       <ImageModelSelector shouldShowLabel={false} />
                     </div>
                   </div>
