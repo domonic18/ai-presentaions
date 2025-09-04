@@ -15,6 +15,21 @@ import { ImageUploadModal } from "@/components/image/ImageUploadModal";
 import { ImagePreviewModal } from "@/components/image/ImagePreviewModal";
 import { ImageFilters } from "@/components/image/ImageFilters";
 import { MetaInsightSearch } from "@/components/image/MetaInsightSearch";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function MyImagesPage() {
   const [images, setImages] = useState<ImageItem[]>([]);
@@ -27,12 +42,19 @@ export default function MyImagesPage() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewImage, setPreviewImage] = useState<ImageItem | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [totalImages, setTotalImages] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const loadImages = async () => {
+  const loadImages = async (page: number = currentPage, size: number = pageSize) => {
     try {
       setLoading(true);
+      const skip = (page - 1) * size;
       
-      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?limit=50`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?skip=${skip}&limit=${size}`, {
         headers: authClient.getAuthHeaders(),
       });
 
@@ -40,7 +62,16 @@ export default function MyImagesPage() {
       
       if (data.status === "success" && data.data) {
         setImages(data.data.items);
-        toast.success(`加载了 ${data.data.items.length} 张图片`);
+        setTotalImages(data.data.pagination.total);
+        setTotalPages(Math.ceil(data.data.pagination.total / size));
+        setCurrentPage(page);
+        
+        if (data.data.items.length === 0 && page > 1) {
+          // If no items on current page but page > 1, go to previous page
+          await loadImages(page - 1, size);
+        } else {
+          toast.success(`加载了 ${data.data.items.length} 张图片（共 ${data.data.pagination.total} 张）`);
+        }
       } else {
         toast.error(data.message ?? "获取图片列表失败");
       }
@@ -201,7 +232,8 @@ export default function MyImagesPage() {
 
   const handleClearSearch = () => {
     setFilterTerm("");
-    void loadImages();
+    setCurrentPage(1);
+    void loadImages(1);
   };
 
   const filteredImages = images.filter(image => {
@@ -219,7 +251,7 @@ export default function MyImagesPage() {
   });
 
   useEffect(() => {
-    void loadImages();
+    void loadImages(1);
   }, []);
 
   return (
@@ -241,7 +273,7 @@ export default function MyImagesPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadImages}
+            onClick={() => void loadImages()}
             disabled={loading}
           >
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
@@ -272,7 +304,27 @@ export default function MyImagesPage() {
               onSourceFilterChange={setSourceFilter}
             />
             <div className="text-sm text-muted-foreground">
-              共 {filteredImages.length} 张图片
+              共 {totalImages} 张图片（第 {currentPage}/{totalPages} 页）
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">每页显示</span>
+              <Select
+                value={pageSize.toString()}
+                onValueChange={(value) => {
+                  const newSize = parseInt(value);
+                  setPageSize(newSize);
+                  void loadImages(1, newSize);
+                }}
+              >
+                <SelectTrigger className="w-20 h-8">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="20">20</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             {selectedImages.length > 0 && (
               <div className="flex items-center gap-2">
@@ -348,6 +400,42 @@ export default function MyImagesPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious 
+                onClick={() => currentPage > 1 && void loadImages(currentPage - 1)}
+                className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+              />
+            </PaginationItem>
+            
+            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+              const pageNum = Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + i;
+              return pageNum <= totalPages ? (
+                <PaginationItem key={pageNum}>
+                  <PaginationLink
+                    isActive={currentPage === pageNum}
+                    onClick={() => void loadImages(pageNum)}
+                    className="cursor-pointer"
+                  >
+                    {pageNum}
+                  </PaginationLink>
+                </PaginationItem>
+              ) : null;
+            })}
+            
+            <PaginationItem>
+              <PaginationNext 
+                onClick={() => currentPage < totalPages && void loadImages(currentPage + 1)}
+                className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      )}
 
       {/* Upload modal */}
       <ImageUploadModal
