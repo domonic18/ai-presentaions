@@ -88,6 +88,9 @@ class BaseAIClient:
 
             text_models: List[ModelConfig] = []
             image_models: List[ModelConfig] = []
+            default_text_model: Optional[ModelConfig] = None
+            default_image_model: Optional[ModelConfig] = None
+            
             for m in db_models:
                 cfg = ModelConfig({
                     "name": m.name,
@@ -100,6 +103,7 @@ class BaseAIClient:
                     "max_tokens": m.max_tokens,
                     "quality": m.quality,
                     "size": m.size,
+                    "is_default": m.is_default,  # 添加 is_default 字段
                 })
                 # 注入解密后的 api_key（如存在）
                 if getattr(m, "encrypted_api_key", None) and settings.models_encryption_key:
@@ -107,20 +111,22 @@ class BaseAIClient:
                         cfg.api_key = decrypt_string(m.encrypted_api_key, settings.models_encryption_key)
                     except Exception:
                         cfg.api_key = ""
+                
                 if m.model_type == "text":
                     text_models.append(cfg)
+                    if m.is_default and m.enabled:
+                        default_text_model = cfg
                 elif m.model_type == "image":
                     image_models.append(cfg)
-            if text_models:
-                self.text_models = text_models
-                self.default_text_model = text_models[0]
-            if image_models:
-                self.image_models = image_models
-                self.default_image_model = image_models[0]
+                    if m.is_default and m.enabled:
+                        default_image_model = cfg
             
-            # 最终设置默认值并记录日志
-            self.default_text_model = self.text_models[0] if self.text_models else None
-            self.default_image_model = self.image_models[0] if self.image_models else None
+            self.text_models = text_models
+            self.image_models = image_models
+            
+            # 设置默认模型：优先使用标记为默认的模型，如果没有则使用第一个启用的模型
+            self.default_text_model = default_text_model or next((m for m in text_models if m.enabled), None)
+            self.default_image_model = default_image_model or next((m for m in image_models if m.enabled), None)
             
             # 添加调试日志
             logger.info(
@@ -162,9 +168,10 @@ class BaseAIClient:
 
     def get_available_models(self) -> Dict[str, Any]:
         """获取可用模型列表"""
+        # 使用正确的默认模型名称
         defaults = {
-            "text_model": self.text_models[0].name if self.text_models else None,
-            "image_model": self.image_models[0].name if self.image_models else None,
+            "text_model": self.default_text_model.name if self.default_text_model else None,
+            "image_model": self.default_image_model.name if self.default_image_model else None,
             "embedding_model": None,
         }
         return {
@@ -174,6 +181,7 @@ class BaseAIClient:
                     "provider": model.provider,
                     "description": getattr(model, 'description', ''),
                     "enabled": model.enabled,
+                    "is_default": getattr(model, 'is_default', False),
                 }
                 for model in self.text_models
             ],
@@ -183,6 +191,7 @@ class BaseAIClient:
                     "provider": model.provider,
                     "description": getattr(model, 'description', ''),
                     "enabled": model.enabled,
+                    "is_default": getattr(model, 'is_default', False),
                 }
                 for model in self.image_models
             ],

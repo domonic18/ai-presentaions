@@ -27,6 +27,18 @@ class AIModelRepository:
         return model
 
     async def update(self, name: str, data: dict) -> Optional[AIModel]:
+        # 处理默认模型互斥逻辑
+        if data.get("is_default") is True:
+            # 获取当前要更新的模型
+            current_model = await self.get_by_name(name)
+            if current_model:
+                # 清除同类型其他模型的默认标记
+                await self.db.execute(
+                    update(AIModel)
+                    .where(AIModel.model_type == current_model.model_type, AIModel.name != name)
+                    .values(is_default=False)
+                )
+        
         await self.db.execute(update(AIModel).where(AIModel.name == name).values(**data))
         await self.db.commit()
         return await self.get_by_name(name)

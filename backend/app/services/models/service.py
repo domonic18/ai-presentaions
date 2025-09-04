@@ -7,6 +7,7 @@ AI 模型管理服务（按业务域 models 划分）
 
 from typing import Any, Dict, Optional, List
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import update
 
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -150,12 +151,22 @@ class ModelService:
                 else None
             ),
         )
+        
+        # 处理默认模型互斥逻辑
+        if payload.is_default:
+            # 清除同类型其他模型的默认标记
+            await db.execute(
+                update(AIModel)
+                .where(AIModel.model_type == payload.model_type)
+                .values(is_default=False)
+            )
+        
         created = await repo.create(model)
         return created
 
     async def update_model(self, db: AsyncSession, name: str, payload: AIModelUpdate) -> Optional[AIModel]:
         repo = AIModelRepository(db)
-        update_dict = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None}
+        update_dict = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
         if "api_key" in update_dict:
             api_key = update_dict.pop("api_key")
             if api_key:

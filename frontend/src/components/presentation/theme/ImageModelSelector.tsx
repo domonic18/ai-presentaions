@@ -16,7 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { type ImageModelList } from "@/app/_actions/image/generate";
-import { getModelsByType } from "@/app/_actions/models/modelActions";
+import { getAvailableModels } from "@/app/_actions/models/modelActions";
 import { usePresentationState } from "@/states/presentation-state";
 
 interface ImageModelSelectorProps {
@@ -28,21 +28,22 @@ export function ImageModelSelector({
 }: ImageModelSelectorProps) {
   const { imageModel, setImageModel } = usePresentationState();
 
-  // 获取图像模型列表
+  // 获取所有模型信息（包括默认模型配置）
   const {
     data: modelsResponse,
     isLoading,
     isError,
     error,
   } = useQuery({
-    queryKey: ["models", "image"],
-    queryFn: () => getModelsByType("image"),
+    queryKey: ["models", "all"],
+    queryFn: () => getAvailableModels(),
     staleTime: 5 * 60 * 1000, // 5分钟缓存
     retry: 2,
   });
 
-  const models = modelsResponse?.data ?? [];
-  const enabledModels = models.filter((model) => model.enabled);
+  const imageModels = modelsResponse?.data?.image_models ?? [];
+  const enabledModels = imageModels.filter((model) => model.enabled);
+  const defaultImageModel = modelsResponse?.data?.defaults?.image_model;
 
   // 处理选择变化
   const handleModelChange = (modelName: string) => {
@@ -75,18 +76,23 @@ export function ImageModelSelector({
     }, 100);
   };
 
-  // 如果当前选择的模型不在可用列表中，选择第一个可用模型
+  // 初始化模型选择：优先使用默认模型，如果没有则使用第一个可用模型
   useEffect(() => {
-    if (
-      enabledModels.length > 0 &&
-      !enabledModels.find((model) => model.name === imageModel)
-    ) {
-      const firstModel = enabledModels[0];
-      if (firstModel) {
-        setImageModel(firstModel.name as ImageModelList);
+    if (enabledModels.length > 0 && !imageModel) {
+      // 优先使用系统默认模型
+      if (defaultImageModel && enabledModels.some(model => model.name === defaultImageModel)) {
+        setImageModel(defaultImageModel);
+        console.log("🔍 [DEBUG] 使用系统默认图像模型:", defaultImageModel);
+      } else if (enabledModels.length > 0) {
+        // 如果没有系统默认或默认模型未启用，使用第一个可用模型
+        const firstModel = enabledModels[0];
+        if (firstModel) {
+          setImageModel(firstModel.name);
+          console.log("🔍 [DEBUG] 使用第一个可用图像模型:", firstModel.name);
+        }
       }
     }
-  }, [enabledModels, imageModel, setImageModel]);
+  }, [enabledModels, imageModel, setImageModel, defaultImageModel]);
 
   // 错误处理
   if (isError) {

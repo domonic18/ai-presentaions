@@ -3,7 +3,7 @@
 import { API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 
-export type ImageModelList = "dall-e-3" | "Kwai-Kolors/Kolors";
+export type ImageModelList = string;
 
 // 定义返回值类型
 interface ImageGenerationSuccess {

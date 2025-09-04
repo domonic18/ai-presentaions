@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { getModelsByType } from "@/app/_actions/models/modelActions";
+import { getAvailableModels } from "@/app/_actions/models/modelActions";
 import { usePresentationState } from "@/states/presentation-state";
 
 interface ModelSelectorProps {
@@ -25,21 +25,22 @@ interface ModelSelectorProps {
 export function ModelSelector({ shouldShowLabel = true }: ModelSelectorProps) {
   const { selectedTextModel, setSelectedTextModel } = usePresentationState();
 
-  // 获取文本模型列表
+  // 获取所有模型信息（包括默认模型配置）
   const {
     data: modelsResponse,
     isLoading,
     isError,
     error,
   } = useQuery({
-    queryKey: ["models", "text"],
-    queryFn: () => getModelsByType("text"),
+    queryKey: ["models", "all"],
+    queryFn: () => getAvailableModels(),
     staleTime: 5 * 60 * 1000, // 5分钟缓存
     retry: 2,
   });
 
-  const models = modelsResponse?.data ?? [];
-  const enabledModels = models.filter((model) => model.enabled);
+  const textModels = modelsResponse?.data?.text_models ?? [];
+  const enabledModels = textModels.filter((model) => model.enabled);
+  const defaultTextModel = modelsResponse?.data?.defaults?.text_model;
 
   // 处理选择变化
   const handleModelChange = (modelName: string) => {
@@ -72,18 +73,23 @@ export function ModelSelector({ shouldShowLabel = true }: ModelSelectorProps) {
     }, 100);
   };
 
-  // 如果当前选择的模型不在可用列表中，选择第一个可用模型
+  // 初始化模型选择：优先使用默认模型，如果没有则使用第一个可用模型
   useEffect(() => {
-    if (
-      enabledModels.length > 0 &&
-      !enabledModels.find((model) => model.name === selectedTextModel)
-    ) {
-      const firstModel = enabledModels[0];
-      if (firstModel) {
-        setSelectedTextModel(firstModel.name);
+    if (enabledModels.length > 0 && !selectedTextModel) {
+      // 优先使用系统默认模型
+      if (defaultTextModel && enabledModels.some(model => model.name === defaultTextModel)) {
+        setSelectedTextModel(defaultTextModel);
+        console.log("🔍 [DEBUG] 使用系统默认模型:", defaultTextModel);
+      } else if (enabledModels.length > 0) {
+        // 如果没有系统默认或默认模型未启用，使用第一个可用模型
+        const firstModel = enabledModels[0];
+        if (firstModel) {
+          setSelectedTextModel(firstModel.name);
+          console.log("🔍 [DEBUG] 使用第一个可用模型:", firstModel.name);
+        }
       }
     }
-  }, [enabledModels, selectedTextModel, setSelectedTextModel]);
+  }, [enabledModels, selectedTextModel, setSelectedTextModel, defaultTextModel]);
 
   // 错误处理
   if (isError) {

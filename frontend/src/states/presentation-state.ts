@@ -94,9 +94,9 @@ export const usePresentationState = create<PresentationState>((set) => ({
   outline: [],
   theme: "mystique",
   customThemeData: null,
-  imageModel: "Kwai-Kolors/Kolors",
+  imageModel: "", // 初始为空，由ImageModelSelector组件根据后端默认模型设置
   presentationStyle: "professional",
-  selectedTextModel: "qwen/qwen3-32b", // 默认文本模型
+  selectedTextModel: "", // 初始为空，由ModelSelector组件根据后端默认模型设置
   slides: [], // Now holds the new slide object structure
   savingStatus: "idle",
   isPresenting: false,

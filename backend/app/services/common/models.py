@@ -28,6 +28,9 @@ class ModelConfig:
         # 网络配置
         self.timeout = config_dict.get("timeout", 60)  # 默认60秒超时
         self.max_retries = config_dict.get("max_retries", 2)  # 默认重试2次
+        
+        # 默认模型标记
+        self.is_default = config_dict.get("is_default", False)
     
     def get_client(self) -> openai.AsyncOpenAI:
         """获取异步OpenAI客户端"""
