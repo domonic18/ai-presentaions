@@ -16,6 +16,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import PresentationEditor from "../editor/presentation-editor";
 import { SlideContainer } from "./SlideContainer";
 import { SlidePreviewRenderer } from "./SlidePreviewRenderer";
+import { SlideSkeleton } from "./SlideSkeleton";
 
 interface PresentationSlidesViewProps {
   handleSlideChange: (value: TElement[], index: number) => void;
@@ -92,36 +93,51 @@ export const PresentationSlidesView = ({
                     isPresenting && "h-screen w-screen"
                   )}
                 >
-                  <PresentationEditor
-                    initialContent={slide}
-                    className={cn(
-                      "min-h-[300px] rounded-md border",
-                      isPresenting && "h-screen w-screen"
-                    )}
-                    id={slide.id}
-                    autoFocus={index === currentSlideIndex}
-                    slideIndex={index}
-                    onChange={(value) => handleSlideChange(value, index)}
-                    isGenerating={isGeneratingPresentation}
-                    readOnly={isPresenting}
-                  />
+                  {isGeneratingPresentation && (slide.content.length === 0 || slide.id.startsWith('skeleton-')) ? (
+                    <SlideSkeleton
+                      className={cn(
+                        "h-[400px] w-full",
+                        isPresenting && "h-screen w-screen"
+                      )}
+                    />
+                  ) : (
+                    <PresentationEditor
+                      initialContent={slide}
+                      className={cn(
+                        "h-[400px] rounded-md border",
+                        isPresenting && "h-screen w-screen"
+                      )}
+                      id={slide.id}
+                      autoFocus={index === currentSlideIndex}
+                      slideIndex={index}
+                      onChange={(value) => handleSlideChange(value, index)}
+                      isGenerating={isGeneratingPresentation}
+                      readOnly={isPresenting}
+                    />
+                  )}
                 </div>
               </SlideContainer>
 
               {/* Create preview directly in the markup */}
               <SlidePreviewRenderer slideIndex={index} slideId={slide.id}>
-                <PresentationEditor
-                  initialContent={slide}
-                  className="min-h-[300px] border"
-                  id={`preview-${slide.id}`}
-                  isPreview={true}
-                  readOnly={true}
-                  slideIndex={index}
-                  onChange={() => {
-                    // Test
-                  }}
-                  isGenerating={isGeneratingPresentation}
-                />
+                {isGeneratingPresentation && (slide.content.length === 0 || slide.id.startsWith('skeleton-')) ? (
+                  <div className="h-[300px] border">
+                    <SlideSkeleton className="h-full w-full" />
+                  </div>
+                ) : (
+                  <PresentationEditor
+                    initialContent={slide}
+                    className="h-[300px] border"
+                    id={`preview-${slide.id}`}
+                    isPreview={true}
+                    readOnly={true}
+                    slideIndex={index}
+                    onChange={() => {
+                      // Test
+                    }}
+                    isGenerating={isGeneratingPresentation}
+                  />
+                )}
               </SlidePreviewRenderer>
             </div>
           ))}

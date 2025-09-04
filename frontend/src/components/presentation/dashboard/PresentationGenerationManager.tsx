@@ -214,6 +214,15 @@ export function PresentationGenerationManager() {
         streamingParserRef.current.reset();
         slidesXmlBufferRef.current = "";
         setIsGeneratingPresentation(true);
+        
+        // Pre-initialize with empty slides for skeleton loading
+        const { outline } = usePresentationState.getState();
+        const initialSlides: PlateSlide[] = outline.map((_, index) => ({
+          id: `skeleton-${index}-${Date.now()}`,
+          content: [],
+          alignment: "center" as const,
+        }));
+        setSlides(initialSlides);
 
         const requestData: PresentationGenerationRequest = {
           title: presentationInput ?? currentPresentationTitle ?? "",
