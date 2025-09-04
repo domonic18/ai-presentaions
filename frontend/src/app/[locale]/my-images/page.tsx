@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, Upload, Trash2, Grid, List, ImageIcon, Plus } from "lucide-react";
+import { RefreshCw, Upload, Trash2, Grid, List, ImageIcon, Plus, Sparkles, Search, X, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
 import { API_ENDPOINTS } from "@/lib/api-config";
@@ -13,8 +13,6 @@ import { ImageGrid } from "@/components/image/ImageGrid";
 import { ImageList } from "@/components/image/ImageList";
 import { ImageUploadModal } from "@/components/image/ImageUploadModal";
 import { ImagePreviewModal } from "@/components/image/ImagePreviewModal";
-import { ImageFilters } from "@/components/image/ImageFilters";
-import { MetaInsightSearch } from "@/components/image/MetaInsightSearch";
 import {
   Pagination,
   PaginationContent,
@@ -30,12 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 
 export default function MyImagesPage() {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [filterTerm, setFilterTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'generated' | 'uploaded'>('all');
@@ -183,6 +183,7 @@ export default function MyImagesPage() {
   const handleMetaInsightSearch = async (query: string, similarityThreshold: number, maxResults: number) => {
     try {
       setSearchLoading(true);
+      setSearchTerm(query);
       
       const response = await fetch(
         API_ENDPOINTS.IMAGES.SEARCH,
@@ -219,6 +220,9 @@ export default function MyImagesPage() {
         }));
         
         setImages(imageItems);
+        setTotalImages(imageItems.length);
+        setTotalPages(1);
+        setCurrentPage(1);
         toast.success(`找到 ${imageItems.length} 张相关图片`);
       } else {
         toast.error(data.error ?? "搜索失败");
@@ -230,11 +234,6 @@ export default function MyImagesPage() {
     }
   };
 
-  const handleClearSearch = () => {
-    setFilterTerm("");
-    setCurrentPage(1);
-    void loadImages(1);
-  };
 
   const filteredImages = images.filter(image => {
     if (sourceFilter !== 'all' && image.source_type !== sourceFilter) {
@@ -286,23 +285,92 @@ export default function MyImagesPage() {
         </div>
       </div>
 
-      {/* MetaInsight智能搜索 */}
-      <MetaInsightSearch
-        onSearch={handleMetaInsightSearch}
-        onClear={handleClearSearch}
-        loading={searchLoading}
-      />
-
-      {/* Filters and actions */}
+      {/* Combined Search and Filters */}
       <Card>
         <CardContent className="p-4">
           <div className="flex items-center gap-4">
-            <ImageFilters
-              filterTerm={filterTerm}
-              onFilterChange={setFilterTerm}
-              sourceFilter={sourceFilter}
-              onSourceFilterChange={setSourceFilter}
-            />
+            {/* 图片过滤 */}
+            <div className="flex items-center gap-2">
+              <div className="text-sm font-medium text-primary flex items-center gap-1">
+                <Filter className="h-4 w-4" />
+                图片过滤
+              </div>
+              <div className="relative">
+                <Input
+                  placeholder="输入关键词实时过滤..."
+                  value={filterTerm}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFilterTerm(e.target.value)}
+                  className="w-48"
+                />
+                {filterTerm && (
+                  <button
+                    onClick={() => setFilterTerm("")}
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 分隔线 */}
+            <div className="h-6 w-px bg-border" />
+
+            {/* MetaInsight智能搜索 */}
+            <div className="flex items-center gap-2">
+              <div className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                <Sparkles className="h-4 w-4" />
+                智能搜索
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Input
+                    placeholder="用自然语言描述图片内容..."
+                    value={searchTerm}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+                    className="w-64"
+                    disabled={searchLoading}
+                  />
+                  {searchTerm && (
+                    <button
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-2 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      disabled={searchLoading}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <Button
+                  onClick={() => handleMetaInsightSearch(searchTerm, 0.7, 20)}
+                  disabled={searchLoading || !searchTerm.trim()}
+                  size="sm"
+                >
+                  <Search className="h-4 w-4 mr-1" />
+                  {searchLoading ? "搜索中..." : "搜索"}
+                </Button>
+              </div>
+            </div>
+
+            {/* 分隔线 */}
+            <div className="h-6 w-px bg-border" />
+
+            {/* 文件类型过滤 */}
+            <div className="flex items-center gap-2">
+              <div className="text-sm font-medium text-primary flex items-center gap-1">
+                <Filter className="h-4 w-4" />
+                文件类型
+              </div>
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value as 'all' | 'generated' | 'uploaded')}
+                className="px-3 py-1 border rounded-md bg-background text-sm"
+              >
+                <option value="all">所有类型</option>
+                <option value="uploaded">用户上传</option>
+                <option value="generated">AI生成</option>
+              </select>
+            </div>
             <div className="text-sm text-muted-foreground">
               共 {totalImages} 张图片（第 {currentPage}/{totalPages} 页）
             </div>
