@@ -203,12 +203,28 @@ export default function PresentationGenerateWithIdPage() {
             <div className="space-y-4 rounded-lg border bg-muted/30 p-6">
               <h2 className="text-lg font-semibold">模型设置</h2>
               <div className="space-y-4">
-                <div className="flex items-center gap-6">
-                  <ModelSelector shouldShowLabel={false} />
-                  <PresentationControls shouldShowLabel={false} />
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="flex items-center gap-4">
+                    <label className="w-20 text-sm font-medium text-gray-700 dark:text-gray-300">
+                      文本模型
+                    </label>
+                    <div className="flex-1">
+                      <ModelSelector shouldShowLabel={false} />
+                    </div>
+                    <div className="flex-1">
+                      <PresentationControls shouldShowLabel={false} />
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-6">
-                  <ImageModelSelector shouldShowLabel={false} />
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="flex items-center gap-4">
+                    <label className="w-20 text-sm font-medium text-gray-700 dark:text-gray-300">
+                      图片模型
+                    </label>
+                    <div className="flex-1">
+                      <ImageModelSelector shouldShowLabel={false} />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
