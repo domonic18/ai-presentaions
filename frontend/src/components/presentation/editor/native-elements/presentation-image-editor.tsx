@@ -10,13 +10,14 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { usePresentationState } from "@/states/presentation-state";
-import { ImageIcon, RefreshCw, Wand2 } from "lucide-react";
+import { ImageIcon, Wand2, ImageUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ImageModelSelector } from "../../theme/ImageModelSelector";
+import { ImageSelectionModal } from "./ImageSelectionModal";
 
 interface PresentationImageEditorProps {
   open: boolean;
@@ -27,6 +28,7 @@ interface PresentationImageEditorProps {
   error?: string;
   onRegenerateWithSamePrompt?: () => void;
   onGenerateWithNewPrompt?: (newPrompt: string) => void;
+  onImageSelect?: (imageUrl: string) => void;
 }
 
 export const PresentationImageEditor = ({
@@ -36,12 +38,13 @@ export const PresentationImageEditor = ({
   prompt: initialPrompt = "",
   isGenerating: externalIsGenerating = false,
   error,
-  onRegenerateWithSamePrompt,
   onGenerateWithNewPrompt,
+  onImageSelect,
 }: PresentationImageEditorProps) => {
   const t = useTranslations("editor.image");
   const [newPrompt, setNewPrompt] = useState(initialPrompt);
   const [internalIsGenerating, setInternalIsGenerating] = useState(false);
+  const [selectionModalOpen, setSelectionModalOpen] = useState(false);
 
   const { imageModel } = usePresentationState();
 
@@ -88,17 +91,27 @@ export const PresentationImageEditor = ({
     }
   };
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[400px] sm:w-[540px]">
-        <SheetHeader>
-          <SheetTitle>Image Generator</SheetTitle>
-          <SheetDescription>
-            Generate or edit images for your presentation
-          </SheetDescription>
-        </SheetHeader>
+  const handleImageSelect = (selectedImageUrl: string) => {
+    // 调用父组件的回调函数来处理选择的图片
+    if (onImageSelect) {
+      onImageSelect(selectedImageUrl);
+    } else {
+      console.log("Selected image:", selectedImageUrl);
+    }
+  };
 
-        <div className="mt-6 space-y-6">
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+          <SheetHeader>
+            <SheetTitle>Image Generator</SheetTitle>
+            <SheetDescription>
+              Generate or edit images for your presentation
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-6 space-y-6">
           {/* Image Preview */}
           <div className="space-y-2">
             <label className="text-sm font-medium">Current Image</label>
@@ -153,39 +166,57 @@ export const PresentationImageEditor = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3">
-            <Button
-              variant="default"
-              className="flex-1"
-              onClick={handleGenerateClick}
-              disabled={isGenerating || !newPrompt.trim()}
-            >
-              {isGenerating ? (
-                <>
-                  <Spinner className="mr-2 h-4 w-4" />{" "}
-                  {t("generating") || "Generating..."}
-                </>
-              ) : (
-                <>
-                  <Wand2 className="mr-2 h-4 w-4" />{" "}
-                  {t("generateNew") || "Generate New"}
-                </>
-              )}
-            </Button>
-
-            {imageUrl && onRegenerateWithSamePrompt && (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
               <Button
-                variant="outline"
-                onClick={onRegenerateWithSamePrompt}
-                disabled={isGenerating}
+                variant="default"
+                className="flex-1"
+                onClick={handleGenerateClick}
+                disabled={isGenerating || !newPrompt.trim()}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t("regenerate") || "Regenerate"}
+                {isGenerating ? (
+                  <>
+                    <Spinner className="mr-2 h-4 w-4" />{" "}
+                    {t("generating") || "Generating..."}
+                  </>
+                ) : (
+                  <>
+                    <Wand2 className="mr-2 h-4 w-4" />{" "}
+                    {t("generateNew") || "Generate New"}
+                  </>
+                )}
               </Button>
-            )}
+            </div>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">
+                  或者
+                </span>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              onClick={() => setSelectionModalOpen(true)}
+              className="w-full"
+            >
+              <ImageUp className="mr-2 h-4 w-4" />
+              选择现有图片
+            </Button>
           </div>
         </div>
       </SheetContent>
     </Sheet>
+
+    <ImageSelectionModal
+      open={selectionModalOpen}
+      onOpenChange={setSelectionModalOpen}
+      onImageSelect={handleImageSelect}
+    />
+    </>
   );
 };

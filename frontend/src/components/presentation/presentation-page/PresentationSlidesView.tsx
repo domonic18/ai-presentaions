@@ -84,7 +84,7 @@ export const PresentationSlidesView = ({
           {items.map((slide, index) => (
             <div
               key={slide.id}
-              className={`slide-wrapper slide-wrapper-${index}`}
+              className={`slide-wrapper slide-wrapper-${index} mb-6`}
             >
               <SlideContainer index={index} id={slide.id}>
                 <div

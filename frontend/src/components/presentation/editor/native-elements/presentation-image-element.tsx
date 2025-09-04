@@ -240,6 +240,12 @@ export const PresentationImageElement = withHOC(
               onGenerateWithNewPrompt={(newPrompt) => {
                 void generateImage(newPrompt);
               }}
+              onImageSelect={(selectedImageUrl) => {
+                setImageUrl(selectedImageUrl);
+                // Update the element's URL in the editor
+                setNode(editor, props.element, { url: selectedImageUrl });
+                saveImmediately();
+              }}
             />
           )}
         </>

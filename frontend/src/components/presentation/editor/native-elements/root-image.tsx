@@ -310,6 +310,25 @@ export default function RootImage({
           onGenerateWithNewPrompt={(newPrompt) => {
             void generateImage(newPrompt);
           }}
+          onImageSelect={(selectedImageUrl) => {
+            setImageUrl(selectedImageUrl);
+            // Update the slide with the new image URL
+            const { slides } = usePresentationState.getState();
+            const updatedSlides = slides.map((slide, index) => {
+              if (index === slideIndex && slide.rootImage) {
+                return {
+                  ...slide,
+                  rootImage: {
+                    ...slide.rootImage,
+                    url: selectedImageUrl,
+                  },
+                };
+              }
+              return slide;
+            });
+            setSlides(updatedSlides);
+            saveImmediately();
+          }}
         />
       )}
     </>
