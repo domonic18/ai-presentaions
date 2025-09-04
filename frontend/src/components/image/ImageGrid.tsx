@@ -1,7 +1,6 @@
 "use client";
 
 import { ImageItem } from "@/types/image";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Check, Download, Eye, ImageIcon } from "lucide-react";
 import { useState } from "react";
@@ -79,9 +78,9 @@ export function ImageGrid({
               {image.prompt || "无描述"}
             </p>
             <div className="flex items-center justify-between text-xs text-white/80">
-              <Badge variant="secondary" className="text-xs">
+              <span className="text-xs px-2 py-1 rounded bg-black/30 text-white/90 border border-white/20">
                 {image.source_type === "uploaded" ? "上传" : "生成"}
-              </Badge>
+              </span>
               <span>{formatFileSize(image.file_size)}</span>
             </div>
           </div>
