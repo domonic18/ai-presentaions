@@ -26,6 +26,7 @@ export default function StreamDebugPage() {
   const [streamContent, setStreamContent] = useState("");
   const [selectedEndpoint, setSelectedEndpoint] = useState("slides");
   const [selectedModel, setSelectedModel] = useState("");
+  const [selectedImageModel, setSelectedImageModel] = useState("");
   const [requestParams, setRequestParams] = useState("");
   const [controller, setController] = useState<AbortController | null>(null);
 
@@ -95,7 +96,7 @@ export default function StreamDebugPage() {
     setRequestParams(API_ENDPOINTS_CONFIG[selectedEndpoint as keyof typeof API_ENDPOINTS_CONFIG].defaultParams);
   }, [selectedEndpoint]);
 
-  // 处理模型选择变化
+  // 处理文本模型选择变化
   useEffect(() => {
     if (selectedModel && requestParams) {
       try {
@@ -109,6 +110,21 @@ export default function StreamDebugPage() {
       }
     }
   }, [selectedModel, requestParams]);
+
+  // 处理图片模型选择变化
+  useEffect(() => {
+    if (selectedImageModel && requestParams) {
+      try {
+        const params = JSON.parse(requestParams);
+        if (params.image_model !== selectedImageModel) {
+          const updatedParams = { ...params, image_model: selectedImageModel };
+          setRequestParams(JSON.stringify(updatedParams, null, 2));
+        }
+      } catch (e) {
+        console.warn("无法解析JSON参数");
+      }
+    }
+  }, [selectedImageModel, requestParams]);
 
   // 获取模型列表
   const {
@@ -124,22 +140,39 @@ export default function StreamDebugPage() {
   });
 
   const textModels = modelsResponse?.data?.text_models ?? [];
-  const enabledModels = textModels.filter((model) => model.enabled);
+  const imageModels = modelsResponse?.data?.image_models ?? [];
+  const enabledTextModels = textModels.filter((model) => model.enabled);
+  const enabledImageModels = imageModels.filter((model) => model.enabled);
   const defaultTextModel = modelsResponse?.data?.defaults?.text_model;
+  const defaultImageModel = modelsResponse?.data?.defaults?.image_model;
 
-  // 初始化模型选择
+  // 初始化文本模型选择
   useEffect(() => {
-    if (enabledModels.length > 0 && !selectedModel) {
-      if (defaultTextModel && enabledModels.some(model => model.name === defaultTextModel)) {
+    if (enabledTextModels.length > 0 && !selectedModel) {
+      if (defaultTextModel && enabledTextModels.some(model => model.name === defaultTextModel)) {
         setSelectedModel(defaultTextModel);
-      } else if (enabledModels.length > 0) {
-        const firstModel = enabledModels[0];
+      } else if (enabledTextModels.length > 0) {
+        const firstModel = enabledTextModels[0];
         if (firstModel) {
           setSelectedModel(firstModel.name);
         }
       }
     }
-  }, [enabledModels, selectedModel, defaultTextModel]);
+  }, [enabledTextModels, selectedModel, defaultTextModel]);
+
+  // 初始化图片模型选择
+  useEffect(() => {
+    if (enabledImageModels.length > 0 && !selectedImageModel) {
+      if (defaultImageModel && enabledImageModels.some(model => model.name === defaultImageModel)) {
+        setSelectedImageModel(defaultImageModel);
+      } else if (enabledImageModels.length > 0) {
+        const firstModel = enabledImageModels[0];
+        if (firstModel) {
+          setSelectedImageModel(firstModel.name);
+        }
+      }
+    }
+  }, [enabledImageModels, selectedImageModel, defaultImageModel]);
 
 
   const startStream = async () => {
@@ -389,7 +422,7 @@ export default function StreamDebugPage() {
                   </Badge>
                   <span className="text-sm text-red-600">无法加载模型列表</span>
                 </div>
-              ) : enabledModels.length === 0 ? (
+              ) : enabledTextModels.length === 0 ? (
                 <div className="flex items-center space-x-2 rounded-md border border-yellow-300 bg-yellow-50 p-3">
                   <Badge variant="secondary" className="text-xs">
                     无模型
@@ -408,7 +441,62 @@ export default function StreamDebugPage() {
                     <SelectValue placeholder="选择模型（可选）" />
                   </SelectTrigger>
                   <SelectContent>
-                    {enabledModels.map((model) => (
+                    {enabledTextModels.map((model: any) => (
+                      <SelectItem key={model.name} value={model.name}>
+                        <div className="flex w-full items-center justify-between">
+                          <div className="flex flex-col">
+                            <span className="font-medium text-gray-900 dark:text-gray-100">
+                              {model.description}
+                            </span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              {model.name}
+                            </span>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className="ml-2 text-xs border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300"
+                          >
+                            {model.provider}
+                          </Badge>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="image-model">图片模型</Label>
+              {isLoadingModels ? (
+                <Skeleton className="h-10 w-full rounded-md" />
+              ) : isModelsError ? (
+                <div className="flex items-center space-x-2 rounded-md border border-red-300 bg-red-50 p-3">
+                  <Badge variant="destructive" className="text-xs">
+                    错误
+                  </Badge>
+                  <span className="text-sm text-red-600">无法加载模型列表</span>
+                </div>
+              ) : enabledImageModels.length === 0 ? (
+                <div className="flex items-center space-x-2 rounded-md border border-yellow-300 bg-yellow-50 p-3">
+                  <Badge variant="secondary" className="text-xs">
+                    无模型
+                  </Badge>
+                  <span className="text-sm text-yellow-700">
+                    暂无可用的图片生成模型
+                  </span>
+                </div>
+              ) : (
+                <Select 
+                  value={selectedImageModel} 
+                  onValueChange={setSelectedImageModel}
+                  disabled={isStreaming}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择图片模型（可选）" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {enabledImageModels.map((model: any) => (
                       <SelectItem key={model.name} value={model.name}>
                         <div className="flex w-full items-center justify-between">
                           <div className="flex flex-col">
