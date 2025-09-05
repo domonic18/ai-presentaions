@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Play, Square, Download } from "lucide-react";
-import { API_ENDPOINTS } from "@/lib/api-config";
+import { API_BASE_URL, API_ENDPOINTS } from "@/lib/api-config";
 import { getAvailableModels } from "@/app/_actions/models/modelActions";
 
 export default function StreamDebugPage() {
@@ -54,6 +54,38 @@ export default function StreamDebugPage() {
         prompt: "关于可再生能源的重要性和发展趋势",
         numberOfCards: 8,
         language: "zh"
+      }, null, 2)
+    },
+    stream_presentation: {
+      name: "流式演示文稿生成",
+      endpoint: `${API_BASE_URL}/api/v1/stream/presentations`,
+      method: "POST",
+      defaultParams: JSON.stringify({
+        title: "测试演示文稿",
+        outline: [
+          "# 测试幻灯片 1\n- 这是第一张测试幻灯片\n- 用于验证流式生成功能",
+          "# 测试幻灯片 2\n- 这是第二张测试幻灯片\n- 展示流式生成效果",
+          "# 测试幻灯片 3\n- 这是第三张测试幻灯片\n- 测试完成状态",
+          "# 测试幻灯片 4\n- 这是第四张测试幻灯片\n- 展示更多功能",
+          "# 测试幻灯片 5\n- 这是第五张测试幻灯片\n- 测试结束"
+        ],
+        slide_count: 5,
+        language: "zh-CN",
+        tone: "professional",
+        model: "qwen/qwen3-32b"
+      }, null, 2)
+    },
+    stream_test: {
+      name: "流式生成测试",
+      endpoint: `${API_BASE_URL}/api/v1/stream/presentations/test`,
+      method: "POST",
+      defaultParams: JSON.stringify({
+        request_id: "test_" + Date.now(),
+        slide_count: 3,
+        theme: "professional",
+        language: "zh-CN",
+        presentation_style: "default",
+        image_model: "dall-e-3"
       }, null, 2)
     }
   };
@@ -124,20 +156,18 @@ export default function StreamDebugPage() {
 
     try {
       const endpointConfig = API_ENDPOINTS_CONFIG[selectedEndpoint as keyof typeof API_ENDPOINTS_CONFIG];
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      };
+      const headers: HeadersInit = {};
       
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      let requestBody;
+      let requestParamsObj;
       try {
-        requestBody = JSON.parse(requestParams);
-        // 如果选择了模型，添加到请求体中
+        requestParamsObj = JSON.parse(requestParams);
+        // 如果选择了模型，添加到请求参数中
         if (selectedModel) {
-          requestBody.model = selectedModel;
+          requestParamsObj.model = selectedModel;
         }
       } catch (e) {
         alert("请求参数格式错误，必须是有效的JSON");
@@ -148,14 +178,35 @@ export default function StreamDebugPage() {
       console.log('🔍 [DEBUG] 开始流式请求');
       console.log('🔍 [DEBUG] 请求URL:', endpointConfig.endpoint);
       console.log('🔍 [DEBUG] 请求头:', headers);
-      console.log('🔍 [DEBUG] 请求体:', requestBody);
+      console.log('🔍 [DEBUG] 请求参数:', requestParamsObj);
 
-      const response = await fetch(endpointConfig.endpoint, {
+      let url = endpointConfig.endpoint;
+      let requestOptions: RequestInit = {
         method: endpointConfig.method,
         headers,
-        body: JSON.stringify(requestBody),
         signal: abortController.signal
-      });
+      };
+
+      // 根据请求方法处理参数
+      if (endpointConfig.method === 'GET') {
+        // GET请求：将参数添加到URL查询字符串
+        const queryParams = new URLSearchParams();
+        Object.entries(requestParamsObj).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) {
+            queryParams.append(key, String(value));
+          }
+        });
+        url += '?' + queryParams.toString();
+      } else {
+        // POST请求：将参数添加到请求体
+        requestOptions.headers = {
+          ...requestOptions.headers,
+          'Content-Type': 'application/json',
+        };
+        requestOptions.body = JSON.stringify(requestParamsObj);
+      }
+
+      const response = await fetch(url, requestOptions);
 
       console.log('🔍 [DEBUG] 响应状态:', response.status, response.statusText);
       console.log('🔍 [DEBUG] 响应头:', Object.fromEntries(response.headers.entries()));
@@ -166,27 +217,14 @@ export default function StreamDebugPage() {
         throw new Error(`HTTP error! status: ${response.status}, details: ${errorText}`);
       }
 
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("无法读取响应流");
-      }
-
-      console.log('🔍 [DEBUG] 成功获取响应流读取器');
-
-      const decoder = new TextDecoder();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        console.log('🔍 [DEBUG] 收到流数据块:', chunk);
-        
-        // 直接添加文本内容到输出
-        if (chunk && chunk.trim()) {
-          console.log('🔍 [DEBUG] 添加内容:', chunk.length, '字符');
-          setStreamContent(prev => prev + chunk);
-        }
+      // 检查是否是SSE响应
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('text/event-stream')) {
+        console.log('🔍 [DEBUG] 检测到SSE流式响应');
+        await handleSSEStream(response, abortController);
+      } else {
+        console.log('🔍 [DEBUG] 普通流式响应');
+        await handleRegularStream(response, abortController);
       }
     } catch (error: any) {
       if (error.name === 'AbortError') {
@@ -197,6 +235,95 @@ export default function StreamDebugPage() {
     } finally {
       setIsStreaming(false);
       setController(null);
+    }
+  };
+
+  const handleSSEStream = async (response: Response, abortController: AbortController) => {
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error("无法读取响应流");
+    }
+
+    console.log('🔍 [DEBUG] 开始处理SSE流');
+    
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      if (abortController.signal.aborted) {
+        console.log('🔍 [DEBUG] 流式请求已被中止');
+        break;
+      }
+
+      const chunk = decoder.decode(value, { stream: true });
+      buffer += chunk;
+
+      // 处理SSE事件
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || ''; // 保留未完成的行
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const eventData = line.slice(6).trim();
+          if (eventData) {
+            try {
+              // 尝试解析JSON事件数据
+              const parsedEvent = JSON.parse(eventData);
+              console.log('🔍 [DEBUG] SSE事件:', parsedEvent);
+              
+              // 格式化输出事件信息
+              const formattedOutput = `[${new Date().toISOString()}] ${parsedEvent.event}: ${JSON.stringify(parsedEvent.data, null, 2)}\n\n`;
+              setStreamContent(prev => prev + formattedOutput);
+            } catch (e) {
+              // 如果不是JSON，直接显示原始数据
+              console.log('🔍 [DEBUG] 原始SSE数据:', eventData);
+              setStreamContent(prev => prev + `[${new Date().toISOString()}] DATA: ${eventData}\n\n`);
+            }
+          }
+        } else if (line.startsWith('event: ')) {
+          const eventType = line.slice(7).trim();
+          console.log('🔍 [DEBUG] SSE事件类型:', eventType);
+        } else if (line.startsWith('id: ')) {
+          const eventId = line.slice(4).trim();
+          console.log('🔍 [DEBUG] SSE事件ID:', eventId);
+        } else if (line.startsWith('retry: ')) {
+          const retryMs = line.slice(7).trim();
+          console.log('🔍 [DEBUG] SSE重试时间:', retryMs);
+        }
+      }
+    }
+  };
+
+  const handleRegularStream = async (response: Response, abortController: AbortController) => {
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error("无法读取响应流");
+    }
+
+    console.log('🔍 [DEBUG] 开始处理普通流');
+
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      if (abortController.signal.aborted) {
+        console.log('🔍 [DEBUG] 流式请求已被中止');
+        break;
+      }
+
+      const chunk = decoder.decode(value, { stream: true });
+      console.log('🔍 [DEBUG] 收到流数据块:', chunk);
+      
+      // 直接添加文本内容到输出
+      if (chunk && chunk.trim()) {
+        console.log('🔍 [DEBUG] 添加内容:', chunk.length, '字符');
+        setStreamContent(prev => prev + chunk);
+      }
     }
   };
 

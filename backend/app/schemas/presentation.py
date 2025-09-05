@@ -126,6 +126,7 @@ class PresentationGenerationRequest(BaseModel):
     language: str = Field("zh-CN", description="演示文稿语言")
     tone: str = Field("professional", description="演示文稿语调")
     model: Optional[str] = Field(None, description="指定使用的AI模型")
+    request_id: Optional[str] = Field(None, description="请求ID，用于断点续传")
 
     model_config = ConfigDict(from_attributes=True)
 
