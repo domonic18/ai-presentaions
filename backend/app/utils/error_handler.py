@@ -129,3 +129,61 @@ class ErrorHandler:
                 error_details={"service_error": service_result.get("message")}
             ).model_dump()
         )
+    
+    @staticmethod
+    def handle_generation_error(
+        error: Exception,
+        operation: str,
+        user_id: Optional[str] = None,
+        extra_data: Optional[Dict[str, Any]] = None,
+        start_time: Optional[datetime] = None
+    ) -> HTTPException:
+        """
+        处理生成相关错误
+        
+        Args:
+            error: 原始异常
+            operation: 操作名称
+            user_id: 用户ID
+            extra_data: 额外数据
+            start_time: 开始时间
+            
+        Returns:
+            HTTPException: 标准化的HTTP异常
+        """
+        # 如果已经是HTTPException，直接抛出
+        if isinstance(error, HTTPException):
+            return error
+        
+        # 计算执行时间
+        execution_time = None
+        if start_time:
+            execution_time = (datetime.now() - start_time).total_seconds()
+        
+        # 准备日志数据
+        log_data = extra_data or {}
+        if execution_time:
+            log_data["execution_time"] = execution_time
+        log_data.update({
+            "exception_type": type(error).__name__,
+            "exception_message": str(error)
+        })
+        
+        # 记录错误日志
+        logger.error(
+            f"{operation}系统错误",
+            extra_data=log_data,
+            user_id=user_id,
+            operation=f"{operation}_error",
+            exception=error
+        )
+        
+        # 返回标准化错误响应
+        return HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=ErrorResponse(
+                message=f"{operation}失败: {str(error)}",
+                error_code=ErrorCode.GENERATION_ERROR,
+                error_details=log_data
+            ).model_dump()
+        )

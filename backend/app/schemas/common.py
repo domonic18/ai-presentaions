@@ -43,6 +43,9 @@ class ErrorCode(str, Enum):
     # 搜索相关
     SEARCH_FAILED = "SEARCH_FAILED"
     INVALID_SEARCH_QUERY = "INVALID_SEARCH_QUERY"
+    
+    # 生成相关
+    GENERATION_ERROR = "GENERATION_ERROR"
 
 
 class StandardResponse(BaseModel):

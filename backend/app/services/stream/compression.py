@@ -89,6 +89,7 @@ def decompress_data(compressed_data: str) -> Any:
             decompressed_bytes = gzip.decompress(compressed_bytes)
             
             # JSON解析
+            
             decompressed_str = decompressed_bytes.decode('utf-8')
             result = json.loads(decompressed_str)
             
