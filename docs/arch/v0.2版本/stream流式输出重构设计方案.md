@@ -199,7 +199,11 @@ async def stream_presentation_generation(
             yield f"data: {json.dumps(event)}\n\n"
         
         # 阶段3: 完成处理
-        complete_event = await stream_service.complete_generation(generation_request.presentation_id)
+        complete_event = await stream_service.complete_generation(
+            generation_request.presentation_id, 
+            request_id, 
+            current_user.id
+        )
         yield f"data: {json.dumps(complete_event)}\n\n"
     
     return StreamingResponse(
@@ -224,7 +228,7 @@ class PresentationStreamService:
         self._generation_state = {}
         
     async def generate_content(self, request: GenerationRequest, user_id: str):
-        """流式生成内容，使用分片内存管理"""
+        """批量生成内容 + 模拟流式输出"""
         
         # 初始化生成状态
         request_id = request.get("request_id", generate_request_id())
@@ -234,11 +238,15 @@ class PresentationStreamService:
             "status": "generating"
         }
         
-        # 分片生成幻灯片内容
-        for slide_index in range(request.slide_count):
-            # 生成单张幻灯片内容
-            content_chunk = await self._generate_slide_content(slide_index, request)
-            
+        # 1. 批量生成完整XML内容（单次AI交互）
+        full_xml_content = await self._generate_full_presentation_xml(request, user_id)
+        
+        # 2. 解析XML内容为幻灯片分片（传入大纲数据保持标题一致性）
+        outline = await self._prepare_outline(request, user_id)
+        slides_content = await self._parse_xml_to_slides(full_xml_content, outline, request.slide_count)
+        
+        # 3. 模拟流式输出体验
+        for slide_index, content_chunk in enumerate(slides_content):
             # 使用分片存储，避免内存大对象
             chunk_key = f"{request_id}_slide_{slide_index}"
             self._content_chunks[chunk_key] = content_chunk
@@ -246,8 +254,8 @@ class PresentationStreamService:
             # 更新生成状态
             self._generation_state[request_id]["generated_slides"] += 1
             
-            # 流式输出内容事件（支持压缩）
-            event_data = {
+            # 流式输出标题事件
+            title_event = {
                 "event": "slide_content",
                 "data": {
                     "slide_index": slide_index,
@@ -257,14 +265,41 @@ class PresentationStreamService:
                     "request_id": request_id
                 }
             }
+            yield await self._compress_event_data(title_event)
             
-            # 压缩事件数据
-            compressed_event = await self._compress_event_data(event_data)
-            yield compressed_event
+            # 流式输出内容事件
+            content_event = {
+                "event": "slide_content",
+                "data": {
+                    "slide_index": slide_index,
+                    "content_type": "content",
+                    "content": content_chunk["content"],
+                    "progress": (slide_index + 1) / request.slide_count * 50,
+                    "request_id": request_id
+                }
+            }
+            yield await self._compress_event_data(content_event)
+            
+            # 如果有图片提示词，发送图片提示事件
+            if content_chunk.get("image_prompt"):
+                image_event = {
+                    "event": "slide_content",
+                    "data": {
+                        "slide_index": slide_index,
+                        "content_type": "image_prompt",
+                        "content": content_chunk["image_prompt"],
+                        "progress": (slide_index + 1) / request.slide_count * 50,
+                        "request_id": request_id
+                    }
+                }
+                yield await self._compress_event_data(image_event)
             
             # 定期发送心跳包维持连接
-            if slide_index % 5 == 0:
+            if slide_index % 3 == 0:
                 yield await self._create_heartbeat_event(request_id)
+            
+            # 添加小延迟模拟真实生成过程
+            await asyncio.sleep(0.1)
         
         # 标记内容生成完成
         self._generation_state[request_id]["status"] = "content_completed"
@@ -293,8 +328,97 @@ class PresentationStreamService:
             }
         })
     
-    async def complete_generation(self, presentation_id: str, request_id: str):
-        """单次数据库更新，组装分片内容"""
+    async def _generate_full_presentation_xml(self, request: GenerationRequest, user_id: str) -> str:
+        """批量生成完整XML演示文稿"""
+        try:
+            # 使用现有的GenerationService进行批量生成
+            generation_service = GenerationService(self.db)
+            
+            # 使用slide_xml_generation模板生成完整XML
+            xml_content = ""
+            async for chunk in generation_service.generate_slides_xml(
+                user_id=user_id,
+                title=request.title,
+                outline=request.outline,
+                language=request.language,
+                tone=request.tone,
+                model=request.model
+            ):
+                xml_content += chunk
+            
+            return xml_content
+            
+        except Exception as e:
+            logger.error(f"批量生成XML失败: {e}")
+            # 批量生成失败时抛出异常，由上层统一处理
+            raise ValueError(f"批量生成演示文稿失败: {str(e)}") from e
+    
+    async def _parse_xml_to_slides(self, xml_content: str, outline: List[Dict], expected_slides: int) -> List[Dict[str, Any]]:
+        """解析XML内容为幻灯片分片 - 基于老接口实现优化"""
+        slides = []
+        
+        try:
+            # 使用正则表达式提取各个SECTION（保持与XML结构兼容）
+            section_pattern = r'<SECTION[^>]*>(.*?)</SECTION>'
+            sections = re.findall(section_pattern, xml_content, re.DOTALL)
+            
+            for i, section_content in enumerate(sections):
+                if i >= expected_slides:
+                    break
+                
+                # 标题处理：从大纲数据获取（保持与老接口一致性）
+                slide_title = outline[i].get("title", f"幻灯片 {i + 1}") if i < len(outline) else f"幻灯片 {i + 1}"
+                
+                # 图片提示词提取：使用字符串查找方式（兼容老接口实现）
+                image_prompt = None
+                if '<IMG query="' in section_content:
+                    # 使用字符串索引查找方式（与老接口保持一致）
+                    start_idx = section_content.find('<IMG query="') + len('<IMG query="')
+                    end_idx = section_content.find('"', start_idx)
+                    if start_idx > 0 and end_idx > start_idx:
+                        image_prompt = section_content[start_idx:end_idx].strip()
+                
+                # 增强XML格式验证（基于老接口经验）
+                if not section_content.strip():
+                    logger.warning(f"第 {i + 1} 页内容为空，使用默认内容")
+                    section_content = f"<H2>{slide_title}</H2><P>内容生成中...</P>"
+                
+                slides.append({
+                    "title": slide_title,  # 从大纲获取，保持一致性
+                    "content": f"<SECTION>{section_content}</SECTION>",
+                    "image_prompt": image_prompt,
+                    "slide_index": i
+                })
+            
+            # 如果解析的幻灯片数量不足，补充默认幻灯片
+            while len(slides) < expected_slides:
+                i = len(slides)
+                slide_title = outline[i].get("title", f"幻灯片 {i + 1}") if i < len(outline) else f"幻灯片 {i + 1}"
+                
+                slides.append({
+                    "title": slide_title,
+                    "content": f"<SECTION><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
+                    "image_prompt": None,
+                    "slide_index": i
+                })
+                
+        except Exception as e:
+            logger.error(f"XML解析失败: {e}")
+            # 解析失败时创建默认幻灯片（从大纲获取标题）
+            slides = []
+            for i in range(expected_slides):
+                slide_title = outline[i].get("title", f"幻灯片 {i + 1}") if i < len(outline) else f"幻灯片 {i + 1}"
+                slides.append({
+                    "title": slide_title,
+                    "content": f"<SECTION><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
+                    "image_prompt": None,
+                    "slide_index": i
+                })
+        
+        return slides
+    
+    async def complete_generation(self, presentation_id: str, request_id: str, user_id: str):
+        """单次数据库更新，组装分片内容 - 使用现有PresentationService接口"""
         # 从分片存储中组装完整内容
         presentation_data = {
             "slides": [],
@@ -311,11 +435,18 @@ class PresentationStreamService:
                 # 及时释放内存
                 del self._content_chunks[chunk_key]
         
-        # 单次数据库更新
+        # 单次数据库更新 - 使用现有PresentationService接口
         if presentation_data["slides"]:
+            from app.schemas.presentation import PresentationUpdate
+            
+            # 创建符合接口契约的更新数据
+            update_data = PresentationUpdate(content=presentation_data)
+            
+            # 调用现有服务接口，受益于完整的权限验证和错误处理
             await self.presentation_service.update_presentation(
                 presentation_id,
-                {"content": presentation_data}
+                update_data,
+                user_id  # 传递用户ID进行权限验证
             )
         
         # 清理生成状态
@@ -362,13 +493,7 @@ backend/
 │   │   └── presentation.py            # 增强演示文稿模型
 │   └── schemas/
 │       └── stream.py                  # 新增流式相关Schema
-└── tests/
-    └── services/
-        └── stream/                    # 流式服务测试
-            ├── test_presentation_stream_service.py
-            ├── test_event_dispatcher.py
-            ├── test_compression.py    # 压缩功能测试（新增）
-            └── test_memory_manager.py # 内存管理测试（新增）
+
 ```
 
 ### 4.2 前端代码结构
@@ -391,11 +516,22 @@ frontend/
 │       ├── compression.ts              # 数据压缩解压工具（新增）
 │       ├── reconnectStrategy.ts        # 重连策略管理（新增）
 │       └── eventDecoder.ts             # 事件解码器（新增）
+│   ├── app/
+│   │   └── _actions/
+│   │       └── presentation/
+│   │           ├── presentationActions.ts  # 更新流式Action支持SSE
+│   │           └── streamActions.ts        # 新增SSE专用Action（可选）
 ```
 
 ## 5. 性能优化策略
 
-### 5.1 数据库写入优化
+### 5.1 AI交互优化（新增）
+- **批量生成**: 使用单次AI交互生成完整XML演示文稿，减少N-1次网络请求
+- **模板优化**: 利用slide_xml_generation模板支持批量生成，保持内容一致性
+- **错误处理**: 批量生成失败时提供清晰的错误信息，由上层统一处理
+- **缓存策略**: 对相同参数的生成请求进行结果缓存，减少重复AI调用
+
+### 5.2 数据库写入优化
 - **批量更新**: 只在生成完成后进行一次数据库写入
 - **内存操作**: 在内存中构建完整演示文稿结构
 - **状态跟踪**: 使用内存状态跟踪生成进度，避免频繁DB查询
@@ -414,8 +550,9 @@ frontend/
 ### 5.4 内存管理优化
 - **分片存储**: 将大型演示文稿内容分片存储在内存中，避免单一大对象
 - **滑动窗口**: 使用滑动窗口机制管理内存中的内容片段
-- **增量构建**: 逐步构建演示文稿结构，而非一次性加载全部内容
-- **内存回收**: 实现智能的内存回收策略，及时释放不再需要的数据
+- **批量处理**: 一次性处理完整XML内容，减少中间状态内存占用
+- **内存回收**: 实现智能的内存回收策略，XML解析后及时释放原始数据
+- **流式解析**: 支持大型XML内容的流式解析，避免一次性加载到内存
 
 ### 5.5 SSE连接可靠性
 - **自动重连**: 实现前端SSE连接的自动重连机制
@@ -430,10 +567,13 @@ frontend/
 - [ ] 实现SSE端点框架
 - [ ] 设计并实现事件数据格式
 
-### 6.2 阶段二：内容流式生成（2-3周）
-- [ ] 实现内容流式生成服务
-- [ ] 前端骨架屏和内容更新逻辑
-- [ ] 基础进度跟踪功能
+### 6.2 阶段二：内容批量生成 + 模拟流式（2-3周）
+- [ ] 实现批量XML生成服务（单次AI交互）
+- [ ] 开发XML解析器，支持流式分片输出
+- [ ] 前端骨架屏和渐进式内容更新逻辑
+- [ ] 完善的错误处理机制
+- [ ] 前端SSE连接基础设施搭建
+- [ ] 现有SlideParser适配SSE事件处理
 
 ### 6.3 阶段三：图片批量处理（2周）
 - [ ] 实现批量图片生成和处理
@@ -449,18 +589,107 @@ frontend/
 
 ### 7.1 技术风险
 - **SSE连接稳定性**: 需要处理连接中断和重连
-- **内存使用**: 大量演示文稿内容的内存管理
+- **内存使用**: 大量演示文稿内容的内存管理，特别是批量XML解析时的内存峰值
 - **并发处理**: 多个用户同时生成的资源竞争
+- **XML解析可靠性**: 批量生成XML内容的解析正确性和容错性
+- **流式模拟延迟**: 批量生成后的模拟流式输出需要合理的延迟控制
 
 ### 7.2 迁移风险
 - **现有功能兼容**: 确保现有生成功能不受影响
 - **数据一致性**: 流式过程中的数据一致性保证
 - **回滚方案**: 准备完善的回滚机制
+- **前端协议变更**: SSE+JSON协议需要前端重大重构，XML内容处理逻辑需要适配
 
 ## 8. 监控和日志
 
 - **实时监控**: 流式连接数、生成进度、错误率
 - **详细日志**: 每个生成阶段的操作日志
 - **性能指标**: 生成时长、资源使用、网络延迟
+
+## 9. 前端详细改动说明
+
+### 9.1 当前前端实现分析
+
+**现有流式消费模式:**
+- 使用 `generatePresentationStreamAction` 调用 `/generate/slides` 端点
+- 接收原始XML数据块进行流式处理
+- 通过 `SlideParser.parseChunk()` 方法增量解析XML内容
+- 使用requestAnimationFrame进行性能优化的UI更新
+
+**核心组件位置:**
+- `frontend/src/app/_actions/presentation/presentationActions.ts:522` - 流式Action
+- `frontend/src/components/presentation/utils/parser.ts` - SlideParser解析器
+- `frontend/src/components/presentation/dashboard/PresentationGenerationManager.tsx:242` - 主处理逻辑
+
+### 9.2 SSE协议迁移影响
+
+**协议变更:**
+- **当前**: HTTP流式传输，原始XML数据块
+- **新方案**: SSE事件流，JSON格式载荷包含XML内容
+
+**前端需要重大重构:**
+1. **连接管理**: 从fetch改为EventSource，需要实现连接状态跟踪
+2. **数据处理**: 从直接XML解析改为JSON事件提取XML内容
+3. **错误处理**: 需要添加SSE连接中断和自动重连机制
+4. **进度显示**: 需要新增连接状态和生成进度UI组件
+
+### 9.3 具体代码改动
+
+**新增SSE Hook (`usePresentationStream.ts`):**
+```typescript
+export const usePresentationStream = () => {
+  const [connectionState, setConnectionState] = useState<'disconnected'|'connecting'|'connected'>('disconnected')
+  
+  const connect = async (requestId: string, onEvent: (event: StreamEvent) => void) => {
+    const eventSource = new EventSource(`/api/v1/stream/presentations?request_id=${requestId}`)
+    
+    eventSource.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+      if (data.event === 'slide_content' && data.data.content_type === 'xml') {
+        // 将XML内容传递给现有的SlideParser保持兼容性
+        onEvent(data)
+      }
+    }
+    
+    eventSource.onerror = () => {
+      // 实现自动重连逻辑
+    }
+  }
+}
+```
+
+**更新流式Action (`presentationActions.ts`):**
+```typescript
+export async function generatePresentationStreamAction(
+  request: PresentationGenerationRequest,
+  onEvent: (event: StreamEvent) => void  // 从onChunk改为onEvent
+): Promise<PresentationGenerationResult> {
+  // 使用SSE端点替代/generate/slides
+  const response = await fetch(`/api/v1/stream/presentations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(request)
+  })
+  
+  // 处理SSE连接建立...
+}
+```
+
+**SlideParser适配改造:**
+- 保持现有 `parseChunk()` 方法接口不变
+- 在 `PresentationGenerationManager` 中从SSE事件提取XML内容
+- 继续使用现有的解析和UI更新机制
+
+### 9.4 迁移策略
+
+**渐进式迁移:**
+1. **第一阶段**: 双协议支持，通过功能标志控制
+2. **第二阶段**: 逐步将用户迁移到SSE协议
+3. **第三阶段**: 完全切换到SSE，移除旧协议支持
+
+**兼容性保障:**
+- 保持XML内容格式不变，仅在传输协议层面变更
+- 现有SlideParser逻辑可以复用，减少重构风险
+- 逐步 rollout，监控错误率和性能指标
 
 这个重构方案提供了完整的架构设计，既满足了用户体验需求，又保证了系统性能和可维护性。方案采用渐进式实现，风险可控，迁移路径清晰。
