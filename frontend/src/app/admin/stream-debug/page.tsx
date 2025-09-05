@@ -77,19 +77,6 @@ export default function StreamDebugPage() {
         tone: "professional",
         model: "qwen/qwen3-32b"
       }, null, 2)
-    },
-    stream_test: {
-      name: "流式生成测试",
-      endpoint: API_ENDPOINTS.PRESENTATIONS.BASE + "/stream/test",
-      method: "POST",
-      defaultParams: JSON.stringify({
-        request_id: "test_" + Date.now(),
-        slide_count: 3,
-        theme: "professional",
-        language: "zh-CN",
-        presentation_style: "default",
-        image_model: "dall-e-3"
-      }, null, 2)
     }
   };
 
