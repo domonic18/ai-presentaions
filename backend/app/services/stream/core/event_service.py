@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 from app.core.logging import get_logger
-from app.services.stream.compression import compress_data
+from app.core.compression import compress_data
 
 logger = get_logger(__name__)
 

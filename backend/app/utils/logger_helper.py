@@ -479,3 +479,75 @@ class LoggerHelper:
                 user_id=user_id,
                 operation=f"security_{event_type.lower().replace(' ', '_')}"
             )
+
+    # ==================== 图片生成相关日志方法 ====================
+
+    @staticmethod
+    def log_image_generation_failure(
+        prompt: str, 
+        error: Optional[str] = None,
+        user_id: Optional[str] = None,
+        operation: str = "image_generation_failed"
+    ) -> None:
+        """
+        记录图片生成失败日志
+        
+        Args:
+            prompt: 图片生成提示词
+            error: 错误信息
+            user_id: 用户ID
+            operation: 操作名称
+        """
+        logger.warning(
+            message="图片生成失败",
+            extra_data={
+                "prompt": prompt[:100],  # 截断长提示词
+                "error": error or "未知错误"
+            },
+            operation=operation,
+            user_id=user_id
+        )
+
+    @staticmethod
+    def log_image_generation_error(
+        prompt: str, 
+        error: str,
+        user_id: Optional[str] = None,
+        operation: str = "image_generation_error"
+    ) -> None:
+        """
+        记录图片生成错误日志
+        
+        Args:
+            prompt: 图片生成提示词
+            error: 错误信息
+            user_id: 用户ID
+            operation: 操作名称
+        """
+        logger.warning(
+            message="图片生成失败",
+            extra_data={
+                "prompt": prompt[:100],  # 截断长提示词
+                "error": error
+            },
+            operation=operation,
+            user_id=user_id
+        )
+
+    @staticmethod
+    def log_no_image_model_specified(
+        user_id: Optional[str] = None,
+        operation: str = "no_image_model_specified"
+    ) -> None:
+        """
+        记录未指定图片生成模型日志
+        
+        Args:
+            user_id: 用户ID
+            operation: 操作名称
+        """
+        logger.warning(
+            message="未指定图片生成模型",
+            operation=operation,
+            user_id=user_id
+        )
