@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth, files, presentations, users, models, icons, 
     generation, themes, documents, images, image_generation,
-    image_upload, image_search, config, providers
+    image_upload, image_search, config, providers, stream
 )
 
 api_router = APIRouter()
@@ -29,4 +29,5 @@ api_router.include_router(image_upload.router, prefix="/images", tags=["图片�
 api_router.include_router(image_search.router, prefix="/images", tags=["图片搜索"])  # 图片搜索功能
 api_router.include_router(config.router, prefix="/config", tags=["系统配置"])  # 系统配置功能
 api_router.include_router(providers.router, prefix="/providers", tags=["提供商配置"])  # 提供商配置功能
-api_router.include_router(icons.router, prefix="/icons", tags=["图标"]) 
+api_router.include_router(icons.router, prefix="/icons", tags=["图标"])
+api_router.include_router(stream.router, prefix="/stream", tags=["流式生成"])  # 流式生成功能 
