@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Play, Square, Download } from "lucide-react";
-import { API_BASE_URL, API_ENDPOINTS } from "@/lib/api-config";
+import { Play, Square, Download, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { API_ENDPOINTS } from "@/lib/api-config";
 import { getAvailableModels } from "@/app/_actions/models/modelActions";
 
 export default function StreamDebugPage() {
@@ -29,6 +29,8 @@ export default function StreamDebugPage() {
   const [selectedImageModel, setSelectedImageModel] = useState("");
   const [requestParams, setRequestParams] = useState("");
   const [controller, setController] = useState<AbortController | null>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [outputContainer, setOutputContainer] = useState<HTMLDivElement | null>(null);
 
   // API端点配置
   const API_ENDPOINTS_CONFIG = {
@@ -59,7 +61,7 @@ export default function StreamDebugPage() {
     },
     stream_presentation: {
       name: "流式演示文稿生成",
-      endpoint: `${API_BASE_URL}/api/v1/stream/presentations`,
+      endpoint: API_ENDPOINTS.PRESENTATIONS.BASE + "/stream",
       method: "POST",
       defaultParams: JSON.stringify({
         title: "测试演示文稿",
@@ -78,7 +80,7 @@ export default function StreamDebugPage() {
     },
     stream_test: {
       name: "流式生成测试",
-      endpoint: `${API_BASE_URL}/api/v1/stream/presentations/test`,
+      endpoint: API_ENDPOINTS.PRESENTATIONS.BASE + "/stream/test",
       method: "POST",
       defaultParams: JSON.stringify({
         request_id: "test_" + Date.now(),
@@ -173,6 +175,13 @@ export default function StreamDebugPage() {
       }
     }
   }, [enabledImageModels, selectedImageModel, defaultImageModel]);
+
+  // 自动滚动功能
+  useEffect(() => {
+    if (autoScroll && outputContainer) {
+      outputContainer.scrollTop = outputContainer.scrollHeight;
+    }
+  }, [streamContent, autoScroll, outputContainer]);
 
 
   const startStream = async () => {
@@ -376,6 +385,10 @@ export default function StreamDebugPage() {
     URL.revokeObjectURL(url);
   };
 
+  const clearContent = () => {
+    setStreamContent("");
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -566,16 +579,37 @@ export default function StreamDebugPage() {
                   实时显示后端响应内容
                 </CardDescription>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={downloadContent}
-                disabled={!streamContent}
-                className="gap-2"
-              >
-                <Download className="h-4 w-4" />
-                下载
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant={autoScroll ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setAutoScroll(!autoScroll)}
+                  className="gap-2"
+                >
+                  {autoScroll ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                  {autoScroll ? "自动滚动" : "手动滚动"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={clearContent}
+                  disabled={!streamContent}
+                  className="gap-2"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  清空
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadContent}
+                  disabled={!streamContent}
+                  className="gap-2"
+                >
+                  <Download className="h-4 w-4" />
+                  下载
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -585,7 +619,10 @@ export default function StreamDebugPage() {
                   流式输出中...
                 </Badge>
               )}
-              <div className="bg-muted rounded-md p-4 min-h-[600px] max-h-[600px] overflow-auto">
+              <div 
+                ref={setOutputContainer}
+                className="bg-muted rounded-md p-4 min-h-[600px] max-h-[600px] overflow-auto"
+              >
                 <pre className="text-sm whitespace-pre-wrap break-words font-mono">
                   {streamContent || "输出内容将在这里显示..."}
                 </pre>
