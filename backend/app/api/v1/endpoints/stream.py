@@ -55,7 +55,10 @@ async def stream_presentation_generation(
             # 阶段2: 图片生成（批量异步）
             logger.info(
                 message="开始图片生成阶段",
-                extra_data={"user_id": str(current_user.id)},
+                extra_data={
+                    "user_id": str(current_user.id),
+                    "request_id": generation_request.request_id or "default_request_id"
+                },
                 user_id=str(current_user.id),
                 operation="image_generation_start"
             )

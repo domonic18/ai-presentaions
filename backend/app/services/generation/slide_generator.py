@@ -26,7 +26,7 @@ class SlideGenerator(TextGenerator):
         
         slide_outline = outline[slide_index]
         
-        # 渲染提示词
+        # 渲染提示词 - 使用slide_content模板但适配XML输出
         system_prompt = self.prompt_manager.render_system_prompt(
             "presentation", "slide_content",
             language=request.language
@@ -39,7 +39,8 @@ class SlideGenerator(TextGenerator):
             slide_title=slide_outline.get('title', ''),
             slide_points=slide_outline.get('points', []),
             needs_image=slide_outline.get('needs_image', False),
-            language=request.language
+            language=request.language,
+            tone=request.tone
         )
         
         # 获取模板配置
@@ -62,33 +63,35 @@ class SlideGenerator(TextGenerator):
         return self._parse_slide_content_response(response_text, slide_outline)
     
     def _parse_slide_content_response(self, content: str, outline: Dict[str, Any]) -> Dict[str, Any]:
-        """解析幻灯片内容响应"""
+        """解析幻灯片内容响应 - 支持XML格式"""
         try:
-            # 尝试解析JSON响应
-            result = self._parse_json_response(content)
+            # 清理响应内容，移除可能的标记和多余空格
+            cleaned_content = content.strip()
             
-            # 验证必需字段
-            if not isinstance(result, dict):
-                raise ValueError("AI响应不是有效的JSON对象格式")
+            # 验证XML内容基本格式
+            if not cleaned_content:
+                raise ValueError("AI响应内容为空")
             
-            # 检查必需字段
-            required_fields = ["title", "content"]
-            missing_fields = [field for field in required_fields if field not in result]
-            if missing_fields:
-                raise ValueError(f"AI响应缺少必需字段: {', '.join(missing_fields)}")
+            if not cleaned_content.startswith('<') or not cleaned_content.endswith('>'):
+                raise ValueError("AI响应不是有效的XML格式")
             
-            # 验证字段类型和内容
-            if not isinstance(result.get("title"), str) or not result["title"].strip():
-                raise ValueError("标题字段必须是非空字符串")
+            # 从大纲中获取标题，因为XML响应不包含单独的标题字段
+            slide_title = outline.get("title", f"幻灯片 {outline.get('slide_index', 0) + 1}")
             
-            if not isinstance(result.get("content"), str) or not result["content"].strip():
-                raise ValueError("内容字段必须是非空字符串")
+            # 提取图片提示词（如果存在）
+            image_prompt = None
+            if '<IMG query="' in cleaned_content:
+                # 尝试提取图片查询
+                start_idx = cleaned_content.find('<IMG query="') + len('<IMG query="')
+                end_idx = cleaned_content.find('"', start_idx)
+                if start_idx > 0 and end_idx > start_idx:
+                    image_prompt = cleaned_content[start_idx:end_idx].strip()
             
-            # 返回验证后的结果
+            # 返回XML格式的内容
             return {
-                "title": result["title"].strip(),
-                "content": result["content"].strip(),
-                "image_prompt": result.get("image_prompt", "").strip() if result.get("image_prompt") else None
+                "title": slide_title,
+                "content": cleaned_content,
+                "image_prompt": image_prompt
             }
             
         except ValueError as e:
