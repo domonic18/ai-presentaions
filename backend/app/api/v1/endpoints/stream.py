@@ -20,7 +20,7 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
-@router.post("/presentations", response_class=StreamingResponse)
+@router.post("", response_class=StreamingResponse)
 async def stream_presentation_generation(
     request: Request,
     generation_request: PresentationGenerationRequest,

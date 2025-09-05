@@ -61,7 +61,7 @@ export default function StreamDebugPage() {
     },
     stream_presentation: {
       name: "流式演示文稿生成",
-      endpoint: API_ENDPOINTS.PRESENTATIONS.BASE + "/stream",
+      endpoint: API_ENDPOINTS.STREAM,
       method: "POST",
       defaultParams: JSON.stringify({
         title: "测试演示文稿",

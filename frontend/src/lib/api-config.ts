@@ -126,4 +126,7 @@ export const API_ENDPOINTS = {
     SLIDES: `${API_BASE_URL}/api/v1/generate/slides`,
     OUTLINE: `${API_BASE_URL}/api/v1/generate/outline/markdown`,
   },
+
+  // 流式生成相关
+  STREAM: `${API_BASE_URL}/api/v1/stream`,
 };
