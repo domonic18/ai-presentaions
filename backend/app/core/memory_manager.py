@@ -89,7 +89,7 @@ class MemoryManager:
             if key in self._memory_store:
                 del self._memory_store[key]
                 del self._metadata[key]
-                logger.debug("删除内存分片", extra_data={"key": key})
+                # logger.debug("删除内存分片", extra_data={"key": key})
                 return True
             return False
     
