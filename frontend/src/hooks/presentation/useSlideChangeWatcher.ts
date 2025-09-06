@@ -24,7 +24,7 @@ export const useSlideChangeWatcher = (
   // Watch for changes to the slides array and trigger save
   useEffect(() => {
     // Only save if we have slides and we're not generating
-    if (slides.length > 0) {
+    if (slides.length > 0 && !isGeneratingPresentation) {
       save();
     }
   }, [slides, save, isGeneratingPresentation]);
