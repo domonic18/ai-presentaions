@@ -53,42 +53,6 @@ async def stream_presentation_generation(
     )
 
 
-@router.post("/presentations/test", response_model=StreamResponse)
-async def test_stream_generation(
-    request: Request,
-    stream_request: StreamGenerationRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    测试流式生成功能
-    
-    用于验证流式生成服务的基本功能
-    """
-    try:
-        handler = StreamGenerationHandler(db)
-        
-        result = await handler.handle_test_stream_generation(
-            slide_count=stream_request.slide_count,
-            language=stream_request.language,
-            request_id=stream_request.request_id,
-            user_id=str(current_user.id),
-            req=request
-        )
-        
-        return StreamResponse(
-            success=result["success"],
-            message=result["message"],
-            request_id=result["request_id"]
-        )
-        
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"流式生成测试失败: {str(e)}"
-        )
-
-
 @router.get("/presentations/health")
 async def stream_health_check():
     """
