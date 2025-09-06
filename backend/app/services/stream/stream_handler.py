@@ -7,7 +7,7 @@ from typing import AsyncGenerator, Dict, Any
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.stream.presentation_stream_service import PresentationStreamService
+from app.services.stream.stream_service import PresentationStreamService
 from app.utils.logger_helper import LoggerHelper
 from app.utils.error_handler import ErrorHandler
 from app.schemas.presentation import PresentationGenerationRequest

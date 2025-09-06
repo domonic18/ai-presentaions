@@ -2,7 +2,7 @@
 幻灯片内容服务 - 负责幻灯片内容的生成和管理
 """
 
-from typing import Dict, Any, List, AsyncGenerator
+from typing import Dict, Any, List, AsyncGenerator, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -11,7 +11,6 @@ from app.core.memory_manager import MemoryManager
 from app.services.stream.core.state_manager import StateManager
 from app.utils.xml_parser import XMLParserService
 from app.services.stream.core.event_service import EventService
-from app.services.stream.xml_generation_service import XMLGenerationService
 
 logger = get_logger(__name__)
 
@@ -24,8 +23,47 @@ class SlideContentService:
         self.memory_manager = MemoryManager()
         self.state_manager = StateManager()
         self.xml_parser = XMLParserService()
-        self.xml_generator = XMLGenerationService(db)
         self.event_service = EventService()
+    
+    async def generate_full_presentation_xml(
+        self, 
+        request: PresentationGenerationRequest, 
+        user_id: str
+    ) -> str:
+        """批量生成完整XML演示文稿 - 单次AI交互"""
+        
+        try:
+            from app.services.generation.service import GenerationService
+            
+            # 初始化生成服务
+            generation_service = GenerationService(self.db)
+            
+            # 准备大纲数据
+            outline_items = self._prepare_outline_items(request)
+            
+            # 使用GenerationService的generate_slides_xml方法生成完整XML
+            xml_content = ""
+            async for chunk in generation_service.generate_slides_xml(
+                user_id=user_id,
+                title=request.title or "演示文稿",
+                outline=[item.get("points", [""])[0] for item in outline_items],
+                language=request.language or "zh",
+                tone=request.tone or "professional",
+                model=request.model
+            ):
+                xml_content += chunk
+            
+            return xml_content
+            
+        except Exception as e:
+            logger.error(
+                message="批量生成XML失败",
+                extra_data={"error": str(e)},
+                user_id=user_id,
+                operation="batch_xml_generation_error"
+            )
+            # 批量生成失败时抛出异常，由上层统一处理
+            raise ValueError(f"批量生成演示文稿失败: {str(e)}") from e
     
     async def generate_content(
         self, 
@@ -64,7 +102,7 @@ class SlideContentService:
             operation="batch_xml_generation_start"
         )
         
-        full_xml_content = await self.xml_generator.generate_full_presentation_xml(request, user_id)
+        full_xml_content = await self.generate_full_presentation_xml(request, user_id)
         
         # 阶段2: 解析XML内容为幻灯片分片
         logger.info(

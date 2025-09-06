@@ -12,7 +12,7 @@ from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.schemas.presentation import PresentationGenerationRequest
 from app.schemas.stream import StreamGenerationRequest, StreamResponse
-from app.services.stream.handler import StreamGenerationHandler
+from app.services.stream.stream_handler import StreamGenerationHandler
 
 router = APIRouter()
 

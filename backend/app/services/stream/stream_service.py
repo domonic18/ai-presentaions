@@ -11,7 +11,6 @@ from app.schemas.presentation import PresentationGenerationRequest
 from app.core.memory_manager import MemoryManager
 from app.services.stream.core.state_manager import StateManager
 from app.services.stream.core.event_service import EventService
-from app.services.stream.xml_generation_service import XMLGenerationService
 from app.services.stream.slide_content_service import SlideContentService
 from app.services.stream.slide_image_service import SlideImageService
 
@@ -25,7 +24,6 @@ class PresentationStreamService:
         self.db = db
         self.memory_manager = MemoryManager()
         self.state_manager = StateManager()
-        self.xml_generator = XMLGenerationService(db)
         self.event_service = EventService()
         self.slide_content_service = SlideContentService(db)
         self.slide_image_service = SlideImageService(db)
