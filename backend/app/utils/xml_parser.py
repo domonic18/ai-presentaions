@@ -53,7 +53,7 @@ class XMLParserService:
                     "title": slide_title,
                     "content": f"<SECTION>{validated_content}</SECTION>",
                     "image_prompt": image_prompt,
-                    "needs_image": self._needs_image(outline, i),
+                    "needs_image": bool(image_prompt),  # 如果有图片提示词，就需要图片
                     "slide_index": i
                 })
             

@@ -194,6 +194,6 @@ class SlideContentService:
             outline_items.append({
                 "title": f"幻灯片 {i + 1}",
                 "points": [outline_text],
-                "needs_image": i % 3 == 0  # 每3页需要一张图片
+                "needs_image": True  # 所有幻灯片都需要图片，由XML内容决定具体是否需要
             })
         return outline_items
