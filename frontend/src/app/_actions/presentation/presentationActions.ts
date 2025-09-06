@@ -3,6 +3,11 @@
 import { API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 
+// 生成唯一的request_id
+function generateRequestId(): string {
+  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
 // 定义响应类型
 export interface ApiResponse<T = unknown> {
   success: boolean;
@@ -514,10 +519,12 @@ export interface PresentationGenerationRequest {
 export interface PresentationGenerationResult {
   success: boolean;
   error?: string;
+  request_id?: string;
 }
 
 /**
- * 流式生成演示文稿幻灯片
+ * 流式生成演示文稿幻灯片 - 旧接口（逐步弃用）
+ * @deprecated 使用新的SSE流式接口替代
  */
 export async function generatePresentationStreamAction(
   request: PresentationGenerationRequest,

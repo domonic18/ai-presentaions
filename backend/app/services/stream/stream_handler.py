@@ -54,6 +54,9 @@ class StreamGenerationHandler:
             }
         )
 
+        # 跟踪实际的request_id
+        actual_request_id = request.request_id
+
         try:
             # 阶段1: 内容生成
             LoggerHelper.log_user_action(
@@ -62,20 +65,37 @@ class StreamGenerationHandler:
                 details={
                     "title": request.title[:50] if request.title else "Untitled",
                     "slide_count": request.slide_count,
-                    "model": getattr(request, 'model', None)
+                    "model": getattr(request, 'model', None),
+                    "request_id": actual_request_id or "pending"
                 },
                 request=req
             )
 
             async for event in self.stream_service.generate_content(request, user_id):
+                # 从内容事件中提取实际的request_id
+                if actual_request_id is None and 'request_id' in event:
+                    try:
+                        import json
+                        event_data = json.loads(event) if isinstance(event, str) else event
+                        if isinstance(event_data, dict) and 'data' in event_data and 'request_id' in event_data['data']:
+                            actual_request_id = event_data['data']['request_id']
+                    except:
+                        pass
                 yield f"data: {event}\n\n"
+
+            # 如果没有获取到request_id，使用前端提供的或生成一个
+            if actual_request_id is None:
+                # 使用stream service中的state manager实例，确保状态一致性
+                actual_request_id = self.stream_service.state_manager.create_generation_state(
+                    request.request_id, request.slide_count, user_id
+                )
 
             # 阶段2: 图片生成
             LoggerHelper.log_user_action(
                 action="开始图片生成",
                 user_id=user_id,
                 details={
-                    "request_id": request.request_id or "default_request_id"
+                    "request_id": actual_request_id
                 },
                 request=req
             )
@@ -85,8 +105,11 @@ class StreamGenerationHandler:
 
             # 阶段3: 完成处理 - 创建演示文稿并组装最终数据
             presentation_id = await self._create_presentation_in_db(request, user_id)
-            complete_event = await self.stream_service.complete_generation(presentation_id, request.request_id or "default_request_id")
-            yield f"data: {complete_event}\n\n"
+            complete_event = await self.stream_service.complete_generation(presentation_id, actual_request_id)
+            # 确保complete_event是JSON字符串
+            import json
+            complete_event_json = json.dumps(complete_event, ensure_ascii=False)
+            yield f"data: {complete_event_json}\n\n"
 
             # 记录API成功响应
             LoggerHelper.log_api_success(
@@ -96,7 +119,7 @@ class StreamGenerationHandler:
                 request=req,
                 result_data={
                     "total_slides": request.slide_count,
-                    "request_id": request.request_id or "default_request_id"
+                    "request_id": actual_request_id
                 }
             )
 
@@ -113,7 +136,8 @@ class StreamGenerationHandler:
                 extra_data={
                     "title": request.title[:50] if request.title else "Untitled",
                     "slide_count": request.slide_count,
-                    "model": getattr(request, 'model', None)
+                    "model": getattr(request, 'model', None),
+                    "request_id": actual_request_id or "unknown"
                 }
             )
 
@@ -122,11 +146,13 @@ class StreamGenerationHandler:
                 "event": "error",
                 "data": {
                     "error": f"生成失败: {str(e)}",
-                    "request_id": request.request_id or "default_request_id",
+                    "request_id": actual_request_id or "unknown",
                     "code": "GENERATION_ERROR"
                 }
             }
-            yield f"data: {error_event}\n\n"
+            # 确保error_event是JSON字符串
+            error_event_json = json.dumps(error_event, ensure_ascii=False)
+            yield f"data: {error_event_json}\n\n"
 
             # 重新抛出异常以便上层处理
             raise ErrorHandler.handle_generation_error(
@@ -136,7 +162,8 @@ class StreamGenerationHandler:
                 extra_data={
                     "title": request.title[:50] if request.title else "Untitled",
                     "slide_count": request.slide_count,
-                    "model": getattr(request, 'model', None)
+                    "model": getattr(request, 'model', None),
+                    "request_id": actual_request_id or "unknown"
                 },
                 start_time=start_time
             )
@@ -159,7 +186,7 @@ class StreamGenerationHandler:
                 thumbnail_url=None,
                 is_public=False,
                 content={},  # 初始为空内容，后续由complete_generation填充
-                theme=request.theme or "default",
+                theme="default",  # 使用默认主题，因为request没有theme属性
                 image_model=request.image_model
             )
             
