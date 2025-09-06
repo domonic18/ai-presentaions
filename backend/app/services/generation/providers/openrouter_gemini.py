@@ -96,20 +96,35 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
     
     def _build_messages(self, prompt: str, size: Optional[str], quality: Optional[str]) -> List[Dict]:
         """构建对话消息"""
-        text_content = f"请根据以下描述生成一张图片：{prompt}"
+        # 构建更明确的图片生成指令，确保模型返回图片
+        text_content = (
+            f"IMPORTANT: You are an image generation model. You MUST generate an image based on the following description. "
+            f"DO NOT provide text explanations, suggestions, or alternative ideas. "
+            f"Your response should ONLY contain the generated image as base64 data or image URL.\n\n"
+            f"Image generation prompt: {prompt}"
+        )
         
         if size:
-            text_content += f"，尺寸要求：{size}"
+            text_content += f"\nSize requirement: {size}"
         if quality:
             quality_text = self.QUALITY_MAP.get(quality, quality)
-            text_content += f"，{quality_text}"
+            text_content += f"\nQuality: {quality_text}"
         
-        return [
-            {
-                "role": "user",
-                "content": [{"type": "text", "text": text_content}]
-            }
-        ]
+        # 添加系统消息来明确指示模型行为
+        system_message = {
+            "role": "system",
+            "content": "You are an image generation assistant. Your ONLY task is to generate images based on user prompts. "
+                       "You MUST respond with image data (base64 encoded or URL) and NEVER with text explanations, "
+                       "suggestions, or alternative ideas. If you cannot generate an image, respond with an error message "
+                       "starting with 'ERROR:' followed by the reason."
+        }
+        
+        user_message = {
+            "role": "user",
+            "content": [{"type": "text", "text": text_content}]
+        }
+        
+        return [system_message, user_message]
     
     def _build_request_payload(self, messages: List[Dict]) -> Dict:
         """构建API请求负载"""
@@ -165,9 +180,42 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
                 metadata=metadata
             )
         else:
-            error_msg = "OpenRouter API返回的响应中没有找到图片URL"
-            logger.warning(error_msg)
+            # 检查响应内容，提供更具体的错误信息
+            error_msg = self._analyze_response_for_errors(response_data)
+            if not error_msg:
+                error_msg = "OpenRouter Gemini模型返回了文本响应而不是图片数据。模型可能没有遵循图片生成指令。"
+            
+            logger.warning("OpenRouter图片生成失败: %s", error_msg)
             return self._create_error_result(error_msg)
+    
+    def _analyze_response_for_errors(self, response_data: Dict) -> str:
+        """分析响应内容，提取具体的错误信息"""
+        try:
+            if not (response_data.get("choices") and len(response_data["choices"]) > 0):
+                return "API响应中没有包含有效的数据"
+                
+            choice = response_data["choices"][0]
+            message = choice.get("message", {})
+            content = message.get("content", "")
+            
+            if content.startswith('ERROR:'):
+                return f"模型返回错误: {content[6:]}"
+            
+            if isinstance(content, str) and len(content) > 100:
+                # 检查是否包含拒绝生成图片的文本
+                refusal_keywords = ['cannot', 'unable', 'sorry', 'apologize', 'not allowed', 'against', 'policy']
+                if any(keyword in content.lower() for keyword in refusal_keywords):
+                    return "模型拒绝生成图片，可能由于内容政策限制"
+                
+                # 检查是否提供了文本解释而不是图片
+                if 'explain' in content.lower() or 'suggest' in content.lower():
+                    return "模型提供了文本解释而不是生成图片"
+            
+            return ""
+            
+        except Exception as e:
+            logger.warning("分析响应错误时发生异常: %s", str(e))
+            return "无法解析API响应内容"
     
     def _create_error_result(self, error_message: str) -> ImageGenerationResult:
         """创建错误结果"""
@@ -239,6 +287,16 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
     
     def _extract_from_string_content(self, content: str) -> Optional[str]:
         """从字符串内容中提取图片URL"""
+        # 首先检查是否有错误消息
+        if content.startswith('ERROR:'):
+            logger.warning("模型返回错误消息: %s", content)
+            return None
+        
+        # 检查是否包含文本解释而不是图片（模型没有遵循指令）
+        if len(content) > 200 and not any(keyword in content.lower() for keyword in ['data:image', 'http', 'base64']):
+            logger.warning("模型返回了文本解释而不是图片数据，内容预览: %s", content[:200])
+            return None
+        
         # 尝试解析为JSON
         try:
             content_data = json.loads(content)
@@ -255,9 +313,16 @@ class OpenRouterGeminiImageProvider(BaseImageProvider):
             return base64_matches[0]
         
         # 查找普通URL
-        urls = re.findall(r'https?:\/\/[^\s\"]+', content)
+        urls = re.findall(r'https?:\/\/[^\s\"]+\.(?:jpg|jpeg|png|gif|webp)', content, re.IGNORECASE)
         if urls:
             return urls[0]
+        
+        # 查找通用的图片URL（没有扩展名但可能是图片）
+        image_urls = re.findall(r'https?:\/\/[^\s\"]+', content)
+        for url in image_urls:
+            # 检查URL是否看起来像图片（包含常见图片路径关键词）
+            if any(keyword in url.lower() for keyword in ['image', 'img', 'picture', 'photo', 'cdn', 'storage']):
+                return url
         
         return None
     
