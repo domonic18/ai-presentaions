@@ -157,8 +157,12 @@ export default function PresentationGenerateWithIdPage() {
   ]);
 
   const handleGenerate = () => {
-    router.push(`/presentation/${id}`);
+    // 先设置生成状态，然后跳转页面
     startPresentationGeneration();
+    // 使用 setTimeout 确保状态更新完成后再跳转
+    setTimeout(() => {
+      router.push(`/presentation/${id}`);
+    }, 50);
   };
 
   if (isLoadingPresentation) {

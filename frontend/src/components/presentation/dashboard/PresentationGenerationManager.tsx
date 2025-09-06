@@ -6,8 +6,6 @@ import { toast } from "sonner";
 
 import { generateOutlineStreamAction } from "@/app/_actions/presentation/outlineActions";
 import {
-  generatePresentationStreamAction,
-  startPresentationStreamGeneration,
   type PresentationGenerationRequest,
 } from "@/app/_actions/presentation/presentationActions";
 import {
@@ -47,6 +45,13 @@ export function PresentationGenerationManager() {
   // SSE流式生成Hook
   const { connectionState, progress, startGeneration, stopGeneration, error } = 
     usePresentationStream();
+  
+  // 使用ref存储startGeneration函数引用，避免useEffect依赖问题
+  const startGenerationRef = useRef(startGeneration);
+  startGenerationRef.current = startGeneration;
+  
+  // 添加执行状态标志，防止重复执行
+  const isExecutingGenerationRef = useRef(false);
   
   // Update global state with connection state and progress
   useEffect(() => {
@@ -178,6 +183,9 @@ export function PresentationGenerationManager() {
         streamingParserRef.current.clearAllGeneratingMarks();
         const finalSlides = streamingParserRef.current.getAllSlides();
         setSlides(finalSlides);
+        
+        // 重置生成状态
+        setShouldStartPresentationGeneration(false);
         
         console.log("🔍 [DEBUG] 演示文稿生成完成，后端已自动保存到数据库，最终幻灯片:", finalSlides.length);
         break;
@@ -313,11 +321,37 @@ export function PresentationGenerationManager() {
     void startOutlineGeneration();
   }, [shouldStartOutlineGeneration, isOnGeneratePage]);
 
+  // 🔍 调试依赖项变化
+  useEffect(() => {
+    console.log("🔍 [DEBUG] Presentation Generation useEffect 依赖项变化:", {
+      shouldStartPresentationGeneration,
+      isOnPresentationPage,
+      currentPresentationId,
+      timestamp: Date.now()
+    });
+  }, [shouldStartPresentationGeneration, isOnPresentationPage, currentPresentationId]);
+
   // Watch for presentation generation start
   useEffect(() => {
     const startPresentationGeneration = async (): Promise<void> => {
       // 仅在演示文稿页面触发流式生成
-      if (!shouldStartPresentationGeneration || !isOnPresentationPage) return;
+      if (!shouldStartPresentationGeneration || !isOnPresentationPage) {
+        console.log("🔍 [DEBUG] Presentation Generation - 跳过执行，条件不满足", {
+          shouldStartPresentationGeneration,
+          isOnPresentationPage
+        });
+        return;
+      }
+
+      // 🔍 防重复执行检查
+      if (isExecutingGenerationRef.current) {
+        console.log("❌ [WARNING] Presentation Generation - 检测到重复执行，跳过");
+        return;
+      }
+      
+      // 设置执行标志
+      isExecutingGenerationRef.current = true;
+      console.log("🔍 [DEBUG] Presentation Generation - 设置执行标志，开始生成");
 
       const {
         outline,
@@ -378,18 +412,12 @@ export function PresentationGenerationManager() {
           throw new Error("当前演示文稿ID不存在");
         }
 
-        // 启动SSE流式生成
-        const startResult = await startPresentationStreamGeneration(
-          requestData,
-          currentPresentationId
-        );
-
-        if (!startResult.success) {
-          throw new Error(startResult.error ?? "启动流式生成失败");
-        }
-
-        // 开始SSE连接，传递事件处理器
-        await startGeneration(requestData, requestIdRef.current, handleStreamEvent.current);
+        // 启动SSE流式生成（一次请求同时启动生成和建立连接）
+        await startGenerationRef.current(requestData, requestIdRef.current, handleStreamEvent.current);
+        
+        // 生成启动成功，立即重置状态防止重复触发
+        setShouldStartPresentationGeneration(false);
+        console.log("🔍 [DEBUG] 生成启动成功，重置shouldStartPresentationGeneration状态");
 
       } catch (error) {
         console.error("❌ [ERROR] Presentation generation error:", error);
@@ -399,11 +427,15 @@ export function PresentationGenerationManager() {
         resetGeneration();
         setIsGeneratingPresentation(false);
         setShouldStartPresentationGeneration(false);
+      } finally {
+        // 清理执行标志，允许下次执行
+        isExecutingGenerationRef.current = false;
+        console.log("🔍 [DEBUG] Presentation Generation - 清理执行标志");
       }
     };
 
     void startPresentationGeneration();
-  }, [shouldStartPresentationGeneration, isOnPresentationPage, currentPresentationId, startGeneration]);
+  }, [shouldStartPresentationGeneration, isOnPresentationPage, currentPresentationId]);
 
   // 监听SSE连接状态变化
   useEffect(() => {

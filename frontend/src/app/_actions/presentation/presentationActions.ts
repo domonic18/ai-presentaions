@@ -613,6 +613,8 @@ export async function generatePresentationStreamAction(
 
 /**
  * 启动SSE流式生成演示文稿 - 新接口
+ * @deprecated 此函数已不再使用，因为会导致重复请求。请使用 usePresentationStream.startGeneration 替代
+ * @see usePresentationStream.startGeneration
  */
 export async function startPresentationStreamGeneration(
   request: PresentationGenerationRequest,
