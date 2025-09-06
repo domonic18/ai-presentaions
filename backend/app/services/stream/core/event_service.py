@@ -7,7 +7,6 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 from app.core.logging import get_logger
-from app.core.compression import compress_data
 
 logger = get_logger(__name__)
 
@@ -44,7 +43,8 @@ class EventService:
         if content_type == "title" and xml_content:
             event_data["data"]["xml_content"] = xml_content
         
-        return await self._compress_event_data(event_data)
+        # 对于SSE事件，禁用压缩以确保前端兼容性
+        return json.dumps(event_data, ensure_ascii=False)
     
     async def create_image_ready_event(
         self,
@@ -65,7 +65,8 @@ class EventService:
             }
         }
         
-        return await self._compress_event_data(event_data)
+        # 对于SSE事件，禁用压缩以确保前端兼容性
+        return json.dumps(event_data, ensure_ascii=False)
     
     async def create_progress_event(
         self,
@@ -84,7 +85,8 @@ class EventService:
             }
         }
         
-        return await self._compress_event_data(event_data)
+        # 对于SSE事件，禁用压缩以确保前端兼容性
+        return json.dumps(event_data, ensure_ascii=False)
     
     async def create_heartbeat_event(self, request_id: str = "") -> str:
         """创建心跳事件"""
@@ -118,7 +120,8 @@ class EventService:
             }
         }
         
-        return await self._compress_event_data(event_data)
+        # 对于SSE事件，禁用压缩以确保前端兼容性
+        return json.dumps(event_data, ensure_ascii=False)
     
     async def create_error_event(
         self,
@@ -137,16 +140,6 @@ class EventService:
             }
         }
         
-        return await self._compress_event_data(event_data)
+        # 对于SSE事件，禁用压缩以确保前端兼容性
+        return json.dumps(event_data, ensure_ascii=False)
     
-    async def _compress_event_data(self, event_data: Dict[str, Any]) -> str:
-        """压缩事件数据"""
-        try:
-            return compress_data(event_data)
-        except Exception as e:
-            logger.warning(
-                message="事件数据压缩失败，使用原始JSON",
-                extra_data={"error": str(e)},
-                operation="event_compression_failed"
-            )
-            return json.dumps(event_data, ensure_ascii=False)
