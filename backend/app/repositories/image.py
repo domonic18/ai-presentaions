@@ -66,7 +66,7 @@ class ImageRepository(BaseRepository):
         """根据COS key获取图片"""
         stmt = select(Image).where(Image.cos_key == cos_key)
         result = await self.db.execute(stmt)
-        return result.scalar_one_or_none()
+        return result.scalars().first()
     
     
     async def update_image(self, image_id: str, update_data: Dict[str, Any]) -> Optional[Image]:
