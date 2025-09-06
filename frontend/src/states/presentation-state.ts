@@ -32,6 +32,10 @@ interface PresentationState {
   isGeneratingPresentation: boolean;
   outline: string[];
   slides: PlateSlide[]; // This now holds the new object structure
+  
+  // Stream connection state
+  connectionState: 'disconnected' | 'connecting' | 'connected';
+  streamProgress: number;
 
   setSlides: (slides: PlateSlide[]) => void;
   setCurrentPresentation: (id: string | null, title: string | null) => void;
@@ -54,6 +58,8 @@ interface PresentationState {
   setPresentationStyle: (style: string) => void;
   setSelectedTextModel: (model: string) => void;
   setSavingStatus: (status: "idle" | "saving" | "saved") => void;
+  setConnectionState: (state: 'disconnected' | 'connecting' | 'connected') => void;
+  setStreamProgress: (progress: number) => void;
   setIsPresenting: (isPresenting: boolean) => void;
   setCurrentSlideIndex: (index: number) => void;
   nextSlide: () => void;
@@ -109,6 +115,10 @@ export const usePresentationState = create<PresentationState>((set) => ({
   shouldStartPresentationGeneration: false,
   isGeneratingOutline: false,
   isGeneratingPresentation: false,
+  
+  // Stream connection state
+  connectionState: 'disconnected',
+  streamProgress: 0,
 
   setSlides: (slides) => {
     set({ slides });
@@ -132,6 +142,8 @@ export const usePresentationState = create<PresentationState>((set) => ({
   setPresentationStyle: (style) => set({ presentationStyle: style }),
   setSelectedTextModel: (model) => set({ selectedTextModel: model }),
   setSavingStatus: (status) => set({ savingStatus: status }),
+  setConnectionState: (state: 'disconnected' | 'connecting' | 'connected') => set({ connectionState: state }),
+  setStreamProgress: (progress: number) => set({ streamProgress: progress }),
   setIsPresenting: (isPresenting) => set({ isPresenting }),
   setCurrentSlideIndex: (index) => set({ currentSlideIndex: index }),
   nextSlide: () =>

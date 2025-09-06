@@ -510,6 +510,7 @@ export async function getSharedPresentation(
 export interface PresentationGenerationRequest {
   title: string;
   outline: string[];
+  slide_count: number;
   language: string;
   tone: string;
   model: string;
@@ -532,7 +533,7 @@ export async function generatePresentationStreamAction(
 ): Promise<PresentationGenerationResult> {
   try {
     console.log(
-      "🔍 [DEBUG] generatePresentationStreamAction - 开始流式生成演示文稿"
+      "🔍 [DEBUG] generatePresentationStreamAction - 开始流式生成演示文稿（旧接口）"
     );
     console.log("🔍 [DEBUG] 请求参数:", request);
 
@@ -608,6 +609,81 @@ export async function generatePresentationStreamAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "流式演示文稿生成失败",
+    };
+  }
+}
+
+/**
+ * 启动SSE流式生成演示文稿 - 新接口
+ */
+export async function startPresentationStreamGeneration(
+  request: PresentationGenerationRequest,
+  presentationId: string
+): Promise<PresentationGenerationResult> {
+  try {
+    console.log(
+      "🔍 [DEBUG] startPresentationStreamGeneration - 启动SSE流式生成"
+    );
+    console.log("🔍 [DEBUG] 请求参数:", request);
+    console.log("🔍 [DEBUG] 演示文稿ID:", presentationId);
+
+    // 从authClient获取认证token
+    const token = authClient.getToken();
+
+    if (!token) {
+      console.error("❌ [ERROR] 未找到认证token");
+      throw new Error("请先登录");
+    }
+
+    // 构造发送给后端的请求体
+    // 前端生成request_id
+    const request_id = generateRequestId();
+    
+    const requestBody = {
+      title: request.title,
+      outline: request.outline,
+      slide_count: request.outline.length, // 根据大纲长度计算幻灯片数量
+      language: request.language,
+      tone: request.tone,
+      model: request.model,
+      request_id: request_id, // 前端生成request_id
+    };
+
+    console.log("🔍 [DEBUG] 后端请求体:", JSON.stringify(requestBody));
+
+    // 调用后端SSE流式生成API
+    const response = await fetch(
+      `${API_ENDPOINTS.STREAM}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(requestBody),
+      }
+    );
+
+    console.log("🔍 [DEBUG] 后端API响应状态:", response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("❌ [ERROR] 启动SSE流式生成失败:", errorText);
+      throw new Error(`启动流式生成失败: ${errorText}`);
+    }
+
+    // SSE流式响应，不需要解析JSON
+    console.log("🔍 [DEBUG] SSE流式生成启动成功，请求ID:", request_id);
+
+    return {
+      success: true,
+      request_id: request_id
+    };
+  } catch (error) {
+    console.error("❌ [ERROR] 启动SSE流式生成错误:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "启动流式生成失败",
     };
   }
 }

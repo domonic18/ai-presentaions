@@ -15,13 +15,14 @@ import { PresentButton } from "./buttons/PresentButton";
 import { SaveStatus } from "./buttons/SaveStatus";
 import { ShareButton } from "./buttons/ShareButton";
 import LanguageSelector from "@/components/ui/LanguageSelector";
+import { ConnectionStatus } from "@/components/presentation/ConnectionStatus";
 
 interface PresentationHeaderProps {
   title?: string;
 }
 
 export default function PresentationHeader({ title }: PresentationHeaderProps) {
-  const { currentPresentationTitle, isPresenting } = usePresentationState();
+  const { currentPresentationTitle, isPresenting, connectionState, streamProgress } = usePresentationState();
   const { isAuthenticated } = useAuthStore();
   const [presentationTitle, setPresentationTitle] =
     useState<string>("Presentation");
@@ -52,6 +53,9 @@ export default function PresentationHeader({ title }: PresentationHeaderProps) {
 
       {/* Right section with actions */}
       <div className="flex items-center gap-2">
+        {/* Connection status indicator */}
+        <ConnectionStatus state={connectionState} progress={streamProgress} />
+
         {/* Language selector - Keep this on all pages */}
         <LanguageSelector />
 

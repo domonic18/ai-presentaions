@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { generateOutlineStreamAction } from "@/app/_actions/presentation/outlineActions";
 import {
   generatePresentationStreamAction,
-  updatePresentation,
+  startPresentationStreamGeneration,
   type PresentationGenerationRequest,
 } from "@/app/_actions/presentation/presentationActions";
 import {
@@ -15,6 +15,7 @@ import {
   type PlateSlide,
 } from "@/components/presentation/utils/parser";
 import { usePresentationState } from "@/states/presentation-state";
+import { usePresentationStream, type StreamEvent } from "@/hooks/usePresentationStream";
 
 export function PresentationGenerationManager() {
   const {
@@ -27,6 +28,9 @@ export function PresentationGenerationManager() {
     setIsGeneratingOutline,
     setIsGeneratingPresentation,
     resetGeneration,
+    currentPresentationId,
+    setConnectionState,
+    setStreamProgress,
   } = usePresentationState();
 
   // 基于当前路由控制在哪个页面触发何种流式逻辑
@@ -36,14 +40,25 @@ export function PresentationGenerationManager() {
   const isOnPresentationPage =
     !!pathname && pathname.includes("/presentation/") && !isOnGeneratePage;
 
+  // SSE流式生成Hook
+  const { connectionState, progress, startGeneration, stopGeneration, error } = 
+    usePresentationStream();
+  
+  // Update global state with connection state and progress
+  useEffect(() => {
+    setConnectionState(connectionState);
+    setStreamProgress(progress);
+  }, [connectionState, progress, setConnectionState, setStreamProgress]);
+
   // Parser instance and RAF references
   const streamingParserRef = useRef(new SlideParser());
   const slidesBufferRef = useRef<PlateSlide[]>([]);
-  // 原始XML累加缓冲，确保解析器拿到“累积内容”，便于增量抽取完整SECTION
+  // 原始XML累加缓冲，确保解析器拿到"累积内容"，便于增量抽取完整SECTION
   const slidesXmlBufferRef = useRef<string>("");
   const outlineBufferRef = useRef<string[]>([]);
   const slidesRafIdRef = useRef<number | null>(null);
   const outlineRafIdRef = useRef<number | null>(null);
+  const requestIdRef = useRef<string>("");
 
   // Optimized updates using requestAnimationFrame
   const updateSlidesWithRAF = (): void => {
@@ -55,6 +70,82 @@ export function PresentationGenerationManager() {
     setOutline(outlineBufferRef.current);
     outlineRafIdRef.current = null;
   };
+
+  // 处理SSE事件
+  const handleStreamEvent = useRef((event: StreamEvent) => {
+    console.log("🔍 [DEBUG] 收到SSE事件:", event.event, event.data);
+    
+    switch (event.event) {
+      case 'slide_content':
+        console.log("🔍 [DEBUG] 收到幻灯片内容事件，类型:", event.data.content_type);
+        
+        // 处理XML内容 - 支持多种内容类型
+        let xmlContentToParse = '';
+        
+        if (event.data.content_type === 'xml' && event.data.content) {
+          xmlContentToParse = event.data.content;
+          console.log("🔍 [DEBUG] 收到XML内容，长度:", xmlContentToParse.length);
+        } 
+        else if (event.data.content_type === 'title' && event.data.xml_content) {
+          xmlContentToParse = event.data.xml_content;
+          console.log("🔍 [DEBUG] 从title事件收到XML内容，长度:", xmlContentToParse.length);
+        }
+        else if (event.data.content_type === 'content' && event.data.content) {
+          xmlContentToParse = event.data.content;
+          console.log("🔍 [DEBUG] 从content事件收到XML内容，长度:", xmlContentToParse.length);
+        }
+        
+        if (xmlContentToParse) {
+          // 将XML内容传递给现有的SlideParser保持兼容性
+          slidesXmlBufferRef.current += xmlContentToParse;
+          streamingParserRef.current.parseChunk(slidesXmlBufferRef.current);
+          
+          // Update slides in buffer
+          slidesBufferRef.current = streamingParserRef.current.getAllSlides();
+          console.log("🔍 [DEBUG] 解析后幻灯片数量:", slidesBufferRef.current.length);
+          
+          // Only schedule a new frame if one isn't already pending
+          if (slidesRafIdRef.current === null) {
+            slidesRafIdRef.current =
+              requestAnimationFrame(updateSlidesWithRAF);
+          }
+        }
+        break;
+        
+      case 'progress':
+        console.log("🔍 [DEBUG] 进度更新:", event.data.progress, event.data);
+        // 进度更新已经在hook中处理
+        break;
+        
+      case 'complete':
+        console.log("🔍 [DEBUG] 生成完成事件，幻灯片总数:", event.data.total_slides);
+        // 生成完成，清理状态
+        streamingParserRef.current.finalize();
+        streamingParserRef.current.clearAllGeneratingMarks();
+        const finalSlides = streamingParserRef.current.getAllSlides();
+        setSlides(finalSlides);
+        
+        console.log("🔍 [DEBUG] 演示文稿生成完成，后端已自动保存到数据库，最终幻灯片:", finalSlides.length);
+        break;
+        
+      case 'error':
+        console.error("❌ [ERROR] 流式生成错误:", event.data.content);
+        toast.error("演示文稿生成失败: " + (event.data.content ?? "未知错误"));
+        resetGeneration();
+        break;
+        
+      case 'image_ready':
+        console.log("🔍 [DEBUG] 图片就绪事件，幻灯片索引:", event.data.slide_index);
+        break;
+        
+      case 'heartbeat':
+        console.log("🔍 [DEBUG] 心跳事件，时间戳:", event.data.timestamp);
+        break;
+        
+      default:
+        console.log("🔍 [DEBUG] 未知事件类型:", event.event);
+    }
+  });
 
   // Watch for outline generation start
   useEffect(() => {
@@ -142,28 +233,8 @@ export function PresentationGenerationManager() {
         );
         console.log("🔍 [DEBUG] 生成的大纲内容:", finalOutlineItems);
 
-        // Save outline to presentation
-        const { currentPresentationId } = usePresentationState.getState();
-        if (currentPresentationId) {
-          try {
-            const updateResult = await updatePresentation(
-              currentPresentationId,
-              {
-                outline: finalOutlineItems,
-              }
-            );
-
-            if (!updateResult.success) {
-              console.error("保存大纲失败:", updateResult.message);
-              toast.error("保存大纲失败: " + updateResult.message);
-            } else {
-              console.log("🔍 [DEBUG] 大纲保存成功");
-            }
-          } catch (updateError) {
-            console.error("更新演示文稿时出错:", updateError);
-            toast.error("保存大纲时出错");
-          }
-        }
+        // 大纲保存现在由后端在生成完成后统一处理
+        console.log("🔍 [DEBUG] 大纲生成完成，等待后端统一保存");
       } catch (error) {
         console.error("❌ [ERROR] Outline generation error:", error);
         toast.error("Failed to generate outline: " + (error as Error).message);
@@ -199,7 +270,7 @@ export function PresentationGenerationManager() {
       } = usePresentationState.getState();
 
       // 🔍 添加调试信息 - 检查获取到的模型参数
-      console.log("🔍 [DEBUG] Presentation Generation - 开始生成演示文稿");
+      console.log("🔍 [DEBUG] Presentation Generation - 开始生成演示文稿（SSE）");
       console.log("🔍 [DEBUG] 当前选择的模型:", selectedTextModel);
       console.log(
         "🔍 [DEBUG] 演示文稿标题:",
@@ -227,6 +298,7 @@ export function PresentationGenerationManager() {
         const requestData: PresentationGenerationRequest = {
           title: presentationInput ?? currentPresentationTitle ?? "",
           outline,
+          slide_count: outline?.length || 8, // 使用大纲长度作为幻灯片数量
           language,
           tone: presentationStyle,
           model: selectedTextModel,
@@ -238,83 +310,48 @@ export function PresentationGenerationManager() {
           JSON.stringify(requestData, null, 2)
         );
 
-        // 使用新的 _actions 方式进行流式生成
-        const result = await generatePresentationStreamAction(
+        // 生成唯一的请求ID
+        requestIdRef.current = `req_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+        
+        if (!currentPresentationId) {
+          throw new Error("当前演示文稿ID不存在");
+        }
+
+        // 启动SSE流式生成
+        const startResult = await startPresentationStreamGeneration(
           requestData,
-          (chunk: string) => {
-            // 将本次chunk追加到XML累加缓冲，再交给解析器做“增量解析”
-            slidesXmlBufferRef.current += chunk;
-            streamingParserRef.current.parseChunk(slidesXmlBufferRef.current);
-
-            // Update slides in buffer
-            slidesBufferRef.current = streamingParserRef.current.getAllSlides();
-
-            // Only schedule a new frame if one isn't already pending
-            if (slidesRafIdRef.current === null) {
-              slidesRafIdRef.current =
-                requestAnimationFrame(updateSlidesWithRAF);
-            }
-          }
+          currentPresentationId
         );
 
-        if (!result.success) {
-          throw new Error(result.error ?? "演示文稿生成失败");
+        if (!startResult.success) {
+          throw new Error(startResult.error ?? "启动流式生成失败");
         }
 
-        // Final processing
-        streamingParserRef.current.finalize();
-        streamingParserRef.current.clearAllGeneratingMarks();
-        const finalSlides = streamingParserRef.current.getAllSlides();
-        setSlides(finalSlides);
+        // 开始SSE连接，传递事件处理器
+        startGeneration(requestData, requestIdRef.current, handleStreamEvent.current);
 
-        // 🔍 添加调试信息 - 演示文稿生成完成
-        console.log(
-          "🔍 [DEBUG] 演示文稿生成完成，生成的幻灯片数量:",
-          finalSlides.length
-        );
-
-        // Save slides to presentation
-        const { currentPresentationId } = usePresentationState.getState();
-        if (currentPresentationId) {
-          try {
-            const updateResult = await updatePresentation(
-              currentPresentationId,
-              {
-                content: { slides: finalSlides },
-              }
-            );
-
-            if (!updateResult.success) {
-              console.error("保存幻灯片失败:", updateResult.message);
-              toast.error("保存幻灯片失败: " + updateResult.message);
-            } else {
-              console.log("🔍 [DEBUG] 幻灯片保存成功");
-            }
-          } catch (updateError) {
-            console.error("更新演示文稿时出错:", updateError);
-            toast.error("保存幻灯片时出错");
-          }
-        }
       } catch (error) {
         console.error("❌ [ERROR] Presentation generation error:", error);
         toast.error(
           "Failed to generate presentation: " + (error as Error).message
         );
         resetGeneration();
-      } finally {
         setIsGeneratingPresentation(false);
         setShouldStartPresentationGeneration(false);
-
-        // Cancel any pending slides animation frame
-        if (slidesRafIdRef.current !== null) {
-          cancelAnimationFrame(slidesRafIdRef.current);
-          slidesRafIdRef.current = null;
-        }
       }
     };
 
     void startPresentationGeneration();
-  }, [shouldStartPresentationGeneration, isOnPresentationPage]);
+  }, [shouldStartPresentationGeneration, isOnPresentationPage, currentPresentationId, startGeneration]);
+
+  // 监听SSE连接状态变化
+  useEffect(() => {
+    if (connectionState === 'disconnected' && error) {
+      toast.error("生成连接断开: " + error);
+      setIsGeneratingPresentation(false);
+      setShouldStartPresentationGeneration(false);
+    }
+  }, [connectionState, error, setIsGeneratingPresentation, setShouldStartPresentationGeneration]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -325,8 +362,10 @@ export function PresentationGenerationManager() {
       if (outlineRafIdRef.current !== null) {
         cancelAnimationFrame(outlineRafIdRef.current);
       }
+      // 清理SSE连接
+      stopGeneration();
     };
-  }, []);
+  }, [stopGeneration]);
 
   return null;
 }
