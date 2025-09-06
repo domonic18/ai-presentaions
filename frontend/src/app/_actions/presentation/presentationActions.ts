@@ -513,7 +513,9 @@ export interface PresentationGenerationRequest {
   slide_count: number;
   language: string;
   tone: string;
+  theme: string;
   model: string;
+  image_model?: string;
 }
 
 // 演示文稿生成结果类型
@@ -645,7 +647,9 @@ export async function startPresentationStreamGeneration(
       slide_count: request.outline.length, // 根据大纲长度计算幻灯片数量
       language: request.language,
       tone: request.tone,
+      theme: request.theme,
       model: request.model,
+      image_model: request.image_model,
       request_id: request_id, // 前端生成request_id
     };
 

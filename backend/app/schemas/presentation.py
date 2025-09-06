@@ -125,6 +125,7 @@ class PresentationGenerationRequest(BaseModel):
     slide_count: int = Field(5, ge=3, le=20, description="幻灯片数量")
     language: str = Field("zh-CN", description="演示文稿语言")
     tone: str = Field("professional", description="演示文稿语调")
+    theme: str = Field("default", description="主题名称")
     model: Optional[str] = Field(None, description="指定使用的文本AI模型")
     image_model: Optional[str] = Field(None, description="指定使用的图片AI模型")
     request_id: Optional[str] = Field(None, description="请求ID，用于断点续传")
