@@ -15,6 +15,16 @@ export interface StreamEvent {
     progress?: number;
     image_url?: string;
     cos_key?: string;
+    image_info?: {
+      id?: string;
+      url?: string;
+      cos_key?: string;
+      model_name?: string;
+      width?: number;
+      height?: number;
+      storage_type?: string;
+      is_cos_stored?: boolean;
+    };
     presentation_id?: string;
     total_slides?: number;
     generated_slides?: number;

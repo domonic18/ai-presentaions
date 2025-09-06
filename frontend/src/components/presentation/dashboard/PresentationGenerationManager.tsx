@@ -13,9 +13,12 @@ import {
 import {
   SlideParser,
   type PlateSlide,
+  type PlateNode,
+  type ImageElement,
 } from "@/components/presentation/utils/parser";
 import { usePresentationState } from "@/states/presentation-state";
 import { usePresentationStream, type StreamEvent } from "@/hooks/usePresentationStream";
+import { API_ENDPOINTS } from "@/lib/api-config";
 
 export function PresentationGenerationManager() {
   const {
@@ -31,6 +34,7 @@ export function PresentationGenerationManager() {
     currentPresentationId,
     setConnectionState,
     setStreamProgress,
+    imageModel,
   } = usePresentationState();
 
   // 基于当前路由控制在哪个页面触发何种流式逻辑
@@ -70,6 +74,56 @@ export function PresentationGenerationManager() {
     setOutline(outlineBufferRef.current);
     outlineRafIdRef.current = null;
   };
+
+  // 处理图片就绪事件
+  const handleImageReadyEvent = useRef((slideIndex: number, imageInfo: {
+    id?: string;
+    url?: string;
+    cos_key?: string;
+    model_name?: string;
+    width?: number;
+    height?: number;
+    storage_type?: string;
+    is_cos_stored?: boolean;
+  }) => {
+    console.log("🔍 [DEBUG] 处理图片就绪事件，幻灯片索引:", slideIndex, "图片信息:", imageInfo);
+    
+    // 更新对应幻灯片的图片信息
+    const updatedSlides = [...slidesBufferRef.current];
+    if (slideIndex < updatedSlides.length) {
+      const slide = updatedSlides[slideIndex];
+      if (!slide) return;
+      
+      // 检查是否已经有图片元素，如果没有则创建
+      const hasImage = slide.content.some((node: PlateNode) => "type" in node && node.type === "img");
+      
+      if (!hasImage) {
+        // 创建图片元素 - 如果URL不存在，使用图片ID构造访问URL
+        const imageUrl = imageInfo.url ?? (imageInfo.id ? API_ENDPOINTS.IMAGES.URL(imageInfo.id) : "");
+        const imageElement: ImageElement = {
+          type: "img",
+          url: imageUrl,
+          query: imageInfo.cos_key ?? "", // 使用cos_key作为query
+          children: [{ text: "" }]
+        };
+        
+        // 将图片元素添加到幻灯片内容中
+        slide.content = [...slide.content, imageElement];
+        
+        // 更新缓冲区
+        slidesBufferRef.current = updatedSlides;
+        
+        // 触发UI更新
+        if (slidesRafIdRef.current === null) {
+          slidesRafIdRef.current = requestAnimationFrame(updateSlidesWithRAF);
+        }
+        
+        console.log("🔍 [DEBUG] 已为幻灯片", slideIndex, "添加图片元素");
+      } else {
+        console.log("🔍 [DEBUG] 幻灯片", slideIndex, "已有图片元素，跳过更新");
+      }
+    }
+  });
 
   // 处理SSE事件
   const handleStreamEvent = useRef((event: StreamEvent) => {
@@ -135,7 +189,12 @@ export function PresentationGenerationManager() {
         break;
         
       case 'image_ready':
-        console.log("🔍 [DEBUG] 图片就绪事件，幻灯片索引:", event.data.slide_index);
+        console.log("🔍 [DEBUG] 图片就绪事件，幻灯片索引:", event.data.slide_index, "图片信息:", event.data.image_info);
+        
+        // 更新对应幻灯片的图片信息
+        if (event.data.slide_index !== undefined && event.data.image_info) {
+          handleImageReadyEvent.current(event.data.slide_index, event.data.image_info);
+        }
         break;
         
       case 'heartbeat':
@@ -287,7 +346,7 @@ export function PresentationGenerationManager() {
         setIsGeneratingPresentation(true);
         
         // Pre-initialize with empty slides for skeleton loading
-        const { outline } = usePresentationState.getState();
+        const { outline, theme } = usePresentationState.getState();
         const initialSlides: PlateSlide[] = outline.map((_, index) => ({
           id: `skeleton-${index}-${Date.now()}`,
           content: [],
@@ -301,7 +360,9 @@ export function PresentationGenerationManager() {
           slide_count: outline?.length || 8, // 使用大纲长度作为幻灯片数量
           language,
           tone: presentationStyle,
+          theme: typeof theme === "string" ? theme : "default", // 添加主题
           model: selectedTextModel,
+          image_model: imageModel, // 添加图像模型
         };
 
         // 🔍 添加调试信息 - 检查发送到后端的请求体
@@ -328,7 +389,7 @@ export function PresentationGenerationManager() {
         }
 
         // 开始SSE连接，传递事件处理器
-        startGeneration(requestData, requestIdRef.current, handleStreamEvent.current);
+        await startGeneration(requestData, requestIdRef.current, handleStreamEvent.current);
 
       } catch (error) {
         console.error("❌ [ERROR] Presentation generation error:", error);
