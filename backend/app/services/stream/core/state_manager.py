@@ -2,6 +2,7 @@
 状态管理服务 - 负责生成状态跟踪和请求管理
 """
 
+import threading
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -9,6 +10,10 @@ from typing import Any, Dict, List, Optional
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+# 单例实例
+_state_manager_instance = None
+_state_manager_lock = threading.Lock()
 
 
 class GenerationState:
@@ -140,3 +145,15 @@ class StateManager:
     def _generate_request_id(self) -> str:
         """生成请求ID"""
         return str(uuid.uuid4())
+
+    @classmethod
+    def get_instance(cls) -> 'StateManager':
+        """获取单例实例"""
+        global _state_manager_instance
+        
+        if _state_manager_instance is None:
+            with _state_manager_lock:
+                if _state_manager_instance is None:
+                    _state_manager_instance = cls()
+        
+        return _state_manager_instance

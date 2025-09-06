@@ -18,10 +18,10 @@ logger = get_logger(__name__)
 class SlideContentService:
     """幻灯片内容服务 - 负责幻灯片内容的生成和管理"""
     
-    def __init__(self, db: AsyncSession, state_manager: StateManager = None):
+    def __init__(self, db: AsyncSession, state_manager: StateManager = None, memory_manager: MemoryManager = None):
         self.db = db
-        self.memory_manager = MemoryManager()
-        self.state_manager = state_manager or StateManager()
+        self.memory_manager = memory_manager or MemoryManager.get_instance()
+        self.state_manager = state_manager or StateManager.get_instance()
         self.xml_parser = XMLParserService()
         self.event_service = EventService()
     

@@ -9,6 +9,10 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
+# 单例实例
+_memory_manager_instance = None
+_memory_manager_lock = threading.Lock()
+
 
 class MemoryManager:
     """内存管理服务 - 实现分片存储和智能内存回收"""
@@ -73,6 +77,11 @@ class MemoryManager:
             self._metadata[key]['last_accessed'] = datetime.now()
             
             return self._memory_store[key]
+    
+    def has_chunk(self, key: str) -> bool:
+        """检查分片是否存在"""
+        with self.lock:
+            return key in self._memory_store
     
     def delete_chunk(self, key: str) -> bool:
         """删除数据分片"""
@@ -147,6 +156,18 @@ class MemoryManager:
         
         thread = threading.Thread(target=cleanup_worker, daemon=True)
         thread.start()
+
+    @classmethod
+    def get_instance(cls, max_memory_mb: int = 100, cleanup_interval: int = 300) -> 'MemoryManager':
+        """获取单例实例"""
+        global _memory_manager_instance
+        
+        if _memory_manager_instance is None:
+            with _memory_manager_lock:
+                if _memory_manager_instance is None:
+                    _memory_manager_instance = cls(max_memory_mb, cleanup_interval)
+        
+        return _memory_manager_instance
     
     def __len__(self) -> int:
         """获取分片数量"""

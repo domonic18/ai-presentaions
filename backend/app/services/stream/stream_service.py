@@ -22,11 +22,11 @@ class PresentationStreamService:
     
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.memory_manager = MemoryManager()
-        self.state_manager = StateManager()
+        self.memory_manager = MemoryManager.get_instance()
+        self.state_manager = StateManager.get_instance()
         self.event_service = EventService()
-        self.slide_content_service = SlideContentService(db, self.state_manager)
-        self.slide_image_service = SlideImageService(db, self.state_manager)
+        self.slide_content_service = SlideContentService(db, self.state_manager, self.memory_manager)
+        self.slide_image_service = SlideImageService(db, self.state_manager, self.memory_manager)
         
     async def generate_content(
         self, 
