@@ -25,8 +25,8 @@ class PresentationStreamService:
         self.memory_manager = MemoryManager()
         self.state_manager = StateManager()
         self.event_service = EventService()
-        self.slide_content_service = SlideContentService(db)
-        self.slide_image_service = SlideImageService(db)
+        self.slide_content_service = SlideContentService(db, self.state_manager)
+        self.slide_image_service = SlideImageService(db, self.state_manager)
         
     async def generate_content(
         self, 

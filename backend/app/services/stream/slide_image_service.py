@@ -19,10 +19,10 @@ logger = get_logger(__name__)
 class SlideImageService:
     """幻灯片图片服务 - 负责幻灯片图片的生成和管理"""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession, state_manager: StateManager = None):
         self.db = db
         self.memory_manager = MemoryManager()
-        self.state_manager = StateManager()
+        self.state_manager = state_manager or StateManager()
         self.event_service = EventService()
 
     async def generate_images(
