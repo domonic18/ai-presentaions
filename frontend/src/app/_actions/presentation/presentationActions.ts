@@ -3,10 +3,6 @@
 import { API_ENDPOINTS } from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 
-// 生成唯一的request_id
-function generateRequestId(): string {
-  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
-}
 
 // 定义响应类型
 export interface ApiResponse<T = unknown> {
@@ -638,9 +634,6 @@ export async function startPresentationStreamGeneration(
     }
 
     // 构造发送给后端的请求体
-    // 前端生成request_id
-    const request_id = generateRequestId();
-    
     const requestBody = {
       title: request.title,
       outline: request.outline,
@@ -650,7 +643,6 @@ export async function startPresentationStreamGeneration(
       theme: request.theme,
       model: request.model,
       image_model: request.image_model,
-      request_id: request_id, // 前端生成request_id
     };
 
     console.log("🔍 [DEBUG] 后端请求体:", JSON.stringify(requestBody));
@@ -677,11 +669,10 @@ export async function startPresentationStreamGeneration(
     }
 
     // SSE流式响应，不需要解析JSON
-    console.log("🔍 [DEBUG] SSE流式生成启动成功，请求ID:", request_id);
+    console.log("🔍 [DEBUG] SSE流式生成启动成功");
 
     return {
-      success: true,
-      request_id: request_id
+      success: true
     };
   } catch (error) {
     console.error("❌ [ERROR] 启动SSE流式生成错误:", error);
