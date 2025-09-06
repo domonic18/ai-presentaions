@@ -61,7 +61,8 @@ class SlideImageService:
             )
             return
 
-        total_slides = self.state_manager.get_state(request_id).total_slides
+        state = self.state_manager.get_state(request_id)
+        total_slides = state.total_slides if state and hasattr(state, 'total_slides') else request.slide_count
 
         # 批量处理所有需要图片的幻灯片
         for slide_index in range(total_slides):
@@ -156,7 +157,7 @@ class SlideImageService:
         if user_states:
             return user_states[0].request_id
 
-        # 创建新的请求ID
+        # 创建新的请求ID - 使用与内容生成相同的状态管理器实例
         return self.state_manager.create_generation_state(
             None, request.slide_count, user_id
         )
@@ -172,6 +173,21 @@ class SlideImageService:
                 operation="image_generation_skip"
             )
             return False
+        
+        # 确保状态有total_slides属性
+        if not hasattr(state, 'total_slides') or state.total_slides <= 0:
+            logger.warning(
+                message="生成状态无效，缺少total_slides",
+                extra_data={
+                    "request_id": request_id,
+                    "has_total_slides": hasattr(state, 'total_slides'),
+                    "total_slides_value": getattr(state, 'total_slides', None)
+                },
+                user_id=user_id,
+                operation="image_generation_skip"
+            )
+            return False
+            
         return True
 
     def _should_generate_image(self, content_chunk: Dict) -> bool:

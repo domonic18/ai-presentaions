@@ -151,6 +151,7 @@ class StreamGenerationHandler:
                 }
             }
             # 确保error_event是JSON字符串
+            import json
             error_event_json = json.dumps(error_event, ensure_ascii=False)
             yield f"data: {error_event_json}\n\n"
 
