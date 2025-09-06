@@ -434,6 +434,38 @@ class LoggerHelper:
         )
     
     @staticmethod
+    def log_error(
+        message: str,
+        error: Exception,
+        user_id: Optional[str] = None,
+        operation: Optional[str] = None,
+        extra_data: Optional[Dict[str, Any]] = None
+    ) -> None:
+        """
+        记录错误日志
+        
+        Args:
+            message: 错误消息
+            error: 异常对象
+            user_id: 用户ID（可选）
+            operation: 操作名称（可选）
+            extra_data: 额外数据（可选）
+        """
+        log_data = extra_data or {}
+        log_data.update({
+            "exception_type": type(error).__name__,
+            "exception_message": str(error)
+        })
+        
+        logger.error(
+            message=message,
+            extra_data=log_data,
+            user_id=user_id,
+            operation=operation or "error_log",
+            exception=error
+        )
+
+    @staticmethod
     def log_security_event(
         event_type: str,
         user_id: Optional[str] = None,
