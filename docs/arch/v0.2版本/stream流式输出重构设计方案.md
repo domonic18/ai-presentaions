@@ -35,7 +35,7 @@ flowchart TD
     M -.-> D
 ```
 
-## 2. 数据存储设计
+## 2. 数据存储设计与流程对比
 
 ### 2.1 数据库模型优化
 
@@ -53,13 +53,82 @@ class Presentation(Base):
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
-    # 新增字段用于跟踪生成状态
+    # 新增字段用于跟踪生成状态和版本控制
     slides_generated = Column(Integer, default=0)
     total_slides = Column(Integer, default=0)
     last_stream_event = Column(DateTime)
+    version = Column(Integer, default=1, nullable=False)  # 版本控制
+    last_edited_at = Column(DateTime, nullable=True)
+    last_edited_by = Column(String, nullable=True)
 ```
 
-### 2.2 事件数据格式
+### 2.2 新旧接口数据存储流程对比
+
+#### 旧接口流程（前端控制保存）
+```mermaid
+flowchart TD
+    subgraph OldFlow [旧接口 - 前端控制保存]
+        A[前端调用/generate/slides] --> B[后端返回XML流]
+        B --> C[前端解析XML内容]
+        C --> D[前端组装幻灯片数据]
+        D --> E[前端调用updatePresentation]
+        E --> F[后端更新数据库]
+    end
+```
+
+**特点**:
+- 前端负责内容解析和组装
+- 前端触发数据库保存
+- 多次数据库写入（大纲保存 + 内容保存）
+- 网络往返次数多
+
+#### 新接口流程（后端控制保存）
+```mermaid
+flowchart TD
+    subgraph NewFlow [新接口 - 后端控制保存]
+        A[前端建立SSE连接] --> B[后端批量生成内容]
+        B --> C[后端流式输出事件]
+        C --> D[前端更新UI状态]
+        B --> E[后端组装完整数据]
+        E --> F[后端单次数据库写入]
+        F --> G[发送完成事件]
+    end
+```
+
+**特点**:
+- 后端负责内容生成和组装
+- 后端控制数据库保存时机
+- 单次数据库写入（生成完成后）
+- 网络通信效率高
+
+### 2.3 双阶段保存策略
+
+#### 阶段1：生成阶段（后端控制）
+- **时机**: 流式生成全部完成时
+- **操作**: 后端一次性写入完整内容
+- **版本**: 初始版本（version=1）
+- **性能**: 高性能，减少数据库压力
+
+#### 阶段2：编辑阶段（前端控制）
+- **时机**: 用户修改内容后防抖触发
+- **操作**: 前端调用更新API进行增量保存
+- **版本**: 版本号递增（version++）
+- **实时性**: 支持实时编辑和撤销重做
+
+### 2.4 冲突解决机制
+
+```python
+async def update_presentation(presentation_id, update_data, user_id):
+    # 检查版本冲突
+    current = await self.get_presentation(presentation_id)
+    if update_data.get("version") <= current.version:
+        raise ValueError("版本冲突，请刷新页面")
+    
+    # 无冲突时更新
+    await self._do_update(presentation_id, update_data, user_id)
+```
+
+### 2.5 事件数据格式
 
 ```json
 {
@@ -93,8 +162,9 @@ class Presentation(Base):
 
 ## 3. 核心实现流程
 
-### 3.1 前端流程
+### 3.1 前端核心实现流程
 
+#### 3.1.1 流式生成Hook（usePresentationStream.ts）
 ```typescript
 // frontend/src/hooks/usePresentationStream.ts
 export const usePresentationStream = () => {
@@ -139,7 +209,8 @@ export const usePresentationStream = () => {
             case 'complete':
               eventSource.close()
               setConnectionState('disconnected')
-              await saveFinalPresentation()
+              // 不再需要前端保存，后端已完成数据库写入
+              console.log('演示文稿生成完成，已保存到数据库')
               break
           }
         } catch (error) {
@@ -174,9 +245,104 @@ export const usePresentationStream = () => {
 }
 ```
 
+#### 3.1.2 防抖保存Hook（useDebouncedSave.ts） - 仅用于编辑阶段
+```typescript
+// frontend/src/hooks/presentation/useDebouncedSave.ts
+export const useDebouncedSave = (options: UseDebouncedSaveOptions = {}) => {
+  const { delay = 1000 } = options;
+  const { setSavingStatus } = usePresentationState();
+
+  const debouncedSave = useRef(
+    debounce(
+      async () => {
+        // 获取最新状态
+        const {
+          slides,
+          currentPresentationId,
+          currentPresentationTitle,
+          outline,
+          theme,
+          imageModel,
+          presentationStyle,
+          language,
+          isGeneratingPresentation
+        } = usePresentationState.getState();
+
+        // 生成过程中不保存
+        if (isGeneratingPresentation || !currentPresentationId) {
+          return;
+        }
+
+        try {
+          setSavingStatus("saving");
+          
+          await updatePresentation(currentPresentationId, {
+            content: { slides },
+            title: currentPresentationTitle ?? "",
+            outline,
+            theme,
+            image_model: imageModel,
+            presentation_style: presentationStyle,
+            language,
+          });
+
+          console.log("🔍 [DEBUG] 演示文稿保存成功");
+          setSavingStatus("saved");
+        } catch (error) {
+          console.error("保存失败:", error);
+          setSavingStatus("idle");
+        }
+      },
+      delay
+    )
+  );
+
+  // 监听幻灯片变化触发保存
+  useEffect(() => {
+    const { slides, isGeneratingPresentation } = usePresentationState.getState();
+    
+    if (!isGeneratingPresentation && slides.length > 0) {
+      debouncedSave.current();
+    }
+  }, [slides, isGeneratingPresentation]);
+
+  return { debouncedSave: debouncedSave.current };
+};
+```
+
+#### 3.1.3 生成管理器改造（PresentationGenerationManager.tsx）
+```typescript
+// 主要改动：移除生成完成后的保存逻辑
+// 生成阶段不再需要调用 updatePresentation
+
+// 原代码（移除）：
+// const updateResult = await updatePresentation(currentPresentationId, {
+//   content: { slides: finalSlides },
+// });
+
+// 新代码：
+console.log("🔍 [DEBUG] 演示文稿生成完成，后端已自动保存到数据库");
+```
+
+#### 3.1.4 前端职责变化总结
+
+**不再负责**:
+- 生成过程中的数据库保存
+- 内容解析和组装逻辑
+- 生成进度持久化
+
+**继续负责**:
+- 骨架屏显示和UI更新
+- SSE连接管理和事件处理
+- 用户编辑时的防抖保存
+- 版本冲突检测和处理
+
+
 ### 3.2 后端流程
 
+
 ```python
+
 # backend/app/api/v1/endpoints/stream.py
 @router.get("/presentations")
 async def stream_presentation_generation(
@@ -214,6 +380,7 @@ async def stream_presentation_generation(
             'Connection': 'keep-alive',
         }
     )
+
 ```
 
 ### 3.3 批量更新优化
@@ -479,16 +646,24 @@ backend/
 │   │       └── routers.py
 │   ├── services/
 │   │   ├── stream/                    # 新增流式服务层
-│   │   │   ├── presentation_stream_service.py  # 主服务（含分片内存管理）
-│   │   │   ├── content_generator.py   # 内容生成器
-│   │   │   ├── image_processor.py     # 图片处理器
-│   │   │   ├── event_dispatcher.py    # 事件分发器
-│   │   │   ├── compression.py         # 数据压缩工具（新增）
-│   │   │   └── memory_manager.py      # 内存管理工具（新增）
+│   │   │   ├── stream_service.py      # 主协调服务（重命名，原presentation_stream_service.py）
+│   │   │   ├── stream_handler.py      # 流式处理器（重命名，原handler.py）
+│   │   │   ├── slide_content_service.py  # 幻灯片内容服务（新增）
+│   │   │   ├── slide_image_service.py    # 幻灯片图片服务（新增）
+│   │   │   └── core/                  # 核心服务子目录（新增）
+│   │   │       ├── event_service.py   # 事件服务（原event_dispatcher.py）
+│   │   │       └── state_manager.py   # 状态管理服务
 │   │   ├── ai/                        # 现有AI服务
 │   │   │   └── presentation_ai_service.py
 │   │   └── generation/                # 现有生成服务
 │   │       └── service.py
+│   ├── core/                          # 核心工具目录（新增）
+│   │   ├── memory_manager.py          # 内存管理工具（从services/stream移动）
+│   │   └── compression.py             # 数据压缩工具（从services/stream移动）
+│   ├── utils/                         # 工具函数目录
+│   │   ├── xml_parser.py              # XML解析工具（从services/stream移动）
+│   │   ├── logger_helper.py           # 日志助手（增强）
+│   │   └── error_handler.py           # 错误处理工具（增强）
 │   ├── models/
 │   │   └── presentation.py            # 增强演示文稿模型
 │   └── schemas/
