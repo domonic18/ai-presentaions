@@ -83,16 +83,9 @@ class StreamGenerationHandler:
             async for event in self.stream_service.generate_images(request, user_id):
                 yield f"data: {event}\n\n"
 
-            # 阶段3: 完成处理
-            complete_event = {
-                "event": "complete",
-                "data": {
-                    "presentation_id": "temp_presentation_id",
-                    "total_slides": request.slide_count,
-                    "generated_slides": request.slide_count,
-                    "request_id": request.request_id or "default_request_id"
-                }
-            }
+            # 阶段3: 完成处理 - 创建演示文稿并组装最终数据
+            presentation_id = await self._create_presentation_in_db(request, user_id)
+            complete_event = await self.stream_service.complete_generation(presentation_id, request.request_id or "default_request_id")
             yield f"data: {complete_event}\n\n"
 
             # 记录API成功响应
@@ -147,4 +140,43 @@ class StreamGenerationHandler:
                 },
                 start_time=start_time
             )
+
+    async def _create_presentation_in_db(
+        self, 
+        request: PresentationGenerationRequest, 
+        user_id: str
+    ) -> str:
+        """创建演示文稿到数据库并返回ID"""
+        try:
+            from app.repositories.presentation import PresentationRepository
+            from app.schemas.presentation import PresentationCreate
+            
+            repository = PresentationRepository(self.db)
+            
+            # 创建演示文稿数据
+            create_data = PresentationCreate(
+                title=request.title or "未命名演示文稿",
+                thumbnail_url=None,
+                is_public=False,
+                content={},  # 初始为空内容，后续由complete_generation填充
+                theme=request.theme or "default",
+                image_model=request.image_model
+            )
+            
+            # 保存到数据库
+            presentation = await repository.create_presentation(create_data, user_id)
+            return presentation.id
+            
+        except Exception as e:
+            # 如果数据库创建失败，生成一个临时ID但记录错误
+            from app.utils.logger_helper import LoggerHelper
+            LoggerHelper.log_error(
+                message="创建演示文稿到数据库失败",
+                error=e,
+                user_id=user_id,
+                operation="presentation_creation_error"
+            )
+            # 返回一个生成的临时ID作为降级方案
+            import uuid
+            return f"temp_{uuid.uuid4().hex[:16]}"
 

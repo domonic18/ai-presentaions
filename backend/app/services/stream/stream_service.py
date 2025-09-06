@@ -71,6 +71,9 @@ class PresentationStreamService:
                 # 及时释放内存
                 self.memory_manager.delete_chunk(chunk_key)
         
+        # 保存演示文稿内容到数据库
+        await self._save_presentation_content(presentation_id, presentation_data)
+        
         # 清理生成状态
         self.state_manager.cleanup_state(request_id)
         
@@ -84,6 +87,37 @@ class PresentationStreamService:
             }
         }
     
+    async def _save_presentation_content(self, presentation_id: str, presentation_data: Dict[str, Any]) -> None:
+        """保存演示文稿内容到数据库"""
+        try:
+            from app.repositories.presentation import PresentationRepository
+            
+            repository = PresentationRepository(self.db)
+            
+            # 更新演示文稿内容
+            from app.schemas.presentation import PresentationUpdate
+            update_data = PresentationUpdate(content=presentation_data)
+            await repository.update_presentation(presentation_id, update_data)
+            
+            logger.info(
+                message="演示文稿内容保存成功",
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "slide_count": len(presentation_data.get("slides", []))
+                },
+                operation="presentation_content_saved"
+            )
+            
+        except Exception as e:
+            logger.error(
+                message="保存演示文稿内容失败",
+                extra_data={
+                    "presentation_id": presentation_id,
+                    "error": str(e)
+                },
+                operation="presentation_content_save_error"
+            )
+            # 不重新抛出异常，避免影响流式响应
     
     def cleanup_memory(self, request_id: Optional[str] = None):
         """清理内存中的分片数据"""
