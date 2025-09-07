@@ -11,8 +11,6 @@ import {
 import {
   SlideParser,
   type PlateSlide,
-  type PlateNode,
-  type ImageElement,
 } from "@/components/presentation/utils/parser";
 import { usePresentationState } from "@/states/presentation-state";
 import { usePresentationStream, type StreamEvent } from "@/hooks/usePresentationStream";
@@ -80,7 +78,7 @@ export function PresentationGenerationManager() {
     outlineRafIdRef.current = null;
   };
 
-  // 处理图片就绪事件
+  // 处理图片就绪事件 - 修复：更新rootImage而不是添加到content
   const handleImageReadyEvent = useRef((slideIndex: number, imageInfo: {
     id?: string;
     url?: string;
@@ -91,43 +89,52 @@ export function PresentationGenerationManager() {
     storage_type?: string;
     is_cos_stored?: boolean;
   }) => {
-    console.log("🔍 [DEBUG] 处理图片就绪事件，幻灯片索引:", slideIndex, "图片信息:", imageInfo);
+    console.log("🖼️ [DEBUG] 图片就绪事件 - 索引:", slideIndex, "图片信息:", imageInfo);
     
-    // 更新对应幻灯片的图片信息
-    const updatedSlides = [...slidesBufferRef.current];
-    if (slideIndex < updatedSlides.length) {
-      const slide = updatedSlides[slideIndex];
-      if (!slide) return;
-      
-      // 检查是否已经有图片元素，如果没有则创建
-      const hasImage = slide.content.some((node: PlateNode) => "type" in node && node.type === "img");
-      
-      if (!hasImage) {
-        // 创建图片元素 - 如果URL不存在，使用图片ID构造访问URL
-        const imageUrl = imageInfo.url ?? (imageInfo.id ? API_ENDPOINTS.IMAGES.URL(imageInfo.id) : "");
-        const imageElement: ImageElement = {
-          type: "img",
-          url: imageUrl,
-          query: imageInfo.cos_key ?? "", // 使用cos_key作为query
-          children: [{ text: "" }]
-        };
-        
-        // 将图片元素添加到幻灯片内容中
-        slide.content = [...slide.content, imageElement];
-        
-        // 更新缓冲区
-        slidesBufferRef.current = updatedSlides;
-        
-        // 触发UI更新
-        if (slidesRafIdRef.current === null) {
-          slidesRafIdRef.current = requestAnimationFrame(updateSlidesWithRAF);
-        }
-        
-        console.log("🔍 [DEBUG] 已为幻灯片", slideIndex, "添加图片元素");
-      } else {
-        console.log("🔍 [DEBUG] 幻灯片", slideIndex, "已有图片元素，跳过更新");
-      }
+    // 获取当前幻灯片
+    const currentSlides = [...slidesBufferRef.current];
+    if (slideIndex >= currentSlides.length) {
+      console.error("🖼️ [ERROR] 幻灯片索引超出范围:", slideIndex);
+      return;
     }
+    
+    const slide = currentSlides[slideIndex];
+    if (!slide) {
+      console.error("🖼️ [ERROR] 幻灯片不存在");
+      return;
+    }
+    
+    // 构造图片URL
+    const imageUrl = imageInfo.url ?? (imageInfo.id ? API_ENDPOINTS.IMAGES.URL(imageInfo.id) : "");
+    if (!imageUrl) {
+      console.error("🖼️ [ERROR] 无法获取有效的图片URL");
+      return;
+    }
+    
+    console.log("🖼️ [DEBUG] 更新前 - rootImage:", slide.rootImage, "layoutType:", slide.layoutType);
+    
+    // 关键修复：更新rootImage属性并确保有有效的layoutType
+    currentSlides[slideIndex] = {
+      ...slide,
+      rootImage: {
+        query: slide.rootImage?.query ?? (imageInfo.cos_key ?? "Generated image"),
+        url: imageUrl
+      },
+      // 修复：如果layoutType是undefined，设置默认值"vertical"
+      layoutType: slide.layoutType ?? "vertical"
+    };
+    
+    console.log("🖼️ [DEBUG] 更新后 - rootImage:", currentSlides[slideIndex].rootImage, "layoutType:", currentSlides[slideIndex].layoutType);
+    
+    // 更新缓冲区
+    slidesBufferRef.current = currentSlides;
+    
+    // 触发UI更新
+    if (slidesRafIdRef.current === null) {
+      slidesRafIdRef.current = requestAnimationFrame(updateSlidesWithRAF);
+    }
+    
+    console.log("🖼️ [DEBUG] 已更新幻灯片", slideIndex, "的rootImage，将使用RootImage组件渲染");
   });
 
   // 处理SSE事件

@@ -497,6 +497,10 @@ export class SlideParser {
         );
         layoutType = "left";
       }
+    } else {
+      // 修复：如果XML中没有layout属性，设置默认值"left"
+      console.warn("No layout attribute found in SECTION, defaulting to 'left'");
+      layoutType = "left";
     }
 
     // Process each child of SECTION as a separate top-level element
