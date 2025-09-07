@@ -512,6 +512,7 @@ export interface PresentationGenerationRequest {
   theme: string;
   model: string;
   image_model?: string;
+  presentation_id?: string;
 }
 
 // 演示文稿生成结果类型

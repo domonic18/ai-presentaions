@@ -129,6 +129,7 @@ class PresentationGenerationRequest(BaseModel):
     model: Optional[str] = Field(None, description="指定使用的文本AI模型")
     image_model: Optional[str] = Field(None, description="指定使用的图片AI模型")
     request_id: Optional[str] = Field(None, description="请求ID，用于断点续传")
+    presentation_id: Optional[str] = Field(None, description="演示文稿ID，用于更新现有演示文稿")
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -404,6 +404,7 @@ export function PresentationGenerationManager() {
           theme: typeof theme === "string" ? theme : "default", // 添加主题
           model: selectedTextModel,
           image_model: imageModel, // 添加图像模型
+          presentation_id: currentPresentationId ?? undefined, // 添加演示文稿ID用于更新现有演示文稿
         };
 
         // 🔍 添加调试信息 - 检查发送到后端的请求体

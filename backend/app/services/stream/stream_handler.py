@@ -174,32 +174,56 @@ class StreamGenerationHandler:
         request: PresentationGenerationRequest, 
         user_id: str
     ) -> str:
-        """创建演示文稿到数据库并返回ID"""
+        """
+        创建或更新演示文稿到数据库
+        
+        如果请求中包含presentation_id，则更新现有演示文稿
+        否则创建新的演示文稿
+        """
         try:
             from app.repositories.presentation import PresentationRepository
-            from app.schemas.presentation import PresentationCreate
+            from app.schemas.presentation import PresentationCreate, PresentationUpdate
             
             repository = PresentationRepository(self.db)
             
-            # 创建演示文稿数据
-            create_data = PresentationCreate(
-                title=request.title or "未命名演示文稿",
-                thumbnail_url=None,
-                is_public=False,
-                content={},  # 初始为空内容，后续由complete_generation填充
-                theme="default",  # 使用默认主题，因为request没有theme属性
-                image_model=request.image_model
-            )
-            
-            # 保存到数据库
-            presentation = await repository.create_presentation(create_data, user_id)
-            return presentation.id
+            # 检查是否提供了现有的presentation_id
+            if hasattr(request, 'presentation_id') and request.presentation_id:
+                presentation_id = request.presentation_id
+                
+                # 验证演示文稿存在且属于当前用户
+                existing_presentation = await repository.get_presentation_by_id(presentation_id)
+                if not existing_presentation:
+                    raise ValueError(f"演示文稿不存在: {presentation_id}")
+                
+                if existing_presentation.base.user_id != user_id:
+                    raise ValueError(f"无权访问演示文稿: {presentation_id}")
+                
+                # 更新演示文稿标题（如果需要）
+                if request.title and request.title != existing_presentation.base.title:
+                    update_data = PresentationUpdate(title=request.title)
+                    await repository.update_presentation(presentation_id, update_data)
+                
+                return presentation_id
+            else:
+                # 创建新的演示文稿数据
+                create_data = PresentationCreate(
+                    title=request.title or "未命名演示文稿",
+                    thumbnail_url=None,
+                    is_public=False,
+                    content={},  # 初始为空内容，后续由complete_generation填充
+                    theme="default",  # 使用默认主题，因为request没有theme属性
+                    image_model=request.image_model
+                )
+                
+                # 保存到数据库
+                presentation = await repository.create_presentation(create_data, user_id)
+                return presentation.id
             
         except Exception as e:
-            # 如果数据库创建失败，生成一个临时ID但记录错误
+            # 如果数据库操作失败，生成一个临时ID但记录错误
             from app.utils.logger_helper import LoggerHelper
             LoggerHelper.log_error(
-                message="创建演示文稿到数据库失败",
+                message="创建/更新演示文稿到数据库失败",
                 error=e,
                 user_id=user_id,
                 operation="presentation_creation_error"
