@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from .text_preprocessor import preprocessor
 
 logger = get_logger(__name__)
 
@@ -114,7 +115,8 @@ class MetaInsightAPIClient:
         self,
         text: str,
         limit: int = 10,
-        match_threshold: int = 80
+        match_threshold: int = 80,
+        preprocess_strategy: str = "smart_truncate"
     ) -> List[Dict[str, Any]]:
         """
         使用文本描述进行图像检索
@@ -123,18 +125,25 @@ class MetaInsightAPIClient:
             text: 检索文本描述，例如"包含一颗大树的图片"
             limit: 返回结果数量
             match_threshold: 匹配阈值
-            
+            preprocess_strategy: 文本预处理策略
+                - "smart_truncate": 智能截断（默认）
+                - "keywords_extract": 关键词提取
+                - "simple_truncate": 简单截断
+                
         Returns:
             检索结果列表
         """
         try:
             uri = "/datasetquery/imagesearch"
             
+            # 预处理文本，确保符合MetaInsight API限制
+            processed_text = preprocessor.preprocess_search_text(text, preprocess_strategy)
+            
             # 构建请求体
             request_body = {
                 "DatasetName": self.dataset_name,
                 "Mode": "text",
-                "Text": text,
+                "Text": processed_text,
                 "Limit": min(limit, settings.meta_insight_max_results),
                 "MatchThreshold": match_threshold
             }
@@ -155,12 +164,16 @@ class MetaInsightAPIClient:
             logger.info(
                 "发起MetaInsight文本搜索请求",
                 extra_data={
-                    "text": text[:100],
+                    "original_text": text[:100],
+                    "processed_text": processed_text,
+                    "original_length": len(text),
+                    "processed_length": len(processed_text),
                     "limit": limit,
                     "match_threshold": match_threshold,
                     "dataset": self.dataset_name,
                     "url": url,
-                    "request_body": request_body
+                    "request_body": request_body,
+                    "preprocess_strategy": preprocess_strategy
                 }
             )
             

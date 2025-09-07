@@ -120,7 +120,8 @@ class MetaInsightProvider(BaseSearchProvider):
             api_results = await self.api_client.search_by_text(
                 text=query,
                 limit=limit,
-                match_threshold=int(confidence_threshold * 100)
+                match_threshold=int(confidence_threshold * 100),
+                preprocess_strategy="smart_truncate"  # 使用智能截断策略
             )
             
             # 转换API结果为内部格式
