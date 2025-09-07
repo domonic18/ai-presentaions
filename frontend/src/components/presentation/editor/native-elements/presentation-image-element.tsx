@@ -1,6 +1,6 @@
 "use client";
 
-// import { generateImageAction } from "@/app/_actions/image/generate";
+import { generateImageAction } from "@/app/_actions/image/generate";
 import { MediaPopover } from "@/components/text-editor/plate-ui/media-popover";
 import { PlateElement } from "@/components/text-editor/plate-ui/plate-element";
 import {
@@ -9,7 +9,6 @@ import {
   mediaResizeHandleVariants,
 } from "@/components/text-editor/plate-ui/resizable";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
 import { usePresentationState } from "@/states/presentation-state";
 import { cn, withRef } from "@udecode/cn";
@@ -18,7 +17,7 @@ import { type TImageElement } from "@udecode/plate-media";
 import { Image, ImagePlugin, useMediaState } from "@udecode/plate-media/react";
 import { ResizableProvider } from "@udecode/plate-resizable";
 import { Edit2 } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { useDraggable } from "../dnd/hooks/useDraggable";
 import { PresentationImageEditor } from "./presentation-image-editor";
 
@@ -39,18 +38,15 @@ export const PresentationImageElement = withHOC(
       const { isDragging, handleRef } = useDraggable({
         element: props.element,
       });
-      const imageRef = useRef<HTMLDivElement | null>(null);
       const editor = useEditorRef();
       const { saveImmediately } = useDebouncedSave();
       const [isSheetOpen, setIsSheetOpen] = useState(false);
-      const [isGenerating, setIsGenerating] = useState(false);
-      const [error, setError] = useState<string | undefined>(undefined);
       const [imageUrl, setImageUrl] = useState<string | undefined>(
         props.element.url
       );
       const [isHovered, setIsHovered] = useState(false);
+      const [isGenerating, setIsGenerating] = useState(false);
       const { imageModel } = usePresentationState();
-      const hasHandledGenerationRef = useRef(false);
 
       // 检查是否为只读模式
       const isReadOnlyMode = (() => {
@@ -60,41 +56,43 @@ export const PresentationImageElement = withHOC(
         return false;
       })();
 
-      const generateImage = async (prompt: string) => {
-        const container = document.querySelector(".presentation-slides");
-        const isEditorReadOnly = !container?.contains(imageRef?.current);
-        // Prevent image generation in read-only mode
-        console.log(isEditorReadOnly, hasHandledGenerationRef.current);
-        if (isEditorReadOnly || isReadOnlyMode) {
-          return;
-        }
-        setIsGenerating(true);
-        setError(undefined);
-        try {
-          hasHandledGenerationRef.current = true;
-          const result = await generateImageAction(prompt, imageModel);
-          if (result.success && result.image?.url) {
-            const newImageUrl = result.image.url;
-            setImageUrl(newImageUrl);
+      // 注释原因：此函数已不再使用，因为图片生成已完全由后端SSE流控制
+      // 前端手动生成功能已被禁用，保留代码作为参考但不再执行
+      // const generateImage = async (prompt: string) => {
+      //   const container = document.querySelector(".presentation-slides");
+      //   const isEditorReadOnly = !container?.contains(imageRef?.current);
+      //   // Prevent image generation in read-only mode
+      //   console.log(isEditorReadOnly, hasHandledGenerationRef.current);
+      //   if (isEditorReadOnly || isReadOnlyMode) {
+      //     return;
+      //   }
+      //   setIsGenerating(true);
+      //   setError(undefined);
+      //   try {
+      //     hasHandledGenerationRef.current = true;
+      //     const result = await generateImageAction(prompt, imageModel);
+      //     if (result.success && result.image?.url) {
+      //       const newImageUrl = result.image.url;
+      //       setImageUrl(newImageUrl);
 
-            // Update the element's URL and query in the editor
-            setNode(editor, props.element, {
-              url: newImageUrl,
-              query: prompt,
-            });
+      //       // Update the element's URL and query in the editor
+      //       setNode(editor, props.element, {
+      //         url: newImageUrl,
+      //         query: prompt,
+      //       });
 
-            // Force an immediate save to ensure the image URL is persisted
-            setTimeout(() => {
-              void saveImmediately();
-            }, 500);
-          }
-        } catch (error) {
-          console.error("Error generating image:", error);
-          setError("Failed to generate image. Please try again.");
-        } finally {
-          setIsGenerating(false);
-        }
-      };
+      //       // Force an immediate save to ensure the image URL is persisted
+      //       setTimeout(() => {
+      //         void saveImmediately();
+      //       }, 500);
+      //     }
+      //   } catch (error) {
+      //     console.error("Error generating image:", error);
+      //     setError("Failed to generate image. Please try again.");
+      //   } finally {
+      //     setIsGenerating(false);
+      //   }
+      // };
 
       // Generate image if query is provided but no URL exists
       // 注释掉前端自动生成逻辑，图片生成完全由后端SSE流控制
@@ -156,22 +154,12 @@ export const PresentationImageElement = withHOC(
                     })}
                     options={{ direction: "left" }}
                   />
-                  {isGenerating ? (
-                    <div className="flex h-60 items-center justify-center bg-muted/30 p-4">
-                      <div className="flex flex-col items-center gap-2">
-                        <Spinner className="h-8 w-8" />
-                        <p className="text-sm text-muted-foreground">
-                          Generating image...
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      className="presentation-image-container relative"
-                      onDoubleClick={handleImageDoubleClick}
-                      onMouseEnter={() => setIsHovered(true)}
-                      onMouseLeave={() => setIsHovered(false)}
-                    >
+                  <div
+                    className="presentation-image-container relative"
+                    onDoubleClick={handleImageDoubleClick}
+                    onMouseEnter={() => setIsHovered(true)}
+                    onMouseLeave={() => setIsHovered(false)}
+                  >
                       <Image
                         ref={handleRef}
                         className={cn(
@@ -184,6 +172,7 @@ export const PresentationImageElement = withHOC(
                         )}
                         alt={props.element.query ?? ""}
                         src={imageUrl}
+                        sizes="(max-width: 768px) 100vw, 50vw"
                         onError={(e) => {
                           console.error(
                             "Presentation image failed to load:",
@@ -211,7 +200,6 @@ export const PresentationImageElement = withHOC(
                         </div>
                       )}
                     </div>
-                  )}
                   <ResizeHandle
                     className={mediaResizeHandleVariants({
                       direction: "right",
@@ -232,20 +220,24 @@ export const PresentationImageElement = withHOC(
               imageUrl={imageUrl}
               prompt={props.element.query}
               isGenerating={isGenerating}
-              error={error}
               onRegenerateWithSamePrompt={() => {
                 if (props.element.query) {
                   void generateImageAction(props.element.query, imageModel, 1024, 1024, false);
                 }
               }}
-              onGenerateWithNewPrompt={(newPrompt) => {
-                void generateImageAction(newPrompt, imageModel, 1024, 1024, false);
+              onGenerateWithNewPrompt={async (newPrompt) => {
+                setIsGenerating(true);
+                try {
+                  await generateImageAction(newPrompt, imageModel, 1024, 1024, false);
+                } finally {
+                  setIsGenerating(false);
+                }
               }}
               onImageSelect={(selectedImageUrl) => {
                 setImageUrl(selectedImageUrl);
                 // Update the element's URL in the editor
                 setNode(editor, props.element, { url: selectedImageUrl });
-                saveImmediately();
+                void saveImmediately();
               }}
             />
           )}
