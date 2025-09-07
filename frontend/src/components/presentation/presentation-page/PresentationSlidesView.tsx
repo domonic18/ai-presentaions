@@ -96,7 +96,7 @@ export const PresentationSlidesView = ({
                   {isGeneratingPresentation && (slide.content.length === 0 || slide.id.startsWith('skeleton-')) ? (
                     <SlideSkeleton
                       className={cn(
-                        "h-[400px] w-full",
+                        "h-[500px] w-full",
                         isPresenting && "h-screen w-screen"
                       )}
                     />
@@ -104,7 +104,7 @@ export const PresentationSlidesView = ({
                     <PresentationEditor
                       initialContent={slide}
                       className={cn(
-                        "h-[400px] rounded-md border",
+                        "h-[500px] rounded-md border overflow-hidden",
                         isPresenting && "h-screen w-screen"
                       )}
                       id={slide.id}
@@ -121,13 +121,13 @@ export const PresentationSlidesView = ({
               {/* Create preview directly in the markup */}
               <SlidePreviewRenderer slideIndex={index} slideId={slide.id}>
                 {isGeneratingPresentation && (slide.content.length === 0 || slide.id.startsWith('skeleton-')) ? (
-                  <div className="h-[300px] border">
+                  <div className="h-[350px] border">
                     <SlideSkeleton className="h-full w-full" />
                   </div>
                 ) : (
                   <PresentationEditor
                     initialContent={slide}
-                    className="h-[300px] border"
+                    className="h-[350px] border overflow-hidden"
                     id={`preview-${slide.id}`}
                     isPreview={true}
                     readOnly={true}

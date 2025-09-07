@@ -111,7 +111,7 @@ export function SlideContainer({
       />
       <div
         className={cn(
-          "relative w-full",
+          "relative w-full overflow-hidden",
           !isPresenting && currentSlide?.width !== "M" && "max-w-5xl",
           !isPresenting && currentSlide?.width !== "L" && "max-w-6xl",
           isPresenting && "h-full w-full",

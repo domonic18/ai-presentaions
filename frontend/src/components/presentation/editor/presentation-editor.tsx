@@ -188,7 +188,7 @@ const PresentationEditor = React.memo(
         <div
           className={cn(
             "flex min-h-[500px]",
-            "scrollbar-thumb-muted-foreground/20 hover:scrollbar-thumb-muted-foreground/30 overflow-hidden p-0 scrollbar-w-1 scrollbar-track-transparent",
+            "overflow-hidden p-0",
             "relative text-foreground",
             "focus-within:ring-2 focus-within:ring-primary focus-within:ring-opacity-50",
             className,
@@ -220,7 +220,7 @@ const PresentationEditor = React.memo(
             <Editor
               className={cn(
                 className,
-                "flex flex-col border-none !bg-transparent py-12 outline-none",
+                "flex flex-col border-none !bg-transparent py-8 outline-none min-h-full",
                 initialContent?.alignment === "start" && "justify-start",
                 initialContent?.alignment === "center" && "justify-center",
                 initialContent?.alignment === "end" && "justify-end"
