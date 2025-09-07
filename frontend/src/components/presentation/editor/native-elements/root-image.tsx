@@ -1,6 +1,6 @@
 "use client";
 
-import { generateImageAction } from "@/app/_actions/image/generate";
+// import { generateImageAction } from "@/app/_actions/image/generate";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedSave } from "@/hooks/presentation/useDebouncedSave";
@@ -65,37 +65,40 @@ export default function RootImage({
     setError(undefined);
 
     try {
-      const result = await generateImageAction(prompt, imageModel, 1024, 1024, false);
+      // 前端图片生成已禁用，图片生成应由后端SSE流控制
+      console.warn("前端图片生成已禁用，图片生成应由后端SSE流控制");
+      setError("图片生成功能已禁用，请通过后端SSE流生成图片");
+      
+      // const result = await generateImageAction(prompt, imageModel, 1024, 1024, false);
+      // if (result.success && result.image?.url) {
+      //   const newImageUrl = result.image.url;
+      //   setImageUrl(newImageUrl);
 
-      if (result.success && result.image?.url) {
-        const newImageUrl = result.image.url;
-        setImageUrl(newImageUrl);
+      //   // Update the slide with the new image URL
+      //   const { slides } = usePresentationState.getState();
+      //   const updatedSlides = slides.map((slide, index) => {
+      //     if (index === slideIndex && slide.rootImage) {
+      //       return {
+      //         ...slide,
+      //         rootImage: {
+      //           ...slide.rootImage,
+      //           url: newImageUrl,
+      //           query: prompt,
+      //         },
+      //       };
+      //     }
+      //     return slide;
+      //   });
 
-        // Update the slide with the new image URL
-        const { slides } = usePresentationState.getState();
-        const updatedSlides = slides.map((slide, index) => {
-          if (index === slideIndex && slide.rootImage) {
-            return {
-              ...slide,
-              rootImage: {
-                ...slide.rootImage,
-                url: newImageUrl,
-                query: prompt,
-              },
-            };
-          }
-          return slide;
-        });
+      //   setSlides(updatedSlides);
 
-        setSlides(updatedSlides);
-
-        // Force an immediate save
-        setTimeout(() => {
-          void saveImmediately();
-        }, 500);
-      } else {
-        setError("Failed to generate image. Please try again.");
-      }
+      //   // Force an immediate save
+      //   setTimeout(() => {
+      //     void saveImmediately();
+      //   }, 500);
+      // } else {
+      //   setError("Failed to generate image. Please try again.");
+      // }
     } catch (error) {
       console.error("Error generating image:", error);
       setError("Failed to generate image. Please try again.");
@@ -104,26 +107,41 @@ export default function RootImage({
     }
   };
 
-  // Generate image if query is provided but no URL exists
+  // 监听image.url变化并同步到imageUrl状态，同时更新isGenerating状态
   useEffect(() => {
-    // Skip if we've already handled this element or if there's no query or if URL already exists
-    if (
-      hasHandledGenerationRef.current ||
-      !image.query ||
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-      image.url ||
-      imageUrl ||
-      isReadOnlyMode
-    ) {
-      return;
+    if (image.url && image.url !== imageUrl) {
+      console.log("🖼️ [DEBUG] 检测到image.url变化，同步到imageUrl状态:", image.url);
+      setImageUrl(image.url);
     }
+    
+    // 当image.url有值时，停止生成状态
+    if (image.url && isGenerating) {
+      console.log("🖼️ [DEBUG] 检测到image.url有值，停止生成状态");
+      setIsGenerating(false);
+    }
+  }, [image.url, imageUrl, isGenerating]);
 
-    // Mark as handled immediately to prevent duplicate requests
-    hasHandledGenerationRef.current = true;
+  // Generate image if query is provided but no URL exists
+  // 注释掉前端自动生成逻辑，图片生成完全由后端SSE流控制
+  // useEffect(() => {
+  //   // Skip if we've already handled this element or if there's no query or if URL already exists
+  //   if (
+  //     hasHandledGenerationRef.current ||
+  //     !image.query ||
+  //     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  //     image.url ||
+  //     imageUrl ||
+  //     isReadOnlyMode
+  //   ) {
+  //     return;
+  //   }
 
-    // Use the generateImage function we defined above
-    void generateImage(image.query);
-  }, [image.query, image.url, imageUrl, slideIndex]);
+  //   // Mark as handled immediately to prevent duplicate requests
+  //   hasHandledGenerationRef.current = true;
+
+  //   // Use the generateImage function we defined above
+  //   void generateImage(image.query);
+  // }, [image.query, image.url, imageUrl, slideIndex]);
 
   // Handle successful drops
   const onDragEnd = (item: DragItemNode, monitor: DragSourceMonitor) => {
@@ -327,7 +345,7 @@ export default function RootImage({
               return slide;
             });
             setSlides(updatedSlides);
-            saveImmediately();
+            void saveImmediately();
           }}
         />
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { generateImageAction } from "@/app/_actions/image/generate";
+// import { generateImageAction } from "@/app/_actions/image/generate";
 import { MediaPopover } from "@/components/text-editor/plate-ui/media-popover";
 import { PlateElement } from "@/components/text-editor/plate-ui/plate-element";
 import {
@@ -97,28 +97,29 @@ export const PresentationImageElement = withHOC(
       };
 
       // Generate image if query is provided but no URL exists
-      useEffect(() => {
-        // Skip if in read-only mode, we've already handled this element, or if there's no query or if URL already exists
-        if (
-          hasHandledGenerationRef.current ||
-          !props.element.query ||
-          props.element.url ||
-          imageUrl ||
-          isReadOnlyMode
-        ) {
-          return;
-        }
+      // 注释掉前端自动生成逻辑，图片生成完全由后端SSE流控制
+      // useEffect(() => {
+      //   // Skip if in read-only mode, we've already handled this element, or if there's no query or if URL already exists
+      //   if (
+      //     hasHandledGenerationRef.current ||
+      //     !props.element.query ||
+      //     props.element.url ||
+      //     imageUrl ||
+      //     isReadOnlyMode
+      //   ) {
+      //     return;
+      //   }
 
-        // Use the same generateImage function we defined above
-        if (props.element.query) {
-          void generateImage(props.element.query);
-        }
-      }, [
-        props.element.query,
-        props.element.url,
-        imageUrl,
-        props.element.setNodeValue,
-      ]);
+      //   // Use the same generateImage function we defined above
+      //   if (props.element.query) {
+      //     void generateImage(props.element.query);
+      //   }
+      // }, [
+      //   props.element.query,
+      //   props.element.url,
+      //   imageUrl,
+      //   props.element.setNodeValue,
+      // ]);
 
       const handleImageDoubleClick = () => {
         // 在编辑模式且非只读状态下才打开图片编辑器
