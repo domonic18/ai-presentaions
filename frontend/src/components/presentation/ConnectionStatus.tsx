@@ -12,47 +12,52 @@ export function ConnectionStatus({ state, progress, className }: ConnectionStatu
   const getStatusConfig = () => {
     switch (state) {
       case 'connected':
+        // 生成完成且进度100%时不显示状态
+        if (progress !== undefined && progress >= 100) {
+          return null;
+        }
         return {
-          text: '已连接',
-          color: 'text-green-600',
-          bgColor: 'bg-green-100',
-          icon: '🟢',
+          text: '', // 不显示文字，用户看进度条即可
+          color: 'text-green-600 dark:text-green-400',
+          bgColor: 'bg-green-100 dark:bg-green-900/20',
+          icon: '🟢', // 使用绿色圆点表示正常连接
         };
       case 'connecting':
         return {
           text: '连接中...',
-          color: 'text-yellow-600',
-          bgColor: 'bg-yellow-100',
+          color: 'text-yellow-600 dark:text-yellow-400',
+          bgColor: 'bg-yellow-100 dark:bg-yellow-900/20',
           icon: '🟡',
         };
       case 'disconnected':
       default:
-        return {
-          text: '未连接',
-          color: 'text-gray-600',
-          bgColor: 'bg-gray-100',
-          icon: '⚪',
-        };
+        // 生成完成后不显示未连接状态
+        return null;
     }
   };
 
   const config = getStatusConfig();
 
+  // 如果配置为null（生成完成或未连接状态），则不显示任何内容
+  if (!config) {
+    return null;
+  }
+
   return (
-    <div className={cn("flex items-center space-x-2", className)}>
+    <div className={cn("flex items-center space-x-2 px-3 py-1 rounded-md", config.bgColor, className)}>
       <span className={cn("text-sm font-medium", config.color)}>
-        {config.icon} {config.text}
+        {config.icon}{config.text && ` ${config.text}`}
       </span>
       
       {progress !== undefined && state === 'connected' && (
         <div className="flex items-center space-x-2 ml-4">
-          <div className="w-16 h-2 bg-gray-200 rounded-full">
+          <div className="w-16 h-2 bg-gray-200 dark:bg-gray-700 rounded-full">
             <div 
-              className="h-full bg-blue-500 rounded-full transition-all duration-300"
+              className="h-full bg-blue-500 dark:bg-blue-400 rounded-full transition-all duration-300"
               style={{ width: `${progress}%` }}
             ></div>
           </div>
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-gray-500 dark:text-gray-400">
             {Math.round(progress)}%
           </span>
         </div>
@@ -64,7 +69,7 @@ export function ConnectionStatus({ state, progress, className }: ConnectionStatu
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="w-1 h-1 bg-yellow-500 rounded-full animate-bounce"
+                className="w-1 h-1 bg-yellow-500 dark:bg-yellow-400 rounded-full animate-bounce"
                 style={{ animationDelay: `${i * 0.1}s` }}
               />
             ))}

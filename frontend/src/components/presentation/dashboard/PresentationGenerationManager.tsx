@@ -176,6 +176,11 @@ export function PresentationGenerationManager() {
               requestAnimationFrame(updateSlidesWithRAF);
           }
         }
+        
+        // 更新进度 - slide_content事件也包含progress字段
+        if (event.data.progress !== undefined) {
+          setStreamProgress(event.data.progress);
+        }
         break;
         
       case 'progress':
