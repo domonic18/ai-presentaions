@@ -20,7 +20,8 @@ class XMLParserService:
     """XML解析服务 - 负责XML内容的解析和幻灯片分片处理"""
     
     def __init__(self):
-        self.section_pattern = r'<SECTION[^>]*>(.*?)</SECTION>'
+        # Updated pattern to capture both the opening SECTION tag with attributes and the content
+        self.section_pattern = r'(<SECTION[^>]*>)(.*?)(</SECTION>)'
     
     async def parse_xml_to_slides(
         self, 
@@ -33,10 +34,10 @@ class XMLParserService:
         try:
             slides = []
             
-            # 使用正则表达式提取各个SECTION
+            # 使用正则表达式提取各个SECTION（现在返回元组：(opening_tag, content, closing_tag)）
             sections = re.findall(self.section_pattern, xml_content, re.DOTALL)
             
-            for i, section_content in enumerate(sections):
+            for i, (opening_tag, section_content, closing_tag) in enumerate(sections):
                 if i >= expected_slides:
                     break
                 
@@ -46,12 +47,15 @@ class XMLParserService:
                 # 图片提示词提取
                 image_prompt = self._extract_image_prompt(section_content)
                 
-                # 增强XML格式验证
+                # 增强XML格式验证 - 使用完整的SECTION标签（包含布局属性）
                 validated_content = self._validate_and_fix_content(section_content, slide_title, i)
+                
+                # 保留完整的SECTION标签，包括布局属性
+                full_section_content = f"{opening_tag}{validated_content}{closing_tag}"
                 
                 slides.append({
                     "title": slide_title,
-                    "content": f"<SECTION>{validated_content}</SECTION>",
+                    "content": full_section_content,
                     "image_prompt": image_prompt,
                     "needs_image": bool(image_prompt),  # 如果有图片提示词，就需要图片
                     "slide_index": i
@@ -108,7 +112,7 @@ class XMLParserService:
             
             slides.append({
                 "title": slide_title,
-                "content": f"<SECTION><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
+                "content": f"<SECTION layout=\"left\"><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
                 "image_prompt": None,
                 "needs_image": False,
                 "slide_index": i
@@ -127,7 +131,7 @@ class XMLParserService:
             slide_title = self._get_slide_title(outline, i)
             slides.append({
                 "title": slide_title,
-                "content": f"<SECTION><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
+                "content": f"<SECTION layout=\"left\"><H2>{slide_title}</H2><P>内容生成中...</P></SECTION>",
                 "image_prompt": None,
                 "needs_image": False,
                 "slide_index": i
