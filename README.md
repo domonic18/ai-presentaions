@@ -61,12 +61,13 @@
    # 编辑配置文件，添加 API Key 等（如 OPENAI_API_KEY）
    vim config/.env
    
-   # 生成模型加密密钥（重要：用于加密存储AI模型的API密钥）
-   python -c "from cryptography.fernet import Fernet; print('MODELS_ENCRYPTION_KEY=' + Fernet.generate_key().decode())"
-   ```
+   # 配置腾讯云Cos
+   COS_SECRET_ID=your-cos-secret-id-here
+   COS_SECRET_KEY=your-cos-secret-key-here
+   COS_REGION=ap-beijing
+   COS_BUCKET=your-bucket-name-here
    
-   将生成的 `MODELS_ENCRYPTION_KEY` 添加到 `config/.env` 文件中。
-
+   ```
 3. **启动服务**
    ```bash
    # 使用部署脚本一键启动
