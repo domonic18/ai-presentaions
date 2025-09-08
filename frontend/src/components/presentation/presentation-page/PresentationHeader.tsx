@@ -71,9 +71,9 @@ export default function PresentationHeader({ title }: PresentationHeaderProps) {
         )}
 
         {/* Export button - Only in presentation page, not outline, and only for authenticated users */}
-        {isPresentationPage && !isPresenting && isAuthenticated && (
+        {/* {isPresentationPage && !isPresenting && isAuthenticated && (
           <ExportButton />
-        )}
+        )} */}
 
         {/* Present button - Only in presentation page, not outline */}
         {isPresentationPage && <PresentButton />}
