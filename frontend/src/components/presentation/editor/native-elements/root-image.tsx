@@ -41,6 +41,8 @@ export default function RootImage({
   const [showDeletePopover, setShowDeletePopover] = useState(false);
   // State for hover effect
   const [isHovered, setIsHovered] = useState(false);
+  // State for image generation timeout
+  const [hasGenerationTimedOut, setHasGenerationTimedOut] = useState(false);
   const editor = useEditorRef();
 
   // 检查是否为只读模式（分享页面）
@@ -140,6 +142,27 @@ export default function RootImage({
   //   void generateImage(image.query);
   // }, [image.query, image.url, imageUrl, slideIndex]);
 
+  // 图片生成超时检测 - 如果30秒内没有收到图片就绪事件，显示错误状态
+  useEffect(() => {
+    if (isGenerating && !imageUrl && !isReadOnlyMode) {
+      const timeoutId = setTimeout(() => {
+        console.log("🖼️ [DEBUG] 图片生成超时，显示错误状态");
+        setHasGenerationTimedOut(true);
+        setIsGenerating(false);
+        setError("图片生成超时，请重试或选择其他图片");
+      }, 30000); // 30秒超时
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isGenerating, imageUrl, isReadOnlyMode]);
+
+  // 重置超时状态当图片URL更新时
+  useEffect(() => {
+    if (imageUrl) {
+      setHasGenerationTimedOut(false);
+    }
+  }, [imageUrl]);
+
   // Handle successful drops
   const onDragEnd = (item: DragItemNode, monitor: DragSourceMonitor) => {
     console.log(item, monitor.didDrop());
@@ -180,6 +203,17 @@ export default function RootImage({
     setSlides(updatedSlides);
     // Close popover if open
     setShowDeletePopover(false);
+  };
+
+  // Function to retry image generation
+  const handleRetryGeneration = () => {
+    if (image.query) {
+      console.log("🖼️ [DEBUG] 用户点击重试图片生成");
+      setHasGenerationTimedOut(false);
+      setError(undefined);
+      setIsGenerating(true);
+      void generateImage(image.query);
+    }
   };
 
   // Double-click handler for the image
@@ -232,6 +266,29 @@ export default function RootImage({
                 <p className="text-sm text-muted-foreground">
                   Generating image for &quot;{image.query}&quot;...
                 </p>
+              </div>
+            ) : hasGenerationTimedOut || error ? (
+              // 图片生成失败或超时状态
+              <div className="flex h-full flex-col items-center justify-center bg-destructive/10 p-4">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/20">
+                  <svg className="h-6 w-6 text-destructive" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </div>
+                <p className="mb-2 text-sm font-medium text-destructive">
+                  图片生成失败
+                </p>
+                <p className="mb-4 text-xs text-muted-foreground text-center">
+                  {error || "生成过程中出现错误"}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-xs"
+                  onClick={handleRetryGeneration}
+                >
+                  重试生成
+                </Button>
               </div>
             ) : isReadOnlyMode ? (
               // 在只读模式下，直接显示图片，不包装在Popover中
