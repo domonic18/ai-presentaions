@@ -88,24 +88,38 @@
 项目支持两种部署场景的API地址配置：
 
 #### 1. Docker部署场景 (默认)
-- 使用容器间通信，前端通过Nginx代理访问后端
-- 配置示例: `NEXT_PUBLIC_API_URL=http://backend:8080/api/v1`
-- 后端服务主机: `backend` (Docker容器名称)
-- 后端服务端口: `8080`
+- 使用Nginx反向代理，前端通过相对路径访问API
+- 默认配置: 无需配置 `NEXT_PUBLIC_API_URL`，系统自动使用 `/api/v1`
+- 工作原理: 前端请求 `/api/v1/xxx` → Nginx代理到 `http://backend:8080/api/v1/xxx`
+- 优势: 符合反向代理最佳实践，避免跨容器直接访问
 
 #### 2. 本地开发场景
 - 前端直接连接本地后端服务
-- 配置示例: `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`
+- 配置示例: 创建 `config/.env.local` 并设置 `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`
 - 后端服务主机: `localhost`
 - 后端服务端口: `8080`
 
-#### 快速切换配置
+#### 配置切换指南
 ```bash
-# Docker部署使用
-NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+# Docker部署 - 无需配置，使用默认相对路径 /api/v1
+# 无需设置 NEXT_PUBLIC_API_URL
 
-# 本地开发使用 (取消注释)
+# 本地开发 - 创建配置文件并设置完整URL
+cp config/.env.local.example config/.env.local
+# 编辑 config/.env.local 设置:
 # NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
+```
+
+#### 本地开发快速设置
+```bash
+# 复制本地开发配置模板并设置API地址
+cp config/.env.local.example config/.env.local
+# 编辑 config/.env.local 取消注释并设置:
+# NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
+
+# 启动本地开发服务
+npm run dev  # 前端
+python main.py  # 后端
 ```
 
 ### 开发环境设置
