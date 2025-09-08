@@ -21,7 +21,8 @@ const DEFAULT_CONFIG: ProviderConfig = {
   providerMappings: {
     "OpenAI Compatible": "openai",
     "通义千问": "qwen",
-    "火山引擎方舟": "volcengine_ark"
+    "火山引擎方舟": "volcengine_ark",
+    "OpenRouter Gemini": "openrouter_gemini"
   },
   providerMetadata: {
     "openai": {
