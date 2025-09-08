@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, MoreVertical, Plus, X, Check, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 
 interface ImageItem {
   id: string;
@@ -87,7 +87,7 @@ export default function ImageManagementPage() {
 
   const loadConfig = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/config`, {
+      const response = await fetch(API_ENDPOINTS.CONFIG, {
         headers: authClient.getAuthHeaders(),
       });
       
@@ -107,7 +107,7 @@ export default function ImageManagementPage() {
       setLoading(true);
       addLog('info', '开始加载图片列表');
       
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/?limit=50`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.LIST}?limit=50`, {
         headers: authClient.getAuthHeaders(),
       });
 
@@ -138,7 +138,7 @@ export default function ImageManagementPage() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/upload/`, {
+      const response = await fetch(API_ENDPOINTS.IMAGES.UPLOAD, {
         method: "POST",
         headers: authClient.getAuthHeaders(),
         body: formData,
@@ -199,7 +199,7 @@ export default function ImageManagementPage() {
         });
       }, 500);
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/images/upload/batch`, {
+      const response = await fetch(`${API_ENDPOINTS.IMAGES.UPLOAD}batch`, {
         method: "POST",
         headers: authClient.getAuthHeaders(),
         body: formData,
@@ -315,7 +315,7 @@ export default function ImageManagementPage() {
 
     for (const imageId of imageIds) {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/images/${imageId}`, {
+        const response = await fetch(API_ENDPOINTS.IMAGES.DETAIL(imageId), {
           method: "DELETE",
           headers: authClient.getAuthHeaders(),
         });

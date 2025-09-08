@@ -130,7 +130,13 @@ export const API_ENDPOINTS = {
   },
 
   // AI模型相关
-  MODELS: buildApiUrl('/models'),
+  MODELS: {
+    BASE: buildApiUrl('/models'),
+    ADMIN: buildApiUrl('/models/admin'),
+    TEST: buildApiUrl('/models/test'),
+    ADMIN_BY_NAME: (name: string) => buildApiUrl(`/models/admin/${encodeURIComponent(name)}`),
+    TEST_BY_NAME: (name: string) => buildApiUrl(`/models/admin/${encodeURIComponent(name)}/test`),
+  },
 
   // 配置相关
   CONFIG: buildApiUrl('/config'),

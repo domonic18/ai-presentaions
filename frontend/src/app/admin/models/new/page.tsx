@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 import { ArrowLeft, HelpCircle, RefreshCw, Save } from "lucide-react";
 import Link from "next/link";
@@ -207,7 +207,7 @@ export default function NewModelPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/models/admin`, {
+      const res = await fetch(API_ENDPOINTS.MODELS.ADMIN, {
         method: "POST",
         headers: buildJsonHeaders(),
         body: JSON.stringify(submitData),
@@ -293,7 +293,7 @@ export default function NewModelPage() {
         size: form.size,
       };
 
-      const res = await fetch(`${API_BASE_URL}/api/v1/models/test`, {
+      const res = await fetch(API_ENDPOINTS.MODELS.TEST, {
         method: "POST",
         headers: buildJsonHeaders(),
         body: JSON.stringify(testData),

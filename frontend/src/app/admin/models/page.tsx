@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 import { Copy, Edit, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -57,7 +57,7 @@ export default function ModelsAdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/models/admin`, {
+      const res = await fetch(API_ENDPOINTS.MODELS.ADMIN, {
         headers: buildAuthHeaders(),
       });
       if (!res.ok) {
@@ -88,7 +88,7 @@ export default function ModelsAdminPage() {
     setDeletingId(modelId);
     try {
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(modelName)}`,
+        API_ENDPOINTS.MODELS.ADMIN_BY_NAME(modelName),
         {
           method: "DELETE",
           headers: buildAuthHeaders(),

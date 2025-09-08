@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 import { authClient } from "@/lib/auth/auth-client";
 import { ArrowLeft, HelpCircle, Loader2, RefreshCw, Save } from "lucide-react";
 import Link from "next/link";
@@ -99,7 +99,7 @@ export default function EditModelPage({
         setFrontendProviders(providers);
 
         const res = await fetch(
-          `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(name)}`,
+          API_ENDPOINTS.MODELS.ADMIN_BY_NAME(name),
           {
             headers: buildJsonHeaders(),
           }
@@ -179,7 +179,7 @@ export default function EditModelPage({
     setSaving(true);
     try {
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(name)}`,
+        API_ENDPOINTS.MODELS.ADMIN_BY_NAME(name),
         {
           method: "PUT",
           headers: buildJsonHeaders(),
@@ -237,7 +237,7 @@ export default function EditModelPage({
       console.log("开始测试模型:", data.name);
 
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/models/admin/${encodeURIComponent(name)}/test`,
+        API_ENDPOINTS.MODELS.TEST_BY_NAME(name),
         {
           method: "POST",
           headers: buildJsonHeaders(),

@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Search, ImageIcon, ExternalLink, Copy, Upload, Filter, Settings, History, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 
 interface SearchResult {
   id: string;
@@ -91,7 +91,7 @@ export default function ImageSearchPage() {
       let endpoint: string;
       
       if (searchMode === 'text') {
-        endpoint = `${API_BASE_URL}/api/v1/images/search/`;
+        endpoint = API_ENDPOINTS.IMAGES.SEARCH;
         requestBody = JSON.stringify({
           prompt: searchQuery.trim(),
           limit,
@@ -99,7 +99,7 @@ export default function ImageSearchPage() {
         });
       } else {
         // 以图搜图模式
-        endpoint = `${API_BASE_URL}/api/v1/images/search/similar`;
+        endpoint = API_ENDPOINTS.IMAGES.SEARCH_SIMILAR;
         const formData = new FormData();
         if (selectedFiles[0]) {
           formData.append("image", selectedFiles[0]);

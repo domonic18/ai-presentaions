@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL } from "@/lib/api-config";
+import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
 import { useQuery } from "@tanstack/react-query";
 import { getAvailableModels } from "@/app/_actions/models/modelActions";
 
@@ -207,7 +207,7 @@ export default function ImageGenerationPage() {
       
       addLog('info', '调用后端集成API', { request_body: requestBody });
       
-      const generateResponse = await fetch(`${API_BASE_URL}/api/v1/images/generate/`, {
+      const generateResponse = await fetch(API_ENDPOINTS.IMAGES.BASE/generate/`, {
         method: "POST",
         headers: {
           ...authClient.getAuthHeaders(),
