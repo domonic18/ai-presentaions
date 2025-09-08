@@ -18,7 +18,7 @@ VALUES (
         generate_cuid (),
         'admin@ai-ppt.com',
         'AI PPT Administrator',
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj0wce9Ks7SM', -- password: admin123
+        '$2b$12$.l18SCZnItevj.OPQu1FyOMSnnzcc2IJ7i4gfgKkXHkH1Fq3R6XeC', -- password: admin123
         true,
         true,
         '{
@@ -45,7 +45,7 @@ VALUES (
         generate_cuid (),
         'user@ai-ppt.com',
         'Test User',
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj0wce9Ks7SM', -- password: admin123
+        '$2b$12$.l18SCZnItevj.OPQu1FyOMSnnzcc2IJ7i4gfgKkXHkH1Fq3R6XeC', -- password: admin123
         true,
         false,
         '{
