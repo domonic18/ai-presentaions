@@ -111,8 +111,8 @@ class MemoryManager:
             for key in expired_keys:
                 self.delete_chunk(key)
             
-            logger.info("清理过期内存分片", 
-                      extra_data={"cleaned_count": len(expired_keys)})
+            # logger.info("清理过期内存分片", 
+            #           extra_data={"cleaned_count": len(expired_keys)})
             return len(expired_keys)
     
     def get_memory_usage(self) -> Dict[str, Any]:
