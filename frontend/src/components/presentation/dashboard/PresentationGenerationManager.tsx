@@ -31,6 +31,7 @@ export function PresentationGenerationManager() {
     setConnectionState,
     setStreamProgress,
     imageModel,
+    numSlides,
   } = usePresentationState();
 
   // 基于当前路由控制在哪个页面触发何种流式逻辑
@@ -255,7 +256,7 @@ export function PresentationGenerationManager() {
           topic: presentationInput ?? currentPresentationTitle ?? "",
           language,
           selectedTextModel,
-          numberOfCards: 8,
+          numberOfCards: numSlides,
         };
 
         // 🔍 添加调试信息 - 检查发送到大纲API的请求体
