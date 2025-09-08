@@ -80,7 +80,7 @@ export function PresentationGenerationManager() {
   };
 
   // 处理图片就绪事件 - 修复：更新rootImage而不是添加到content
-  const handleImageReadyEvent = useRef((slideIndex: number, imageInfo: {
+  const handleImageReadyEvent = useRef(async (slideIndex: number, imageInfo: {
     id?: string;
     url?: string;
     cos_key?: string;
@@ -105,8 +105,47 @@ export function PresentationGenerationManager() {
       return;
     }
     
-    // 构造图片URL
-    const imageUrl = imageInfo.url ?? (imageInfo.id ? API_ENDPOINTS.IMAGES.URL(imageInfo.id) : "");
+    // 构造图片URL - 如果已经有直接URL则使用，否则通过API获取
+    let imageUrl = imageInfo.url;
+    
+    if (!imageUrl && imageInfo.id) {
+      try {
+        // 获取访问令牌
+        const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+        
+        // 构建API请求URL
+        const apiUrl = API_ENDPOINTS.IMAGES.URL(imageInfo.id);
+        
+        // 设置请求头
+        const headers: HeadersInit = {
+          "Content-Type": "application/json",
+        };
+        
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+        
+        // 调用API获取图片访问URL
+        const response = await fetch(apiUrl, { headers });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const result = await response.json() as { status: string; data?: { url?: string } };
+        
+        if (result.status === "success" && result.data?.url) {
+          imageUrl = result.data.url;
+          console.log("🖼️ [DEBUG] 成功获取图片访问URL:", imageUrl);
+        } else {
+          console.error("🖼️ [ERROR] API响应格式错误:", result);
+        }
+      } catch (error) {
+        console.error("🖼️ [ERROR] 获取图片URL失败:", error);
+        // 即使获取失败也继续处理，使用备用方案
+      }
+    }
+    
     if (!imageUrl) {
       console.error("🖼️ [ERROR] 无法获取有效的图片URL");
       return;
@@ -214,7 +253,7 @@ export function PresentationGenerationManager() {
         
         // 更新对应幻灯片的图片信息
         if (event.data.slide_index !== undefined && event.data.image_info) {
-          handleImageReadyEvent.current(event.data.slide_index, event.data.image_info);
+          void handleImageReadyEvent.current(event.data.slide_index, event.data.image_info);
         }
         break;
         
