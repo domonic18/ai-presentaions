@@ -67,6 +67,12 @@
    COS_REGION=ap-beijing
    COS_BUCKET=your-bucket-name-here
    
+   # 配置API地址 (Docker部署默认使用backend容器)
+   NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+   
+   # 本地开发时取消注释下面这行，注释上面那行
+   # NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
+   
    ```
 3. **启动服务**
    ```bash
@@ -76,6 +82,31 @@
 
 4. **访问应用**
    - 前端: http://localhost
+
+### API地址配置说明
+
+项目支持两种部署场景的API地址配置：
+
+#### 1. Docker部署场景 (默认)
+- 使用容器间通信，前端通过Nginx代理访问后端
+- 配置示例: `NEXT_PUBLIC_API_URL=http://backend:8080/api/v1`
+- 后端服务主机: `backend` (Docker容器名称)
+- 后端服务端口: `8080`
+
+#### 2. 本地开发场景
+- 前端直接连接本地后端服务
+- 配置示例: `NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1`
+- 后端服务主机: `localhost`
+- 后端服务端口: `8080`
+
+#### 快速切换配置
+```bash
+# Docker部署使用
+NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+
+# 本地开发使用 (取消注释)
+# NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
+```
 
 ### 开发环境设置
 
