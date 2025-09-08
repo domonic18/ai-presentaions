@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
+import { API_ENDPOINTS} from "@/lib/api-config";
 import { useQuery } from "@tanstack/react-query";
 import { getAvailableModels } from "@/app/_actions/models/modelActions";
 
@@ -27,7 +27,7 @@ interface GenerationStep {
   name: string;
   status: "pending" | "processing" | "completed" | "error";
   message?: string;
-  data?: any;
+  data?: unknown;
 }
 
 
@@ -35,7 +35,7 @@ interface LogEntry {
   timestamp: string;
   level: 'info' | 'success' | 'warning' | 'error';
   message: string;
-  details?: any;
+  details?: unknown;
 }
 
 interface SearchConfig {
@@ -51,6 +51,32 @@ interface GenerationConfig {
   height: number;
   quality: string;
   style: string;
+}
+
+interface ApiError {
+  detail?: string;
+  message?: string;
+}
+
+interface ImageInfo {
+  url?: string;
+  id?: string;
+  prompt?: string;
+  model_name?: string;
+  width?: number;
+  height?: number;
+  file_size?: number;
+  mime_type?: string;
+  source_type?: "generated" | "uploaded";
+  created_at?: string;
+  cos_key?: string;
+}
+
+interface GenerateResponse {
+  success: boolean;
+  reused?: boolean;
+  image?: ImageInfo;
+  message?: string;
 }
 
 export default function ImageGenerationPage() {
@@ -115,7 +141,7 @@ export default function ImageGenerationPage() {
           ...prev,
           model_name: defaultImageModel
         }));
-        addLog('info', `使用系统默认模型: ${defaultImageModel}`);
+        addLog('info', '使用系统默认模型: ' + defaultImageModel);
       } else if (enabledImageModels.length > 0) {
         // 如果没有系统默认或默认模型未启用，使用第一个可用模型
         const firstModel = enabledImageModels[0];
@@ -124,13 +150,13 @@ export default function ImageGenerationPage() {
             ...prev,
             model_name: firstModel.name
           }));
-          addLog('info', `使用第一个可用模型: ${firstModel.name}`);
+          addLog('info', '使用第一个可用模型: ' + firstModel.name);
         }
       }
     }
   }, [modelsResponse, enabledImageModels, modelDefaults]);
 
-  const addLog = (level: LogEntry['level'], message: string, details?: any) => {
+  const addLog = (level: LogEntry['level'], message: string, details?: unknown) => {
     const newLog: LogEntry = {
       timestamp: new Date().toLocaleTimeString(),
       level,
@@ -149,7 +175,7 @@ export default function ImageGenerationPage() {
     { name: "流程完成", status: "pending" }
   ];
 
-  const updateStepStatus = (stepIndex: number, status: GenerationStep["status"], message?: string, data?: any) => {
+  const updateStepStatus = (stepIndex: number, status: GenerationStep["status"], message?: string, data?: unknown) => {
     setSteps(prev => prev.map((step, index) => 
       index === stepIndex ? { ...step, status, message, data } : step
     ));
@@ -207,7 +233,7 @@ export default function ImageGenerationPage() {
       
       addLog('info', '调用后端集成API', { request_body: requestBody });
       
-      const generateResponse = await fetch(API_ENDPOINTS.IMAGES.BASE/generate/`, {
+      const generateResponse = await fetch(API_ENDPOINTS.IMAGES.GENERATE, {
         method: "POST",
         headers: {
           ...authClient.getAuthHeaders(),
@@ -216,15 +242,15 @@ export default function ImageGenerationPage() {
         body: JSON.stringify(requestBody),
       });
 
-      addLog('info', `后端API响应状态: ${generateResponse.status}`);
+      addLog('info', '后端API响应状态: ' + generateResponse.status);
       
       if (!generateResponse.ok) {
-        const errorData = await generateResponse.json();
+        const errorData = await generateResponse.json() as ApiError;
         addLog('error', '后端API响应错误', { status: generateResponse.status, error: errorData });
-        throw new Error(errorData.detail || errorData.message || "API请求失败");
+        throw new Error(errorData.detail ?? errorData.message ?? "API请求失败");
       }
       
-      const generateData = await generateResponse.json();
+      const generateData = await generateResponse.json() as GenerateResponse;
       addLog('success', '后端API响应成功', { response: generateData });
       
       if (generateData.success) {
@@ -248,13 +274,13 @@ export default function ImageGenerationPage() {
         updateStepStatus(5, "completed", "完整流程执行成功");
         addLog('success', '完整流程执行成功');
         
-        if (generateData.image && generateData.image.url) {
+        if (generateData.image?.url) {
           setGeneratedImage(generateData.image.url);
           addLog('success', '图片URL设置成功', { url: generateData.image.url });
         }
       } else {
         addLog('error', '图片生成失败', { response: generateData });
-        throw new Error(generateData.message || "图片生成失败");
+        throw new Error(generateData.message ?? "图片生成失败");
       }
 
     } catch (error) {
@@ -408,7 +434,7 @@ export default function ImageGenerationPage() {
                       value={generationConfig.model_name}
                       onValueChange={(value) => {
                         setGenerationConfig(prev => ({ ...prev, model_name: value }));
-                        addLog('info', `切换生成模型: ${value}`);
+                        addLog('info', '切换生成模型: ' + value);
                       }}
                     >
                       <SelectTrigger>
@@ -416,10 +442,10 @@ export default function ImageGenerationPage() {
                           {generationConfig.model_name && (
                             <div className="flex items-center gap-2">
                               <span className="text-xs bg-muted px-2 py-1 rounded">
-                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.provider || 'AI'}
+                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.provider ?? 'AI'}
                               </span>
                               <span>
-                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.description || generationConfig.model_name}
+                                {enabledImageModels.find(m => m.name === generationConfig.model_name)?.description ?? generationConfig.model_name}
                               </span>
                             </div>
                           )}
@@ -430,7 +456,7 @@ export default function ImageGenerationPage() {
                           <div className="p-2 text-sm text-muted-foreground">加载模型中...</div>
                         ) : modelsError ? (
                           <div className="p-2 text-sm text-destructive">
-                            加载模型失败: {modelsErrorDetail?.message || '未知错误'}
+                            加载模型失败: {modelsErrorDetail?.message ?? '未知错误'}
                           </div>
                         ) : enabledImageModels.length === 0 ? (
                           <div className="p-2 text-sm text-muted-foreground">
@@ -442,7 +468,7 @@ export default function ImageGenerationPage() {
                               <div className="flex w-full items-center justify-between">
                                 <div className="flex flex-col">
                                   <span className="font-medium">
-                                    {model.description || model.name}
+                                    {model.description ?? model.name}
                                   </span>
                                   <span className="text-xs text-muted-foreground">
                                     {model.name}

@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, MoreVertical, Plus, X, Check, ExternalLink } from "lucide-react";
+import { RefreshCw, Upload, Trash2, Filter, ImageIcon, Grid, List, Download, Eye, Plus, X, Check, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/auth-client";
-import { API_BASE_URL , API_ENDPOINTS} from "@/lib/api-config";
+import { API_ENDPOINTS} from "@/lib/api-config";
 
 interface ImageItem {
   id: string;
@@ -44,7 +44,7 @@ interface LogEntry {
   timestamp: string;
   level: 'info' | 'success' | 'warning' | 'error';
   message: string;
-  details?: any;
+  details?: unknown;
 }
 
 interface UploadResult {
@@ -53,7 +53,7 @@ interface UploadResult {
   message: string;
   image_id?: string;
   image_url?: string;
-  error_details?: any;
+  error_details?: unknown;
 }
 
 export default function ImageManagementPage() {
@@ -68,14 +68,14 @@ export default function ImageManagementPage() {
   const [dragActive, setDragActive] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [showUploadArea, setShowUploadArea] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{[key: string]: number}>({});
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [previewImage, setPreviewImage] = useState<ImageItem | null>(null);
   const [maxBatchUpload, setMaxBatchUpload] = useState<number>(25); // 默认值
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const addLog = (level: LogEntry['level'], message: string, details?: any) => {
+  const addLog = (level: LogEntry['level'], message: string, details?: unknown) => {
     const newLog: LogEntry = {
       timestamp: new Date().toLocaleTimeString(),
       level,
@@ -92,7 +92,7 @@ export default function ImageManagementPage() {
       });
       
       if (response.ok) {
-        const config = await response.json();
+        const config = await response.json() as { data?: { max_batch_upload_count?: number } };
         if (config.data?.max_batch_upload_count) {
           setMaxBatchUpload(config.data.max_batch_upload_count);
         }
@@ -111,7 +111,7 @@ export default function ImageManagementPage() {
         headers: authClient.getAuthHeaders(),
       });
 
-      const data: ApiResponse = await response.json();
+      const data = await response.json() as ApiResponse;
       addLog('info', `API响应: ${response.status}`, data);
       
       if (data.status === "success" && data.data) {
@@ -119,8 +119,9 @@ export default function ImageManagementPage() {
         addLog('success', `成功加载 ${data.data.items.length} 张图片`);
         toast.success(`加载了 ${data.data.items.length} 张图片`);
       } else {
-        addLog('error', `加载失败: ${data.message}`);
-        toast.error(data.message || "获取图片列表失败");
+        const errorMessage = data.message ?? "获取图片列表失败";
+        addLog('error', `加载失败: ${errorMessage}`);
+        toast.error(errorMessage);
       }
     } catch (error) {
       addLog('error', '网络错误', error);
@@ -144,7 +145,7 @@ export default function ImageManagementPage() {
         body: formData,
       });
 
-      const data = await response.json();
+      const data = await response.json() as { success?: boolean; message?: string; detail?: { message?: string } };
       addLog('info', `上传API响应: ${response.status}`, data);
       
       if (response.ok && data.success) {
@@ -154,8 +155,9 @@ export default function ImageManagementPage() {
         setShowUploadArea(false);
         await loadImages();
       } else {
-        addLog('error', `上传失败: ${data.message || data.detail?.message || '未知错误'}`);
-        toast.error(data.message || data.detail?.message || "上传失败");
+        const errorMessage = data.message ?? data.detail?.message ?? "上传失败";
+        addLog('error', `上传失败: ${errorMessage}`);
+        toast.error(errorMessage);
       }
     } catch (error) {
       addLog('error', '上传网络错误', error);
@@ -175,7 +177,7 @@ export default function ImageManagementPage() {
       addLog('info', `开始批量上传 ${files.length} 个文件 (总大小: ${(totalSize / 1024 / 1024).toFixed(2)}MB)`);
       
       // 初始化进度
-      const progressMap: {[key: string]: number} = {};
+      const progressMap: Record<string, number> = {};
       files.forEach(file => {
         progressMap[file.name] = 0;
       });
@@ -208,17 +210,20 @@ export default function ImageManagementPage() {
       clearInterval(progressInterval);
       
       // 完成进度
-      const finalProgress: {[key: string]: number} = {};
+      const finalProgress: Record<string, number> = {};
       files.forEach(file => {
         finalProgress[file.name] = 100;
       });
       setUploadProgress(finalProgress);
 
-      const data = await response.json();
+      const data = await response.json() as { status?: string; message?: string; data?: { successful_uploads?: number; failed_uploads?: number; results?: UploadResult[] } };
       addLog('info', `批量上传API响应: ${response.status}`, data);
       
       if (data.status === "success" && data.data) {
-        const { successful_uploads, failed_uploads, results } = data.data;
+        const successful_uploads = data.data.successful_uploads ?? 0;
+        const failed_uploads = data.data.failed_uploads ?? 0;
+        const results = data.data.results;
+        
         addLog('success', `批量上传完成: 成功 ${successful_uploads} 个，失败 ${failed_uploads} 个`);
         
         // 设置详细结果
@@ -235,13 +240,14 @@ export default function ImageManagementPage() {
         }
         
         // 延迟重新加载图片列表，让用户看到结果
-        setTimeout(async () => {
-          await loadImages();
+        setTimeout(() => {
+          void loadImages();
         }, 2000);
         
       } else {
-        addLog('error', `批量上传失败: ${data.message}`);
-        toast.error(data.message || "批量上传失败");
+        const errorMessage = data.message ?? "批量上传失败";
+        addLog('error', `批量上传失败: ${errorMessage}`);
+        toast.error(errorMessage);
       }
     } catch (error) {
       addLog('error', '批量上传网络错误', error);
@@ -256,7 +262,7 @@ export default function ImageManagementPage() {
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+    const files = Array.from(e.target.files ?? []);
     if (files.length > 0) {
       // 验证文件数量
       if (files.length > maxBatchUpload) {
@@ -320,14 +326,15 @@ export default function ImageManagementPage() {
           headers: authClient.getAuthHeaders(),
         });
 
-        const data = await response.json();
+        const data = await response.json() as { status?: string; message?: string };
         
         if (data.status === "success") {
           successCount++;
           addLog('success', `删除图片成功: ${imageId}`);
         } else {
           errorCount++;
-          addLog('error', `删除图片失败: ${imageId} - ${data.message}`);
+          const errorMessage = data.message ?? "未知错误";
+          addLog('error', `删除图片失败: ${imageId} - ${errorMessage}`);
         }
       } catch (error) {
         errorCount++;
@@ -371,8 +378,8 @@ export default function ImageManagementPage() {
     if (filterTerm) {
       const searchStr = filterTerm.toLowerCase();
       return (
-        (image.prompt || "").toLowerCase().includes(searchStr) ||
-        (image.model_name || "").toLowerCase().includes(searchStr)
+        (image.prompt ?? "").toLowerCase().includes(searchStr) ||
+        (image.model_name ?? "").toLowerCase().includes(searchStr)
       );
     }
     return true;
@@ -395,8 +402,8 @@ export default function ImageManagementPage() {
   };
 
   useEffect(() => {
-    loadImages();
-    loadConfig();
+    void loadImages();
+    void loadConfig();
     addLog('info', '页面初始化完成');
   }, []);
 
@@ -450,7 +457,12 @@ export default function ImageManagementPage() {
                 <Filter className="h-4 w-4" />
                 <select
                   value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value as any)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'all' || value === 'generated' || value === 'uploaded') {
+                      setSourceFilter(value);
+                    }
+                  }}
                   className="px-3 py-2 border rounded-md bg-background"
                 >
                   <option value="all">所有类型</option>
@@ -533,7 +545,7 @@ export default function ImageManagementPage() {
                       {image.image_url ? (
                         <img
                           src={image.image_url}
-                          alt={image.prompt || "图片"}
+                          alt={image.prompt ?? "图片"}
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
@@ -557,7 +569,7 @@ export default function ImageManagementPage() {
                     </div>
                     <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
                       <p className="text-white text-xs line-clamp-2 mb-1">
-                        {image.prompt || "无描述"}
+                        {image.prompt ?? "无描述"}
                       </p>
                       <div className="flex items-center justify-between text-xs text-white/80">
                         <Badge variant="secondary" className="text-xs">
@@ -623,7 +635,7 @@ export default function ImageManagementPage() {
                       {image.image_url ? (
                         <img
                           src={image.image_url}
-                          alt={image.prompt || "图片"}
+                          alt={image.prompt ?? "图片"}
                           className="w-full h-full object-cover rounded"
                         />
                       ) : (
@@ -631,10 +643,10 @@ export default function ImageManagementPage() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{image.prompt || "无描述"}</p>
+                      <p className="font-medium truncate">{image.prompt ?? "无描述"}</p>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Badge variant="outline" className="text-xs">
-                          {image.model_name || "未知模型"}
+                          {image.model_name ?? "未知模型"}
                         </Badge>
                         <span>•</span>
                         <span>{image.source_type === "uploaded" ? "用户上传" : "AI生成"}</span>
@@ -800,9 +812,9 @@ export default function ImageManagementPage() {
                     <Button
                       onClick={() => {
                         if (selectedFiles.length === 1 && selectedFiles[0]) {
-                          handleSingleUpload(selectedFiles[0]);
+                          void handleSingleUpload(selectedFiles[0]);
                         } else if (selectedFiles.length > 1) {
-                          handleBatchUpload(selectedFiles);
+                          void handleBatchUpload(selectedFiles);
                         }
                       }}
                       disabled={uploading || selectedFiles.length === 0}
@@ -929,7 +941,7 @@ export default function ImageManagementPage() {
             <div className="relative">
               <img
                 src={previewImage.image_url}
-                alt={previewImage.prompt || "图片预览"}
+                alt={previewImage.prompt ?? "图片预览"}
                 className="max-w-full max-h-[80vh] object-contain rounded-lg"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
@@ -940,10 +952,10 @@ export default function ImageManagementPage() {
               {/* 图片信息 */}
               <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm rounded-lg p-3 text-white">
                 <p className="text-sm font-medium truncate">
-                  {previewImage.prompt || "无描述"}
+                  {previewImage.prompt ?? "无描述"}
                 </p>
                 <div className="flex items-center justify-between text-xs text-white/80 mt-1">
-                  <span>{previewImage.model_name || "未知模型"}</span>
+                  <span>{previewImage.model_name ?? "未知模型"}</span>
                   <span>{formatFileSize(previewImage.file_size)}</span>
                 </div>
               </div>
