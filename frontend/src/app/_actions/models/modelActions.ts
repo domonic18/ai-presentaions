@@ -45,7 +45,7 @@ export async function getAvailableModels(): Promise<ApiResponse<ModelsResponse>>
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(`${API_ENDPOINTS.MODELS}`, {
+    const response = await fetch(API_ENDPOINTS.MODELS.BASE, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
@@ -93,7 +93,7 @@ export async function getModelsByType(
 
     const headers = authClient.getAuthHeaders();
 
-    const response = await fetch(`${API_ENDPOINTS.MODELS}?model_type=${modelType}`, {
+    const response = await fetch(`${API_ENDPOINTS.MODELS.BASE}?model_type=${modelType}`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
