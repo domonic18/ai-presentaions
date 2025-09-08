@@ -237,7 +237,7 @@ export default function EditModelPage({
       console.log("开始测试模型:", data.name);
 
       const res = await fetch(
-        API_ENDPOINTS.MODELS.TEST_BY_NAME(name),
+        API_ENDPOINTS.MODELS.TEST_BY_NAME(data.name),
         {
           method: "POST",
           headers: buildJsonHeaders(),
