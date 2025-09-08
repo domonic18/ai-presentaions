@@ -642,6 +642,10 @@ export class SlideParser {
       case "TIMELINE":
         return this.createVisualization(node, "timeline");
 
+      case "PARAGRAPH":
+        // PARAGRAPH标签通常包含文本内容，作为普通段落处理
+        return this.createParagraph(node);
+
       default:
         console.warn(`Unknown top-level tag: ${tag}`);
         return null;
