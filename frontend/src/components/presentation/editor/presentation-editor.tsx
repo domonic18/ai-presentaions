@@ -86,10 +86,10 @@ const createEditor = () => {
           className: "pl-4 border-l-2 italic",
         }),
         [BlockSelectionPlugin.key]: BlockSelection,
-        [BoldPlugin.key]: withProps(PresentationLeafElement, {}),
-        [ItalicPlugin.key]: withProps(PresentationLeafElement, {}),
-        [UnderlinePlugin.key]: withProps(PresentationLeafElement, {}),
-        [StrikethroughPlugin.key]: withProps(PresentationLeafElement, {}),
+        [BoldPlugin.key]: withProps(PresentationLeafElement, { as: "strong" }),
+        [ItalicPlugin.key]: withProps(PresentationLeafElement, { as: "em" }),
+        [UnderlinePlugin.key]: withProps(PresentationLeafElement, { as: "u" }),
+        [StrikethroughPlugin.key]: withProps(PresentationLeafElement, { as: "s" }),
         [SlashInputPlugin.key]: SlashInputElement,
       }),
     },
@@ -199,13 +199,24 @@ const PresentationEditor = React.memo(
           )}
           style={{
             borderRadius: "var(--presentation-border-radius, 0.5rem)",
-            backgroundColor: initialContent?.bgColor ?? "#4D4D4D",
+            backgroundColor: initialContent?.bgColor,
             ...(initialContent?.bgImage && {
               backgroundImage: `url(${initialContent.bgImage})`,
               backgroundSize: "cover",
               backgroundPosition: "center",
               backgroundRepeat: "no-repeat",
             }),
+          }}
+          ref={(el) => {
+            if (el && initialContent?.bgColor) {
+              console.log("🖼️ [DEBUG] PresentationEditor rendered:", {
+                slideId: initialContent.id,
+                bgColor: initialContent.bgColor,
+                bgImage: initialContent.bgImage,
+                appliedStyles: el.style.backgroundColor,
+                computedStyles: window.getComputedStyle(el).backgroundColor
+              });
+            }
           }}
           data-is-presenting={readOnly ? "true" : "false"}
           data-slide-content="true"
