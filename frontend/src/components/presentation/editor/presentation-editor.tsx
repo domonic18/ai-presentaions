@@ -199,6 +199,13 @@ const PresentationEditor = React.memo(
           )}
           style={{
             borderRadius: "var(--presentation-border-radius, 0.5rem)",
+            backgroundColor: initialContent?.bgColor ?? "#4D4D4D",
+            ...(initialContent?.bgImage && {
+              backgroundImage: `url(${initialContent.bgImage})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+            }),
           }}
           data-is-presenting={readOnly ? "true" : "false"}
           data-slide-content="true"

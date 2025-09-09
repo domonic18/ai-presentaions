@@ -80,6 +80,7 @@ export type PlateSlide = {
   layoutType?: LayoutType | undefined;
   alignment?: "start" | "center" | "end";
   bgColor?: string;
+  bgImage?: string;
   width?: "L" | "M";
 };
 
