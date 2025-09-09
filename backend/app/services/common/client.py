@@ -4,7 +4,7 @@
 
 from typing import Dict, Any, List, Optional
 from app.core.config import settings
-from app.core.mlflow_integration import get_mlflow_tracker
+from app.core.mlflow_tracker import get_mlflow_tracker
 from app.core.logging import get_logger
 from .models import ModelConfig
 from app.db.database import AsyncSessionLocal, SessionLocal
@@ -128,19 +128,19 @@ class BaseAIClient:
             self.default_text_model = default_text_model or next((m for m in text_models if m.enabled), None)
             self.default_image_model = default_image_model or next((m for m in image_models if m.enabled), None)
             
-            # 添加调试日志
-            logger.info(
-                message="AI模型配置加载完成",
-                extra_data={
-                    "text_models_count": len(self.text_models),
-                    "text_models": [model.name for model in self.text_models],
-                    "default_text_model": self.default_text_model.name if self.default_text_model else None,
-                    "image_models_count": len(self.image_models),
-                    "image_models": [model.name for model in self.image_models],
-                    "default_image_model": self.default_image_model.name if self.default_image_model else None
-                },
-                operation="ai_models_config_loaded"
-            )
+            # # 添加调试日志
+            # logger.info(
+            #     message="AI模型配置加载完成",
+            #     extra_data={
+            #         "text_models_count": len(self.text_models),
+            #         "text_models": [model.name for model in self.text_models],
+            #         "default_text_model": self.default_text_model.name if self.default_text_model else None,
+            #         "image_models_count": len(self.image_models),
+            #         "image_models": [model.name for model in self.image_models],
+            #         "default_image_model": self.default_image_model.name if self.default_image_model else None
+            #     },
+            #     operation="ai_models_config_loaded"
+            # )
             
         except Exception as e:
             logger.error(
