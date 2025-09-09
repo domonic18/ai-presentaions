@@ -48,17 +48,23 @@ export function SlideEditPopover({ index }: SlideEditPopoverProps) {
     }>
   ) => {
     const updatedSlides = [...slides];
+    const oldSlide = updatedSlides[index]!;
     updatedSlides[index] = {
-      ...updatedSlides[index]!,
+      ...oldSlide,
       ...updates,
     };
+    console.log("🔄 [DEBUG] Slide updated:", { 
+      slideIndex: index, 
+      updates, 
+      oldBgColor: oldSlide.bgColor, 
+      newBgColor: updatedSlides[index].bgColor 
+    });
     setSlides(updatedSlides);
   };
 
   const currentSlide = slides[index];
   const currentLayout = currentSlide?.layoutType ?? "left";
   const currentBgColor = currentSlide?.bgColor ?? "#4D4D4D";
-  const currentBgImage = currentSlide?.bgImage;
   const currentWidth = currentSlide?.width ?? "M";
   const currentAlignment = currentSlide?.alignment ?? "start";
   const hasBgImage = !!currentSlide?.bgImage;
@@ -98,7 +104,10 @@ export function SlideEditPopover({ index }: SlideEditPopoverProps) {
             </div>
             <ColorPicker
               value={currentBgColor}
-              onChange={(color) => updateSlide({ bgColor: color })}
+              onChange={(color) => {
+                console.log("🎨 [DEBUG] Card color changed:", { slideIndex: index, newColor: color, currentColor: currentBgColor });
+                updateSlide({ bgColor: color });
+              }}
             />
           </div>
           {/* Background Image */}

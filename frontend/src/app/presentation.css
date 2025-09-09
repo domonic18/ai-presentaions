@@ -224,32 +224,42 @@ h6.presentation-heading {
 
 /* Presentation slide styling */
 .presentation-slide {
-  background-color: var(--presentation-background) !important;
   border: 1px solid var(--presentation-accent);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   color: var(--presentation-text) !important;
 }
 
-/* Additional theme-specific slide styling */
-[data-theme="light"] [data-slide-content="true"],
-[data-theme="light"] .presentation-slide,
-.presentation-slide[style] {
-  background-color: var(--presentation-background) !important;
+/* Default background only when no custom background is set */
+.presentation-slide:not([style*="background"]) {
+  background-color: var(--presentation-background);
 }
 
-[data-theme="dark"] [data-slide-content="true"],
-[data-theme="dark"] .presentation-slide,
-[data-theme="dark"] .presentation-slide[style] {
-  background-color: var(--presentation-background) !important;
+/* Additional theme-specific slide styling */
+[data-theme="light"] [data-slide-content="true"] {
+  background-color: var(--presentation-background);
+}
+
+[data-theme="dark"] [data-slide-content="true"] {
+  background-color: var(--presentation-background);
+}
+
+/* Theme-specific default background only when no custom background is set */
+[data-theme="light"] .presentation-slide:not([style*="background"]) {
+  background-color: var(--presentation-background);
+}
+
+[data-theme="dark"] .presentation-slide:not([style*="background"]) {
+  background-color: var(--presentation-background);
 }
 
 [data-theme="dark"] .presentation-slide {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
-/* Override any inline bgColor from initialContent */
-.presentation-slide[style*="background"] {
-  background-color: var(--presentation-background) !important;
+/* Ensure background images don't interfere with custom background colors */
+.presentation-slide[style*="background-image"]:not([style*="backgroundColor"]),
+.presentation-slide[style*="backgroundImage"]:not([style*="backgroundColor"]) {
+  background-color: var(--presentation-background);
 }
 
 /* 防止过度滚动显示黑色区域 */
