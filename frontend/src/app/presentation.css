@@ -251,3 +251,18 @@ h6.presentation-heading {
 .presentation-slide[style*="background"] {
   background-color: var(--presentation-background) !important;
 }
+
+/* 防止过度滚动显示黑色区域 */
+html, body {
+  overscroll-behavior: contain;
+}
+
+/* 确保演示文稿滚动区域的过度滚动控制 */
+.presentation-slides {
+  overscroll-behavior: contain;
+}
+
+/* 为滚动容器添加平滑滚动 */
+.presentation-slides {
+  scroll-behavior: smooth;
+}

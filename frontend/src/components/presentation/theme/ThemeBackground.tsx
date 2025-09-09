@@ -57,7 +57,7 @@ export function ThemeBackground({ className, children }: ThemeBackgroundProps) {
 
   if (!currentTheme || !mounted) {
     return (
-      <div className={cn("h-max min-h-full w-full bg-background", className)}>
+      <div className={cn("h-full w-full bg-background", className)}>
         {children}
       </div>
     );
@@ -86,7 +86,7 @@ export function ThemeBackground({ className, children }: ThemeBackgroundProps) {
 
   return (
     <div
-      className={cn("h-max min-h-full w-full", className)}
+      className={cn("h-full w-full", className)}
       style={gradientStyle}
     >
       {children}

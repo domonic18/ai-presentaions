@@ -204,7 +204,7 @@ function SharedPresentationLayout({
         </div>
 
         {/* Main Presentation Content - Scrollable */}
-        <div className="presentation-slides max-h-full flex-1 overflow-auto pb-20">
+        <div className="presentation-slides h-full flex-1 overflow-auto pb-20">
           {children}
         </div>
       </div>

@@ -248,7 +248,7 @@ export default function PresentationPage() {
       {/* 在展示页面挂载生成管理器，以便切页后继续流式生成与打字机渲染 */}
       <PresentationGenerationManager />
 
-      <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16">
+      <div className="mx-auto max-w-[90%] space-y-8 p-8 pt-16 pb-20">
         <div className="space-y-8">
           <PresentationSlidesView
             handleSlideChange={handleSlideChange}

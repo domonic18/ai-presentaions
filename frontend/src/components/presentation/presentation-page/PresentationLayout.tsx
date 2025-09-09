@@ -79,7 +79,7 @@ export function PresentationLayout({
             </div>
 
             {/* Main Presentation Content - Scrollable */}
-            <div className="presentation-slides max-h-full flex-1 overflow-auto">
+            <div className="presentation-slides h-full flex-1 overflow-auto pb-20" style={{ overscrollBehavior: 'contain' }}>
               {children}
             </div>
           </div>
